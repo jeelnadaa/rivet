@@ -1,6 +1,6 @@
 # Rivet screen and requirement map
 
-The app contains 20 screens and 75 dialog patterns. IDs are stable hash routes (`#home`, `#files`, etc.). All dialogs can be opened from **Design system → Every dialog, one place**. Universal states are available from the status-bar States menu.
+The app contains 20 screens and 76 dialog patterns. IDs are stable hash routes (`#home`, `#files`, etc.). All dialogs can be opened from **Design system → Every dialog, one place**. Universal states are available from More → Workspace → Design states.
 
 ## Spec coverage
 
@@ -130,6 +130,7 @@ Design-only source modules: rivet-ui.js (registry/settings/dialogs), rivet-layou
 | `share-file` | Share selected items | Review sharing action |
 | `location-properties` | Location properties | Done |
 | `plugin-settings` | Plugin settings | Save plugin settings |
+| `customize-toolbar` | Customize file actions | Save toolbar |
 | `go-location` | Go to a location | Open sample location |
 | `file-locked` | This file is in use | Keep queued |
 | `disk-full` | There isn’t enough space | Choose another destination |

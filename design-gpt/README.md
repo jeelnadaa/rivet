@@ -19,7 +19,7 @@ Then open **http://127.0.0.1:4173**. No install, build step, remote assets, acco
 - **Search**: sample filename/extension/date/size/tag queries, filter menus, saved queries, local index health.
 - **Tools**: operations, archive browser/format support, downloads, storage/duplicates/cleanup, compare/sync, rules, connections, plugins, terminal/Git.
 - **Settings**: 16 categories, four themes, system theme, density, reduced motion, shortcuts, privacy, Windows integration/rollback.
-- **Design system**: every component, all 75 dialogs, nine screen states, direction tiles, motion specimens.
+- **Design system**: every component, all 76 dialogs, nine screen states, direction tiles, motion specimens.
 - **Preview formats**: 12 renderer designs. Reach via file actions → Preview formats, or `#previewers`.
 - **Onboarding**: three-step optional setup. Reach from Design system or `#onboarding`.
 
@@ -80,3 +80,8 @@ No real filesystem operations, downloads, terminal execution, indexing, archive 
 The shell uses only the rivet wordmark: no R badge or Studio suffix. The persistent bottom status strip, top sample-data banner and duplicate action row are removed. A single navigation row provides Back/Forward/Up, clickable breadcrumbs, Search and More. Nested menus retain New, file actions, View/Sort, terminals, workspace/layout tools, bindings, plugins, state examples and help. Navigation history stores folder/path/view snapshots, so Back works between folders on the same screen.
 
 The public repository carries Satoshi's license, provenance and `npm run fonts` setup. The original font binary stays local rather than being independently redistributed through GitHub. Run setup once after cloning, then open index.html offline. No backend is required or started.
+
+
+### Customize the top action bar
+
+From a file view, open **More → Customize toolbar**. Pin and reorder commands, choose a preset and label style, then save to your workspace or all workspaces that use the default. The toolbar can also be hidden. **More → File actions** remains available, and smaller windows put extra pinned actions in **More file actions**.

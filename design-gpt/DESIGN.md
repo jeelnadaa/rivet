@@ -173,3 +173,12 @@ Source: REVISION-PLAN.md, root SPEC.md EXP-07–09/UX-04–09/PL-01/UPD-01–05.
 The shell uses only the rivet wordmark: no R badge or Studio suffix. The persistent bottom status strip, top sample-data banner and duplicate action row are removed. A single navigation row provides Back/Forward/Up, clickable breadcrumbs, Search and More. Nested menus retain New, file actions, View/Sort, terminals, workspace/layout tools, bindings, plugins, state examples and help. Navigation history stores folder/path/view snapshots, so Back works between folders on the same screen.
 
 The public repository carries Satoshi's license, provenance and `npm run fonts` setup. The original font binary stays local rather than being independently redistributed through GitHub. Run setup once after cloning, then open index.html offline. No backend is required or started.
+
+
+## Customizable file action bar and switch refinement
+
+File browsing surfaces have a compact action row below the navigation controls. The default Explorer preset keeps New, clipboard, Rename, Recycle, Sort and View near the files. **More → Customize toolbar** and **Settings → Customization → Top file actions** open the same editor. Choose a preset, pin or unpin actions, drag or use the move buttons, choose labels, and save either to the current workspace or as the default. Import/export carries the toolbar configuration. A workspace can return to the inherited default. A hidden bar remains recoverable from More.
+
+The toolbar grows into available space and places excess pins into More file actions in their saved order. Unpinned actions remain available from **More → File actions**. The row shares file actions and modal handlers with the rest of the preview. Operations still use the sample workspace. Native-only profile extensions and plugin contributions are defined in SPEC.md UX-12.
+
+Switches use a 38 × 22px track and a centered 14px thumb. The label provides a minimum 44px target. The fix applies to Settings, plugins, preferences, the toolbar editor, and other controls using the shared switch component. Motion moves the thumb only where the user has enabled motion.

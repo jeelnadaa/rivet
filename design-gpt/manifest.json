@@ -78,7 +78,7 @@
     },
     {
       "id": "layouts",
-      "title": "Layout studio"
+      "title": "Layout editor"
     }
   ],
   "dialogs": [
@@ -366,6 +366,11 @@
       "id": "plugin-settings",
       "title": "Plugin settings",
       "action": "Save plugin settings"
+    },
+    {
+      "id": "customize-toolbar",
+      "title": "Customize file actions",
+      "action": "Save toolbar"
     },
     {
       "id": "go-location",
