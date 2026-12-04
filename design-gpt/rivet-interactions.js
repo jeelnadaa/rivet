@@ -35,6 +35,7 @@ case 'appearance-reset':delete prefs.accent;delete prefs.radius;delete prefs.ico
 case 'layout-preset':if(RIVET_PRESETS[value]){stashLayoutUndo();blockDraft=copyBlocks(RIVET_PRESETS[value]);activeBlock='files';render()}return true;
 case 'layout-preview':layoutPreviewWidth=value;render();return true;
 case 'layout-export':downloadDesignJSON('rivet-layout.json',{version:1,name:layoutSaved?.name||'Rivet custom layout',blocks:copyBlocks(blockDraft)});return true;
+case 'layout-import':$('#layout-import').click();return true;
 case 'select-block':if(layoutDrag||suppressLayoutHandleClick)return true;activeBlock=value;if(route!=='layouts'){blockDraft=copyBlocks(layoutSaved.blocks);navigate('layouts');return true}refreshLayoutEditor(`[data-block="${value}"] .block-handle`);return true;
 case 'swap-block':{const target=$('#block-swap-target')?.value;if(target){const placement=blockPlacement(blockDraft,activeBlock,{},target);if(placement.valid)commitBlockPlacement(placement)}return true}
 case 'remove-block':if(value!=='files'){stashLayoutUndo();blockDraft=blockDraft.filter(b=>b.id!==value);activeBlock='files';render()}return true;

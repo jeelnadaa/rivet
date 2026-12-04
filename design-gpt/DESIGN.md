@@ -187,6 +187,8 @@ Switches use a 38 × 22px track and a centered 14px thumb. The label provides a 
 
 Drag a block handle in the layout editor or applied workspace to see its landing position. Over a compatible block, a second outline shows where that block will move. The preview and drop use the same footprints. An invalid drop or Escape leaves the original layout in place. Compact layouts stack the blocks and show both names during a swap. In the editor, choose **Swap with** for the same preview using the keyboard.
 
+The layout toolbar’s Import action uses the same 40px button sizing as its neighbors. A native button opens the file picker by pointer or keyboard.
+
 Standard split panes have move and collapse controls on their headers. Drag between headers to preview and swap. The move menu provides the same swap by keyboard. Sidebar and Inspector splitters resize in place. The sidebar workspace pill is 44px high, with a one-line name and the full label available on hover and to assistive technology.
 
 File views retain selection and focus per tab, pane and location. Ctrl, Shift, Ctrl+Shift, keyboard ranges, checkboxes and blank-area marquee use the same selection state. Refresh patches the affected sample rows in place and defers changes while a file drag or modal is active.
