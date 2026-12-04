@@ -1,0 +1,9 @@
+{
+  "family": "Satoshi",
+  "source": "https://api.fontshare.com/v2/fonts/download/satoshi",
+  "official_page": "https://www.fontshare.com/fonts/satoshi",
+  "retrieved": "2026-12-04",
+  "license": "ITF FFL v2.0, 17 Aug 2026",
+  "use": "Unmodified embedded font for Rivet application UI",
+  "sha256": "e739aff9b4d02c264341d6d4872edcda28e79373aeda936f659566a1cd3eb47f"
+}

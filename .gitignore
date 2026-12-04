@@ -1,0 +1,11 @@
+# Fontshare permits application embedding, but not independent raw-font redistribution.
+# Obtain the unmodified font directly from Fontshare: npm run fonts --prefix design-gpt
+design-gpt/assets/fonts/*.woff2
+design-gpt/assets/fonts/*.woff
+design-gpt/assets/fonts/*.ttf
+design-gpt/assets/fonts/*.otf
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+node_modules/

@@ -1,0 +1,771 @@
+{
+  "checks": [
+    {
+      "name": "Wordmark only and one navigation row",
+      "passed": true
+    },
+    {
+      "name": "Back restores a previous location on the same Files screen",
+      "passed": true
+    },
+    {
+      "name": "Forward restores the last folder",
+      "passed": true
+    },
+    {
+      "name": "Up goes to the parent folder",
+      "passed": true
+    },
+    {
+      "name": "Up from a drive opens This PC",
+      "passed": true
+    },
+    {
+      "name": "Breadcrumb navigates to the drive",
+      "passed": true
+    },
+    {
+      "name": "Back history does not leak between tabs",
+      "passed": true
+    },
+    {
+      "name": "Switching back keeps the first tab location and history",
+      "passed": true
+    },
+    {
+      "name": "More reaches workspace and keyboard settings by submenu",
+      "passed": true
+    },
+    {
+      "name": "Escape restores focus to More",
+      "passed": true
+    },
+    {
+      "name": "Search finds the matching sample file",
+      "passed": true
+    }
+  ],
+  "errors": [],
+  "layouts": [
+    {
+      "width": 320,
+      "route": "home",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 320,
+      "route": "files",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 320,
+      "route": "collections",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 320,
+      "route": "search",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 320,
+      "route": "operations",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 320,
+      "route": "archives",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 320,
+      "route": "downloads",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 320,
+      "route": "storage",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 320,
+      "route": "sync",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 320,
+      "route": "automation",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 320,
+      "route": "connections",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 320,
+      "route": "plugins",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 320,
+      "route": "developer",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 320,
+      "route": "settings",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 320,
+      "route": "system",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 320,
+      "route": "recycle",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 320,
+      "route": "onboarding",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 320,
+      "route": "devices",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 320,
+      "route": "previewers",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 320,
+      "route": "layouts",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 390,
+      "route": "home",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 390,
+      "route": "files",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 390,
+      "route": "collections",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 390,
+      "route": "search",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 390,
+      "route": "operations",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 390,
+      "route": "archives",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 390,
+      "route": "downloads",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 390,
+      "route": "storage",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 390,
+      "route": "sync",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 390,
+      "route": "automation",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 390,
+      "route": "connections",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 390,
+      "route": "plugins",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 390,
+      "route": "developer",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 390,
+      "route": "settings",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 390,
+      "route": "system",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 390,
+      "route": "recycle",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 390,
+      "route": "onboarding",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 390,
+      "route": "devices",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 390,
+      "route": "previewers",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 390,
+      "route": "layouts",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 768,
+      "route": "home",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 768,
+      "route": "files",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 768,
+      "route": "collections",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 768,
+      "route": "search",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 768,
+      "route": "operations",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 768,
+      "route": "archives",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 768,
+      "route": "downloads",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 768,
+      "route": "storage",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 768,
+      "route": "sync",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 768,
+      "route": "automation",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 768,
+      "route": "connections",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 768,
+      "route": "plugins",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 768,
+      "route": "developer",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 768,
+      "route": "settings",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 768,
+      "route": "system",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 768,
+      "route": "recycle",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 768,
+      "route": "onboarding",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 768,
+      "route": "devices",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 768,
+      "route": "previewers",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 768,
+      "route": "layouts",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1024,
+      "route": "home",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1024,
+      "route": "files",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1024,
+      "route": "collections",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1024,
+      "route": "search",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1024,
+      "route": "operations",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1024,
+      "route": "archives",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1024,
+      "route": "downloads",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1024,
+      "route": "storage",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1024,
+      "route": "sync",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1024,
+      "route": "automation",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1024,
+      "route": "connections",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1024,
+      "route": "plugins",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1024,
+      "route": "developer",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1024,
+      "route": "settings",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1024,
+      "route": "system",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1024,
+      "route": "recycle",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1024,
+      "route": "onboarding",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1024,
+      "route": "devices",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1024,
+      "route": "previewers",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1024,
+      "route": "layouts",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1440,
+      "route": "home",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1440,
+      "route": "files",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1440,
+      "route": "collections",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1440,
+      "route": "search",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1440,
+      "route": "operations",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1440,
+      "route": "archives",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1440,
+      "route": "downloads",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1440,
+      "route": "storage",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1440,
+      "route": "sync",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1440,
+      "route": "automation",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1440,
+      "route": "connections",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1440,
+      "route": "plugins",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1440,
+      "route": "developer",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1440,
+      "route": "settings",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1440,
+      "route": "system",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1440,
+      "route": "recycle",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1440,
+      "route": "onboarding",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1440,
+      "route": "devices",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1440,
+      "route": "previewers",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1440,
+      "route": "layouts",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1920,
+      "route": "home",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1920,
+      "route": "files",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1920,
+      "route": "collections",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1920,
+      "route": "search",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1920,
+      "route": "operations",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1920,
+      "route": "archives",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1920,
+      "route": "downloads",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1920,
+      "route": "storage",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1920,
+      "route": "sync",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1920,
+      "route": "automation",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1920,
+      "route": "connections",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1920,
+      "route": "plugins",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1920,
+      "route": "developer",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1920,
+      "route": "settings",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1920,
+      "route": "system",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1920,
+      "route": "recycle",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1920,
+      "route": "onboarding",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1920,
+      "route": "devices",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1920,
+      "route": "previewers",
+      "page": false,
+      "main": false
+    },
+    {
+      "width": 1920,
+      "route": "layouts",
+      "page": false,
+      "main": false
+    }
+  ]
+}

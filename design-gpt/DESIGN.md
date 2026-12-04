@@ -1,0 +1,175 @@
+# Rivet — final design candidate
+
+Status: **Draft until owner visual sign-off**. Date: 2026-12-04. Deliverable: interactive app design and native implementation handoff. Source of product requirements: root SPEC.md. Owner direction: bold studio tool, all-out motion, app-focused, no sound.
+
+## Concept
+
+**An architect's material library: graphite shelves, tactile folder objects, luminous indexing tabs.**
+
+Mood: capable, tactile, composed. Anti-words: corporate, chaotic.
+
+Industrial Studio is an off-catalogue direction. Native file-manager conventions anchor navigation, selection, shortcuts, and operation semantics. Dimensional pastel folders and bracketed lime selection provide the identity. Work surfaces remain quiet; there are no decorative ambient loops, marketing metrics, or AI features.
+
+Alternative direction tiles are rendered inside Design system: Drafting room (blue-grey, mono, ruled), Paper archive (paper/serif/editorial), Industrial Studio (graphite/sculpted/expressive). The owner selected bold studio before implementation.
+
+## Foundations
+
+All tokens live in styles.css `@layer base`. Semantic roles are shared by every tool.
+
+| Role | Graphite | Daylight |
+|---|---|---|
+| Workspace | #1D1F1D | #F5F5EF |
+| Sidebar | #191B19 | #EAECE3 |
+| Panel | #242624 | #FFFEF8 |
+| Raised | #2C2E2B | #E9ECDF |
+| Border | #3A3D37 | #C7CCBD |
+| Text | #F2F3ED | #252B21 |
+| Secondary text | #AFB3A8 | #525E48 |
+| Muted metadata | #92998B | #5E6956 |
+| Action / focus | #D5F28A | #465E20 |
+| On action | #23291A | #FFFFFF |
+| Selection surface | #343E29 | #DCE7C6 |
+| Lavender | #C6B9EC | #604B8A |
+
+Additional modes: OLED uses near-black surfaces; High contrast uses black/white/yellow with explicit outlines. Forced-colors system preferences remain functional.
+
+The palette was seeded from lime material labels and warm graphite through DENT's palette tool. Values were refined toward neutral work surfaces. Light action fill is darkened for readable text. Folder category colors are decorative, never the only indication of type or state.
+
+### Typography
+
+- Windows: Satoshi Variable → Segoe UI Variable Text → Segoe UI → sans-serif. Source code and paths: Consolas → Courier New → monospace.
+- Base 16px expressed through rem descendants; ordinary file text ≈13.3px, navigation ≈14px, modal labels ≈12.8px. Headings 30–42px according to width.
+- Tight display tracking; tabular numerals for sizes/times/progress. Names remain copyable text, never canvas.
+- The owner explicitly selected Satoshi. Its original variable WOFF2 is embedded locally under the retained official ITF FFL v2.0, with Windows fallback for IME/language coverage. Fonts are not modified, subset, converted or offered as a separate font library.
+
+### Geometry and layout
+
+- 216px sidebar, 52px title/tab bar, one compact navigation/search row, file work surface and optional 272px inspector. No persistent status strip or duplicate command row.
+- 18px default panel radius (adjustable 8–26px); 12px default control radius; 16–32px section rhythm. Compact details rows remain appropriate for a pointer-driven desktop tool.
+- At ≤1000px the inspector yields to the work surface. At ≤760px navigation becomes an icon rail. Main region scrolls independently. Toolbars/category strips scroll where needed. Tables preserve name/location and hide secondary columns.
+- Minimum reviewed width: 320px. Compact views are resizing fallbacks for a Windows app, not a promise of a mobile product.
+
+## Component contracts
+
+| Component | States / behavior |
+|---|---|
+| Buttons | Rest, hover, pressed, keyboard focus, disabled, primary/secondary/destructive |
+| File row/card | Unselected, selected, multiple selected, focused, context menu, unavailable |
+| Folder object | Rest, paper lift/front tilt on hover, press feedback, category color |
+| Tab | Active/inactive, close, add, native drag reorder; location per tab |
+| Pane | 1–4, active frame, independent path, selection context, cross-pane copy sample |
+| Inspector | File metadata, preview, tags, availability, activity, close/open |
+| Modal | Native dialog, labeled title, safe destructive autofocus, scrollable body/fixed actions, Escape, unsaved-edits guard |
+| Command palette | Search, filtered/no-results list, arrow navigation, Enter action, Escape |
+| Job | Queued/preparing/running/paused/attention/retrying/completed/failed/canceled/interrupted design model |
+| Feedback | Inline validation, status banner, actionable error, persistent modal, dismissible toast/live announcement |
+| Form surfaces | Native inputs/selects/checkboxes/radios/ranges, switch, file input, focus, validity, error message |
+| Storage | Proportional sample treemap, text/table alternative, unknown/skipped data, exact cleanup paths |
+
+Every icon-only control has an accessible name. Selected rows expose checkbox/pressed state. Color is supplemented by labels, borders, icons, and selection marks. Context actions also exist through visible toolbar/palette controls.
+
+### Built-in surfaces
+
+Match the design: selection, caret, placeholder, fields, file-button, progress bars, switches, checkbox/radio accent, scrollbar thumb/track, dialog backdrop, tooltip appearance, range track/thumb, autofill. OS select picker behavior is deliberately retained with color-scheme and themed field surfaces for keyboard/IME reliability. Scrollbar width remains auto. Touch rail buttons are 44px; compact desktop pointer controls are at least 24px where applicable.
+
+## Interaction and safety
+
+- Selection reconciles to the active folder/filter/pane. Empty views disable file actions. Ctrl/Shift/check boxes and Ctrl+A support multi-selection. Batch preview and apply use the same selected set.
+- New folder/rename validate Windows names and sample collisions. Recycle is the default; Undo/Recycle Bin restore are exposed. Permanent deletion lists exact paths and consequences.
+- Conflict: keep both recommended; replace/skip available; apply only to matching conflicts. Cross-volume work stages/validates before source removal in the native implementation.
+- Archive dialogs expose supported settings without claiming unsupported encryption/RAR writing. Safety errors include traversal, missing volumes, wrong password, and expansion/resource limits.
+- Downloads show unknown size/ETA honestly. Authentication-sensitive transfers remain browser-managed. Changed validators restart safely. Never auto-run content.
+- Sync: dry-run review, keep-both conflict resolution, deletion propagation off, empty/disconnected-source guard. Sync is not described as backup.
+- Rules are deterministic and saved disabled; previews/logs are visible. No shell execution by default.
+- Remote providers opt in; key verification and OAuth boundaries are explicit. Credentials belong in native Windows security storage.
+- Plugins show origin/capability/compatibility and revoke/safe-mode paths. Previewers are read-only, resource-bounded, no remote resources/scripts/macros.
+- Default-manager routing is opt-in with documented limits and rollback. Desktop, taskbar, logon shell, and unrelated registry values remain Windows-owned.
+
+## Native implementation handoff
+
+Keep the SPEC.md architecture: Rust + Win32/Direct2D/DirectWrite/DirectComposition. This browser code is a design reference only. Translate semantic token roles rather than copying CSS mechanics into Rust.
+
+| Browser reference | Native implementation requirement |
+|---|---|
+| CSS folder art/icons | Cache vector geometry or rasterize at target DPI; native file icons for actual types |
+| DOM tables/sample list | Virtualized visible rows; stable item IDs; incremental metadata; no I/O on UI thread |
+| CSS transitions | Compositor-only transforms/opacity; scale to refresh rate; no blocking operations |
+| Native HTML dialog | Owned native modal window/UIA dialog; correct focus return and Narrator announcement |
+| File selection | Windows keyboard/clipboard/drag-drop semantics; Shell capabilities and raw UTF-16 fidelity |
+| Theme preference | System/high-contrast/text-scaling notifications, Windows 10 fallback for Mica |
+| State fixtures | Persisted job state machine and real journal reconciliation; never fake progress |
+| Preview hosts | Audited restricted/isolated process; enforce memory/CPU limits and handler compatibility |
+
+Do not port the browser renderer as the primary app UI. Native performance, filesystem correctness, APIs, Shell extensions, codec capability and release guarantees are not proven by this prototype.
+
+## Motion
+
+See MOTION.md. Motion accentuates object continuity and action feedback. Hover/tap, pane/view changes, dialogs, command search, selection, inspector, progress, tab drag, and completion each have distinct treatment. No autoplay sound; no decorative indefinite animation.
+
+## Web platform
+
+MWG offline snapshot consulted before implementation: `dialog`, `motion`, `responsive-design`, `browser-ui-theming`, `validate-input-after-interaction`, `animate-to-from-top-layer`, `same-document-transitions`.
+
+Review target: current Microsoft Edge/Chromium. Native dialog/showModal handles focus/inert/Escape. Newer transitions are progressive enhancements; browsers without View Transitions update immediately. Where overlay exit transitions are unsupported, close waits for finite element animations. Reduced motion uses per-effect opt-in, not a global reset. No runtime dependencies or remote resources.
+
+## Decision log
+
+| Decision | Choice | Reason | Source |
+|---|---|---|---|
+| Scope | Interactive prototype + native handoff | User requested final design in separate folder | User |
+| Direction | Industrial Studio | Bold tool, tactile file objects, quiet working plane | User + agent judgment |
+| Signature | Soft sculpted folder papers + lime index marks | Distinctive without disrupting familiar file workflows | Agent judgment / DENT creative direction |
+| Palette | Graphite/lime/lavender with accessible light actions | Material-library concept; checked contrast | DENT palette tool + refinement |
+| Type | Satoshi Variable with Windows fallback | Owner direction; local loading; retain glyph coverage | User + official Fontshare license |
+| Dialogs | Native dialog and guarded forms | Focus, keyboard, Escape, recovery | MWG dialog / forms |
+| Animation | CSS/compositor + progressive view transitions | Small bundle, predictable motion | DENT motion + MWG motion |
+| Data | Explicit sample fixtures | Design review never implies real file work | DENT honesty + user scope |
+| Native APIs | Reference surfaces and explicit fallbacks | Browser design cannot prove native integration | SPEC.md + agent judgment |
+| Media | Original code artwork; no sound | Offline, coherent, no licensing ambiguity | User + DENT assets |
+
+## All-out capability closeout
+
+| Capability | Final disposition |
+|---|---|
+| Creative directions | Included: three rendered tiles; studio selected by owner |
+| Expressive typography | Included: workspace titles and poster artwork |
+| Copy | Included: concrete actions, exact recovery consequences |
+| Surfaces | Included: shared theme tokens and native controls; OS picker exception documented |
+| Motion | Included: M01–M13 in MOTION.md |
+| Motion-graphics marketing moment | N/A: desktop utility, no marketing hero |
+| Assets | Included: original app icon, folders, poster, document, media/model samples |
+| 3D real-time | N/A: no 3D product experience requested; static preview renderer specimen included |
+| Sound / narration / launch video | Declined by owner: app focus, no sound |
+| Brand | Included: configurable Rivet working-name system and original symbol |
+| Responsive / themes | Included: 320–1920 layouts, light/dark/OLED/contrast |
+| Accessibility | Included: automated checks, keyboard recovery, contrast, reduced motion; native AT verification pending implementation |
+| Independent review | Included: fresh-context visual, UX, engineering reviews; see REVIEW.md |
+| Score / improvement | Included: two rounds of review fixes; see SCORECARD.md |
+| Handoff | Included: source, screenshots, screen map, motion, reviews, licenses |
+| Social/OG marketing set | N/A: local desktop app design, no public landing page |
+
+## Changelog
+
+2026-12-04: Built full suite and revised as Rivet: local Satoshi, softer surfaces, detailed Explorer actions, editable bindings, shared block layout previews, plugin customization and GitHub updater design. Independent rechecks and browser matrix pass; no backend started.
+
+
+## Owner revision — Rivet interaction system (2026-12-04)
+
+This section supersedes the original keyboard/layout/typography limitations in the first draft. The name is Rivet, Satoshi is loaded locally, and softer 18/12px panel/control radii apply across menus, folders and dialogs. Customization previews radius, accent, icon size and activation policy.
+
+The prototype now has 20 screens and 75 dialogs. File/folder/drive/background/tab/navigation-node menus include nested Open with/New/Send to and terminal profiles, plus supported font/package Install review. Mouse selection does not destroy double-click targets. Enter and keyboard context menus respect focused controls rather than stale file selection. No installer, shell, service or updater executes.
+
+Keybindings share a stable-ID registry, can be typed/recorded/cleared/reset/imported/exported, reject conflicts, persist, update dispatch/hints, and work for global commands from inputs. Open with carries the chosen app. Terminal profiles retain directory and profile choices. Plugin settings, enabled flags and permission selections are independently persisted per plugin; disabled panels retain layout coordinates.
+
+Layout editor uses named Explorer/Focus/Dual/Studio/Developer presets, a block library, pointer movement/resizing, keyboard numeric/arrow controls, snapping/overlap recovery, undo/cancel/save/import/export/reset. Files and Inspector preview/apply use shared renderers; desktop grid rows are 70px plus 10px gaps. Compact previews/applied layouts stack at usable container thresholds without changing saved grid positions. Imported layouts validate known IDs, bounds, non-overlap and one minimum-size Files block.
+
+Updater design source: jeelnadaa/rivet, configured from the owner's repository URL. Settings distinguish automatic metadata checks from download/install/restart approval. Never/checking/current/available/no-release/offline/rate-limit/error/verifying/blocked/restart states are explicit design fixtures. API trust, signature/rollback, job persistence and real scheduling remain native implementation requirements in SPEC UPD-01–05. No backend or GitHub polling was added.
+
+Source: REVISION-PLAN.md, root SPEC.md EXP-07–09/UX-04–09/PL-01/UPD-01–05. Verification: qa/rivet-revision-report.json and independent revision review below. Satoshi provenance/license: assets/fonts/FFL.txt and LICENSES.md.
+
+
+## Minimal shell refinement
+
+The shell uses only the rivet wordmark: no R badge or Studio suffix. The persistent bottom status strip, top sample-data banner and duplicate action row are removed. A single navigation row provides Back/Forward/Up, clickable breadcrumbs, Search and More. Nested menus retain New, file actions, View/Sort, terminals, workspace/layout tools, bindings, plugins, state examples and help. Navigation history stores folder/path/view snapshots, so Back works between folders on the same screen.
+
+The public repository carries Satoshi's license, provenance and `npm run fonts` setup. The original font binary stays local rather than being independently redistributed through GitHub. Run setup once after cloning, then open index.html offline. No backend is required or started.

@@ -1,0 +1,11 @@
+{
+  "name": "rivet-final-design",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Rivet interactive design and native UI handoff",
+  "scripts": {
+    "start": "node server.cjs",
+    "test": "node qa/check.cjs",
+    "fonts": "python tools/fetch_satoshi.py"
+  }
+}

@@ -1,0 +1,193 @@
+{
+  "contrast": [
+    {
+      "theme": "light",
+      "route": "developer",
+      "issues": [
+        {
+          "text": "Terminal execution is disabled in the de",
+          "ratio": 2.68,
+          "need": 4.5,
+          "fontSize": 13.28,
+          "color": "rgb(82, 94, 72)"
+        }
+      ]
+    }
+  ],
+  "internalOverflow": [],
+  "states": [
+    {
+      "state": "empty",
+      "overflow": {
+        "viewport": 1440,
+        "scrollWidth": 1440,
+        "overflow": false,
+        "offenders": []
+      },
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "state": "no-results",
+      "overflow": {
+        "viewport": 1440,
+        "scrollWidth": 1440,
+        "overflow": false,
+        "offenders": []
+      },
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "state": "loading",
+      "overflow": {
+        "viewport": 1440,
+        "scrollWidth": 1440,
+        "overflow": false,
+        "offenders": []
+      },
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "state": "error",
+      "overflow": {
+        "viewport": 1440,
+        "scrollWidth": 1440,
+        "overflow": false,
+        "offenders": []
+      },
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "state": "permission",
+      "overflow": {
+        "viewport": 1440,
+        "scrollWidth": 1440,
+        "overflow": false,
+        "offenders": []
+      },
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "state": "offline",
+      "overflow": {
+        "viewport": 1440,
+        "scrollWidth": 1440,
+        "overflow": false,
+        "offenders": []
+      },
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "state": "partial",
+      "overflow": {
+        "viewport": 1440,
+        "scrollWidth": 1440,
+        "overflow": false,
+        "offenders": []
+      },
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "state": "success",
+      "overflow": {
+        "viewport": 1440,
+        "scrollWidth": 1440,
+        "overflow": false,
+        "offenders": []
+      },
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    }
+  ],
+  "surfaces": {
+    "colorScheme": "dark",
+    "scrollbarColor": "rgb(146, 153, 139) rgb(36, 38, 36)",
+    "accent": "rgb(213, 242, 138)",
+    "selection": {
+      "color": "rgb(35, 41, 26)",
+      "background": "rgb(213, 242, 138)"
+    },
+    "checkboxCount": 7,
+    "rangeCount": 1,
+    "placeholder": "rgb(146, 153, 139)"
+  },
+  "runtimeErrors": []
+}

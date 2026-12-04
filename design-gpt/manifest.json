@@ -1,0 +1,461 @@
+{
+  "screens": [
+    {
+      "id": "home",
+      "title": "Home"
+    },
+    {
+      "id": "files",
+      "title": "All files"
+    },
+    {
+      "id": "collections",
+      "title": "Collections"
+    },
+    {
+      "id": "search",
+      "title": "Search"
+    },
+    {
+      "id": "operations",
+      "title": "Operations"
+    },
+    {
+      "id": "archives",
+      "title": "Archives"
+    },
+    {
+      "id": "downloads",
+      "title": "Downloads"
+    },
+    {
+      "id": "storage",
+      "title": "Storage analyzer"
+    },
+    {
+      "id": "sync",
+      "title": "Compare & sync"
+    },
+    {
+      "id": "automation",
+      "title": "Automation"
+    },
+    {
+      "id": "connections",
+      "title": "Connections"
+    },
+    {
+      "id": "plugins",
+      "title": "Plugins"
+    },
+    {
+      "id": "developer",
+      "title": "Developer tools"
+    },
+    {
+      "id": "settings",
+      "title": "Settings"
+    },
+    {
+      "id": "system",
+      "title": "Design system"
+    },
+    {
+      "id": "recycle",
+      "title": "Recycle Bin"
+    },
+    {
+      "id": "onboarding",
+      "title": "Welcome"
+    },
+    {
+      "id": "devices",
+      "title": "This PC"
+    },
+    {
+      "id": "previewers",
+      "title": "Preview formats"
+    },
+    {
+      "id": "layouts",
+      "title": "Layout studio"
+    }
+  ],
+  "dialogs": [
+    {
+      "id": "new-folder",
+      "title": "New folder",
+      "action": "Create folder"
+    },
+    {
+      "id": "rename",
+      "title": "Rename item",
+      "action": "Rename"
+    },
+    {
+      "id": "batch-rename",
+      "title": "Batch rename",
+      "action": "Apply to sample files"
+    },
+    {
+      "id": "delete",
+      "title": "Move to Recycle Bin?",
+      "action": "Move to Recycle Bin"
+    },
+    {
+      "id": "permanent-delete",
+      "title": "Permanently delete?",
+      "action": "Delete permanently"
+    },
+    {
+      "id": "properties",
+      "title": "File properties",
+      "action": "Done"
+    },
+    {
+      "id": "preview",
+      "title": "Quick Look",
+      "action": "Done"
+    },
+    {
+      "id": "compress",
+      "title": "Create archive",
+      "action": "Create archive"
+    },
+    {
+      "id": "extract",
+      "title": "Extract archive",
+      "action": "Extract files"
+    },
+    {
+      "id": "password",
+      "title": "Unlock archive",
+      "action": "Unlock"
+    },
+    {
+      "id": "archive-test",
+      "title": "Test archive integrity",
+      "action": "Start test"
+    },
+    {
+      "id": "conflict",
+      "title": "A file already exists",
+      "action": "Continue"
+    },
+    {
+      "id": "permission",
+      "title": "Permission required",
+      "action": "Use another folder"
+    },
+    {
+      "id": "recovery",
+      "title": "Pick up where you left off",
+      "action": "Resume verified items"
+    },
+    {
+      "id": "job-detail",
+      "title": "Operation details",
+      "action": "Done"
+    },
+    {
+      "id": "cancel-job",
+      "title": "Cancel operation?",
+      "action": "Cancel operation"
+    },
+    {
+      "id": "speed-limit",
+      "title": "Transfer limits",
+      "action": "Save limits"
+    },
+    {
+      "id": "add-download",
+      "title": "Add a download",
+      "action": "Add to queue"
+    },
+    {
+      "id": "schedule",
+      "title": "Schedule operation",
+      "action": "Save schedule"
+    },
+    {
+      "id": "checksum",
+      "title": "Verify checksum",
+      "action": "Compare sample hash"
+    },
+    {
+      "id": "browser-handoff",
+      "title": "Browser handoff",
+      "action": "Use browser-managed mode"
+    },
+    {
+      "id": "index-health",
+      "title": "Search index",
+      "action": "Done"
+    },
+    {
+      "id": "save-search",
+      "title": "Save this search",
+      "action": "Save search"
+    },
+    {
+      "id": "tags",
+      "title": "Edit tags",
+      "action": "Save tags"
+    },
+    {
+      "id": "new-collection",
+      "title": "New collection",
+      "action": "Create collection"
+    },
+    {
+      "id": "scan-options",
+      "title": "Scan storage",
+      "action": "Scan sample drive"
+    },
+    {
+      "id": "duplicates",
+      "title": "Review duplicates",
+      "action": "Review selected files"
+    },
+    {
+      "id": "cleanup",
+      "title": "Review cleanup",
+      "action": "Recycle selected sample files"
+    },
+    {
+      "id": "sync-new",
+      "title": "New sync pair",
+      "action": "Compare folders"
+    },
+    {
+      "id": "sync-review",
+      "title": "Review sync plan",
+      "action": "Queue sample sync"
+    },
+    {
+      "id": "sync-conflict",
+      "title": "Resolve sync conflict",
+      "action": "Save resolution"
+    },
+    {
+      "id": "rule-builder",
+      "title": "Create a rule",
+      "action": "Save disabled rule"
+    },
+    {
+      "id": "rule-preview",
+      "title": "Preview rule",
+      "action": "Done"
+    },
+    {
+      "id": "logs",
+      "title": "Activity log",
+      "action": "Done"
+    },
+    {
+      "id": "new-connection",
+      "title": "New connection",
+      "action": "Save connection profile"
+    },
+    {
+      "id": "host-key",
+      "title": "Verify server identity",
+      "action": "Trust for this profile"
+    },
+    {
+      "id": "plugin-install",
+      "title": "Install local plugin",
+      "action": "Review package"
+    },
+    {
+      "id": "plugin-permissions",
+      "title": "Plugin permissions",
+      "action": "Save permissions"
+    },
+    {
+      "id": "native-fallback",
+      "title": "Open in Windows Explorer",
+      "action": "Close preview"
+    },
+    {
+      "id": "link-create",
+      "title": "Create a link",
+      "action": "Create sample link"
+    },
+    {
+      "id": "git-diff",
+      "title": "Read-only diff",
+      "action": "Done"
+    },
+    {
+      "id": "workspace-save",
+      "title": "Save workspace",
+      "action": "Save workspace"
+    },
+    {
+      "id": "workspaces",
+      "title": "Your workspaces",
+      "action": "Done"
+    },
+    {
+      "id": "shortcuts",
+      "title": "Keyboard shortcuts",
+      "action": "Save keybindings"
+    },
+    {
+      "id": "integration",
+      "title": "Windows integration",
+      "action": "Save prototype preference"
+    },
+    {
+      "id": "restore-defaults",
+      "title": "Restore Windows defaults",
+      "action": "Restore prototype defaults"
+    },
+    {
+      "id": "export",
+      "title": "Export configuration",
+      "action": "Download sample JSON"
+    },
+    {
+      "id": "update",
+      "title": "Check for updates",
+      "action": "Done"
+    },
+    {
+      "id": "about",
+      "title": "A place for everything.",
+      "action": "Done"
+    },
+    {
+      "id": "help",
+      "title": "A little help, right here",
+      "action": "Done"
+    },
+    {
+      "id": "open-with",
+      "title": "Open with",
+      "action": "Open sample preview"
+    },
+    {
+      "id": "install",
+      "title": "Review installation",
+      "action": "Review native install"
+    },
+    {
+      "id": "terminal-profile",
+      "title": "Open terminal here",
+      "action": "Open terminal design"
+    },
+    {
+      "id": "new-file",
+      "title": "New text document",
+      "action": "Create sample file"
+    },
+    {
+      "id": "share-file",
+      "title": "Share selected items",
+      "action": "Review sharing action"
+    },
+    {
+      "id": "location-properties",
+      "title": "Location properties",
+      "action": "Done"
+    },
+    {
+      "id": "plugin-settings",
+      "title": "Plugin settings",
+      "action": "Save plugin settings"
+    },
+    {
+      "id": "go-location",
+      "title": "Go to a location",
+      "action": "Open sample location"
+    },
+    {
+      "id": "file-locked",
+      "title": "This file is in use",
+      "action": "Keep queued"
+    },
+    {
+      "id": "disk-full",
+      "title": "There isn\u2019t enough space",
+      "action": "Choose another destination"
+    },
+    {
+      "id": "device-disconnected",
+      "title": "A device was disconnected",
+      "action": "Retry after reconnecting"
+    },
+    {
+      "id": "cloud-availability",
+      "title": "Download this cloud-only file?",
+      "action": "Review availability choice"
+    },
+    {
+      "id": "archive-blocked",
+      "title": "Extraction blocked",
+      "action": "Keep archive unchanged"
+    },
+    {
+      "id": "missing-volume",
+      "title": "One part is missing",
+      "action": "Locate sample volume"
+    },
+    {
+      "id": "download-restart",
+      "title": "The remote file changed",
+      "action": "Restart sample download"
+    },
+    {
+      "id": "unsupported-preview",
+      "title": "A preview isn\u2019t available",
+      "action": "Keep file unchanged"
+    },
+    {
+      "id": "preview-format",
+      "title": "A closer look",
+      "action": "Done"
+    },
+    {
+      "id": "plugin-incompatible",
+      "title": "This package can\u2019t be loaded",
+      "action": "Keep disabled"
+    },
+    {
+      "id": "oauth-consent",
+      "title": "Connect a cloud provider",
+      "action": "Close connection preview"
+    },
+    {
+      "id": "native-device",
+      "title": "Windows device options",
+      "action": "Close preview"
+    },
+    {
+      "id": "version-restore",
+      "title": "Previous versions",
+      "action": "Review restore plan"
+    },
+    {
+      "id": "network-risk",
+      "title": "Plaintext FTP is not enabled",
+      "action": "Keep secure protocol"
+    },
+    {
+      "id": "column-editor",
+      "title": "Customize columns",
+      "action": "Save columns"
+    },
+    {
+      "id": "folder-template",
+      "title": "New from template",
+      "action": "Create sample structure"
+    },
+    {
+      "id": "history-clear",
+      "title": "Clear local history",
+      "action": "Clear selected sample history"
+    }
+  ]
+}

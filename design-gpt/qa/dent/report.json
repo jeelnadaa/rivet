@@ -1,0 +1,142 @@
+{
+  "target": "index.html",
+  "widths": {
+    "320": {
+      "viewport": 320,
+      "scrollWidth": 320,
+      "overflow": false,
+      "offenders": [],
+      "screenshot": "qa\\dent\\page-320.jpg"
+    },
+    "390": {
+      "viewport": 390,
+      "scrollWidth": 390,
+      "overflow": false,
+      "offenders": [],
+      "screenshot": "qa\\dent\\page-390.jpg"
+    },
+    "768": {
+      "viewport": 768,
+      "scrollWidth": 768,
+      "overflow": false,
+      "offenders": [],
+      "screenshot": "qa\\dent\\page-768.jpg"
+    },
+    "1024": {
+      "viewport": 1024,
+      "scrollWidth": 1024,
+      "overflow": false,
+      "offenders": [],
+      "screenshot": "qa\\dent\\page-1024.jpg"
+    },
+    "1440": {
+      "viewport": 1440,
+      "scrollWidth": 1440,
+      "overflow": false,
+      "offenders": [],
+      "screenshot": "qa\\dent\\page-1440.jpg"
+    }
+  },
+  "gates": {
+    "G2_layout": "Passed",
+    "G3_contrast_sample": "Passed",
+    "G4_operability_auto": "Passed",
+    "G10_reduced_motion": "Passed",
+    "G13_modern_web_auto": "Passed",
+    "G8_surfaces": "Failed",
+    "G11_no_autoplay_audio": "Passed"
+  },
+  "screenshot_mode": "normal",
+  "mwg": {
+    "fails": [],
+    "warns": [],
+    "lcp": {
+      "tag": "span",
+      "src": ""
+    }
+  },
+  "surfaces": {
+    "surfaces": {
+      "checkbox": {
+        "count": 5,
+        "styled": true,
+        "tinted": true
+      },
+      "placeholder": {
+        "count": 1,
+        "styled": false,
+        "tinted": true
+      },
+      "caret": {
+        "count": 1,
+        "styled": false,
+        "tinted": false
+      },
+      "dialog backdrop": {
+        "count": 1,
+        "styled": false,
+        "tinted": true
+      },
+      "text selection": {
+        "count": 1,
+        "styled": false,
+        "tinted": false
+      },
+      "scrollbars": {
+        "count": 3,
+        "styled": true,
+        "tinted": true
+      }
+    },
+    "titleTooltips": [],
+    "titleCount": 0,
+    "thinScrollbars": [],
+    "nativeValidationForms": 0,
+    "colorScheme": "dark",
+    "missing": [
+      "placeholder",
+      "caret",
+      "dialog backdrop",
+      "text selection"
+    ],
+    "level": "match"
+  },
+  "a11y": {
+    "unlabeledHiddenControls": [],
+    "lang": "en",
+    "h1": 1,
+    "headingSkips": [],
+    "unlabeledControls": [],
+    "unnamedButtonsLinks": [],
+    "imagesWithoutAlt": [],
+    "deadLinks": [],
+    "autoplayMedia": []
+  },
+  "contrast_failures": [],
+  "audio": {
+    "sourcesBeforeGesture": 0,
+    "ctxBeforeGesture": 0,
+    "runningCtx": 0,
+    "mediaPlayBeforeGesture": []
+  },
+  "motion_inventory": {
+    "keyframes": 0,
+    "transitionRules": 0,
+    "hoverRules": 0,
+    "hoverGuarded": 0,
+    "scrollDriven": 0,
+    "viewTransitions": 0,
+    "reducedMotionQueries": 0,
+    "svgAnimations": 0,
+    "videos": 0,
+    "canvases": 0,
+    "libraries": []
+  },
+  "motion": {
+    "running_normal": 0,
+    "running_reduced": 0,
+    "reduced_examples": []
+  },
+  "console_errors": [],
+  "note": "Automated checks find mechanical defects only. Inspect the screenshots, tab through the page, and test interactions yourself."
+}

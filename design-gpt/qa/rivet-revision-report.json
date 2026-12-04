@@ -1,0 +1,6479 @@
+{
+  "journeys": [
+    {
+      "name": "Rivet branding and locally loaded Satoshi",
+      "passed": true
+    },
+    {
+      "name": "Drive: single click selects, double click opens C root",
+      "passed": true
+    },
+    {
+      "name": "Folder: single click selects, Enter opens focused folder",
+      "passed": true
+    },
+    {
+      "name": "Font install action and chosen Open with app survives submenu",
+      "passed": true
+    },
+    {
+      "name": "Context Enter activates focused action; keyboard folder menu matches mouse",
+      "passed": true
+    },
+    {
+      "name": "Typed remap, conflict, new/old dispatch, input scope and reload persistence",
+      "passed": true
+    },
+    {
+      "name": "CMD context profile and edited working directory are preserved",
+      "passed": true
+    },
+    {
+      "name": "Dual preset, faithful shared block preview/apply, reload, compact reflow and reset",
+      "passed": true
+    },
+    {
+      "name": "Block keyboard size control, collision constraints and undo",
+      "passed": true
+    },
+    {
+      "name": "Per-plugin settings retain the correct plugin identity and values",
+      "passed": true
+    },
+    {
+      "name": "Configured GitHub source and complete updater fixture states",
+      "passed": true
+    }
+  ],
+  "errors": [],
+  "screens": [
+    {
+      "theme": "dark",
+      "width": 320,
+      "height": 600,
+      "route": "home",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 320,
+      "height": 600,
+      "route": "files",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 320,
+      "height": 600,
+      "route": "collections",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 320,
+      "height": 600,
+      "route": "search",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 320,
+      "height": 600,
+      "route": "operations",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 320,
+      "height": 600,
+      "route": "archives",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 320,
+      "height": 600,
+      "route": "downloads",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 320,
+      "height": 600,
+      "route": "storage",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 320,
+      "height": 600,
+      "route": "sync",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 320,
+      "height": 600,
+      "route": "automation",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 320,
+      "height": 600,
+      "route": "connections",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 320,
+      "height": 600,
+      "route": "plugins",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 320,
+      "height": 600,
+      "route": "developer",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 320,
+      "height": 600,
+      "route": "settings",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 320,
+      "height": 600,
+      "route": "system",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 320,
+      "height": 600,
+      "route": "recycle",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 320,
+      "height": 600,
+      "route": "onboarding",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 320,
+      "height": 600,
+      "route": "devices",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 320,
+      "height": 600,
+      "route": "previewers",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 320,
+      "height": 600,
+      "route": "layouts",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "height": 720,
+      "route": "home",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "height": 720,
+      "route": "files",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "height": 720,
+      "route": "collections",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "height": 720,
+      "route": "search",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "height": 720,
+      "route": "operations",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "height": 720,
+      "route": "archives",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "height": 720,
+      "route": "downloads",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "height": 720,
+      "route": "storage",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "height": 720,
+      "route": "sync",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "height": 720,
+      "route": "automation",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "height": 720,
+      "route": "connections",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "height": 720,
+      "route": "plugins",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "height": 720,
+      "route": "developer",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "height": 720,
+      "route": "settings",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "height": 720,
+      "route": "system",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "height": 720,
+      "route": "recycle",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "height": 720,
+      "route": "onboarding",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "height": 720,
+      "route": "devices",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "height": 720,
+      "route": "previewers",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "height": 720,
+      "route": "layouts",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 768,
+      "height": 720,
+      "route": "home",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 768,
+      "height": 720,
+      "route": "files",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 768,
+      "height": 720,
+      "route": "collections",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 768,
+      "height": 720,
+      "route": "search",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 768,
+      "height": 720,
+      "route": "operations",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 768,
+      "height": 720,
+      "route": "archives",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 768,
+      "height": 720,
+      "route": "downloads",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 768,
+      "height": 720,
+      "route": "storage",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 768,
+      "height": 720,
+      "route": "sync",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 768,
+      "height": 720,
+      "route": "automation",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 768,
+      "height": 720,
+      "route": "connections",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 768,
+      "height": 720,
+      "route": "plugins",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 768,
+      "height": 720,
+      "route": "developer",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 768,
+      "height": 720,
+      "route": "settings",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 768,
+      "height": 720,
+      "route": "system",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 768,
+      "height": 720,
+      "route": "recycle",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 768,
+      "height": 720,
+      "route": "onboarding",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 768,
+      "height": 720,
+      "route": "devices",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 768,
+      "height": 720,
+      "route": "previewers",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 768,
+      "height": 720,
+      "route": "layouts",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1024,
+      "height": 800,
+      "route": "home",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1024,
+      "height": 800,
+      "route": "files",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1024,
+      "height": 800,
+      "route": "collections",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1024,
+      "height": 800,
+      "route": "search",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1024,
+      "height": 800,
+      "route": "operations",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1024,
+      "height": 800,
+      "route": "archives",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1024,
+      "height": 800,
+      "route": "downloads",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1024,
+      "height": 800,
+      "route": "storage",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1024,
+      "height": 800,
+      "route": "sync",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1024,
+      "height": 800,
+      "route": "automation",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1024,
+      "height": 800,
+      "route": "connections",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1024,
+      "height": 800,
+      "route": "plugins",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1024,
+      "height": 800,
+      "route": "developer",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1024,
+      "height": 800,
+      "route": "settings",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1024,
+      "height": 800,
+      "route": "system",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1024,
+      "height": 800,
+      "route": "recycle",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1024,
+      "height": 800,
+      "route": "onboarding",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1024,
+      "height": 800,
+      "route": "devices",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1024,
+      "height": 800,
+      "route": "previewers",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1024,
+      "height": 800,
+      "route": "layouts",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "height": 1000,
+      "route": "home",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "height": 1000,
+      "route": "files",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "height": 1000,
+      "route": "collections",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "height": 1000,
+      "route": "search",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "height": 1000,
+      "route": "operations",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "height": 1000,
+      "route": "archives",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "height": 1000,
+      "route": "downloads",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "height": 1000,
+      "route": "storage",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "height": 1000,
+      "route": "sync",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "height": 1000,
+      "route": "automation",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "height": 1000,
+      "route": "connections",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "height": 1000,
+      "route": "plugins",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "height": 1000,
+      "route": "developer",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "height": 1000,
+      "route": "settings",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "height": 1000,
+      "route": "system",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "height": 1000,
+      "route": "recycle",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "height": 1000,
+      "route": "onboarding",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "height": 1000,
+      "route": "devices",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "height": 1000,
+      "route": "previewers",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "height": 1000,
+      "route": "layouts",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1920,
+      "height": 1080,
+      "route": "home",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1920,
+      "height": 1080,
+      "route": "files",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1920,
+      "height": 1080,
+      "route": "collections",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1920,
+      "height": 1080,
+      "route": "search",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1920,
+      "height": 1080,
+      "route": "operations",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1920,
+      "height": 1080,
+      "route": "archives",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1920,
+      "height": 1080,
+      "route": "downloads",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1920,
+      "height": 1080,
+      "route": "storage",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1920,
+      "height": 1080,
+      "route": "sync",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1920,
+      "height": 1080,
+      "route": "automation",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1920,
+      "height": 1080,
+      "route": "connections",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1920,
+      "height": 1080,
+      "route": "plugins",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1920,
+      "height": 1080,
+      "route": "developer",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1920,
+      "height": 1080,
+      "route": "settings",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1920,
+      "height": 1080,
+      "route": "system",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1920,
+      "height": 1080,
+      "route": "recycle",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1920,
+      "height": 1080,
+      "route": "onboarding",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1920,
+      "height": 1080,
+      "route": "devices",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1920,
+      "height": 1080,
+      "route": "previewers",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "dark",
+      "width": 1920,
+      "height": 1080,
+      "route": "layouts",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 320,
+      "height": 600,
+      "route": "home",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 320,
+      "height": 600,
+      "route": "files",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 320,
+      "height": 600,
+      "route": "collections",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 320,
+      "height": 600,
+      "route": "search",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 320,
+      "height": 600,
+      "route": "operations",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 320,
+      "height": 600,
+      "route": "archives",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 320,
+      "height": 600,
+      "route": "downloads",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 320,
+      "height": 600,
+      "route": "storage",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 320,
+      "height": 600,
+      "route": "sync",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 320,
+      "height": 600,
+      "route": "automation",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 320,
+      "height": 600,
+      "route": "connections",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 320,
+      "height": 600,
+      "route": "plugins",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 320,
+      "height": 600,
+      "route": "developer",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 320,
+      "height": 600,
+      "route": "settings",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 320,
+      "height": 600,
+      "route": "system",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 320,
+      "height": 600,
+      "route": "recycle",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 320,
+      "height": 600,
+      "route": "onboarding",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 320,
+      "height": 600,
+      "route": "devices",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 320,
+      "height": 600,
+      "route": "previewers",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 320,
+      "height": 600,
+      "route": "layouts",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "height": 720,
+      "route": "home",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "height": 720,
+      "route": "files",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "height": 720,
+      "route": "collections",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "height": 720,
+      "route": "search",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "height": 720,
+      "route": "operations",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "height": 720,
+      "route": "archives",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "height": 720,
+      "route": "downloads",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "height": 720,
+      "route": "storage",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "height": 720,
+      "route": "sync",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "height": 720,
+      "route": "automation",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "height": 720,
+      "route": "connections",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "height": 720,
+      "route": "plugins",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "height": 720,
+      "route": "developer",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "height": 720,
+      "route": "settings",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "height": 720,
+      "route": "system",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "height": 720,
+      "route": "recycle",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "height": 720,
+      "route": "onboarding",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "height": 720,
+      "route": "devices",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "height": 720,
+      "route": "previewers",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "height": 720,
+      "route": "layouts",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 768,
+      "height": 720,
+      "route": "home",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 768,
+      "height": 720,
+      "route": "files",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 768,
+      "height": 720,
+      "route": "collections",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 768,
+      "height": 720,
+      "route": "search",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 768,
+      "height": 720,
+      "route": "operations",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 768,
+      "height": 720,
+      "route": "archives",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 768,
+      "height": 720,
+      "route": "downloads",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 768,
+      "height": 720,
+      "route": "storage",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 768,
+      "height": 720,
+      "route": "sync",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 768,
+      "height": 720,
+      "route": "automation",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 768,
+      "height": 720,
+      "route": "connections",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 768,
+      "height": 720,
+      "route": "plugins",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 768,
+      "height": 720,
+      "route": "developer",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 768,
+      "height": 720,
+      "route": "settings",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 768,
+      "height": 720,
+      "route": "system",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 768,
+      "height": 720,
+      "route": "recycle",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 768,
+      "height": 720,
+      "route": "onboarding",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 768,
+      "height": 720,
+      "route": "devices",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 768,
+      "height": 720,
+      "route": "previewers",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 768,
+      "height": 720,
+      "route": "layouts",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1024,
+      "height": 800,
+      "route": "home",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1024,
+      "height": 800,
+      "route": "files",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1024,
+      "height": 800,
+      "route": "collections",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1024,
+      "height": 800,
+      "route": "search",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1024,
+      "height": 800,
+      "route": "operations",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1024,
+      "height": 800,
+      "route": "archives",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1024,
+      "height": 800,
+      "route": "downloads",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1024,
+      "height": 800,
+      "route": "storage",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1024,
+      "height": 800,
+      "route": "sync",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1024,
+      "height": 800,
+      "route": "automation",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1024,
+      "height": 800,
+      "route": "connections",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1024,
+      "height": 800,
+      "route": "plugins",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1024,
+      "height": 800,
+      "route": "developer",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1024,
+      "height": 800,
+      "route": "settings",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1024,
+      "height": 800,
+      "route": "system",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1024,
+      "height": 800,
+      "route": "recycle",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1024,
+      "height": 800,
+      "route": "onboarding",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1024,
+      "height": 800,
+      "route": "devices",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1024,
+      "height": 800,
+      "route": "previewers",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1024,
+      "height": 800,
+      "route": "layouts",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "height": 1000,
+      "route": "home",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "height": 1000,
+      "route": "files",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "height": 1000,
+      "route": "collections",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "height": 1000,
+      "route": "search",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "height": 1000,
+      "route": "operations",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "height": 1000,
+      "route": "archives",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "height": 1000,
+      "route": "downloads",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "height": 1000,
+      "route": "storage",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "height": 1000,
+      "route": "sync",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "height": 1000,
+      "route": "automation",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "height": 1000,
+      "route": "connections",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "height": 1000,
+      "route": "plugins",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "height": 1000,
+      "route": "developer",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "height": 1000,
+      "route": "settings",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "height": 1000,
+      "route": "system",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "height": 1000,
+      "route": "recycle",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "height": 1000,
+      "route": "onboarding",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "height": 1000,
+      "route": "devices",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "height": 1000,
+      "route": "previewers",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "height": 1000,
+      "route": "layouts",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1920,
+      "height": 1080,
+      "route": "home",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1920,
+      "height": 1080,
+      "route": "files",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1920,
+      "height": 1080,
+      "route": "collections",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1920,
+      "height": 1080,
+      "route": "search",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1920,
+      "height": 1080,
+      "route": "operations",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1920,
+      "height": 1080,
+      "route": "archives",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1920,
+      "height": 1080,
+      "route": "downloads",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1920,
+      "height": 1080,
+      "route": "storage",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1920,
+      "height": 1080,
+      "route": "sync",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1920,
+      "height": 1080,
+      "route": "automation",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1920,
+      "height": 1080,
+      "route": "connections",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1920,
+      "height": 1080,
+      "route": "plugins",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1920,
+      "height": 1080,
+      "route": "developer",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1920,
+      "height": 1080,
+      "route": "settings",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1920,
+      "height": 1080,
+      "route": "system",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1920,
+      "height": 1080,
+      "route": "recycle",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1920,
+      "height": 1080,
+      "route": "onboarding",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1920,
+      "height": 1080,
+      "route": "devices",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1920,
+      "height": 1080,
+      "route": "previewers",
+      "overflow": false,
+      "internalOverflow": false
+    },
+    {
+      "theme": "light",
+      "width": 1920,
+      "height": 1080,
+      "route": "layouts",
+      "overflow": false,
+      "internalOverflow": false
+    }
+  ],
+  "dialogs": [
+    {
+      "width": 320,
+      "name": "new-folder",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "rename",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "batch-rename",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "delete",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "permanent-delete",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "properties",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "preview",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "compress",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "extract",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "password",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "archive-test",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "conflict",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "permission",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "recovery",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "job-detail",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "cancel-job",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "speed-limit",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "add-download",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "schedule",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "checksum",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "browser-handoff",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "index-health",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "save-search",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "tags",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "new-collection",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "scan-options",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "duplicates",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "cleanup",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "sync-new",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "sync-review",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "sync-conflict",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "rule-builder",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "rule-preview",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "logs",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "new-connection",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "host-key",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "plugin-install",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "plugin-permissions",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "native-fallback",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "link-create",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "git-diff",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "workspace-save",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "workspaces",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "shortcuts",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "integration",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "restore-defaults",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "export",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "update",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "about",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "help",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "open-with",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "install",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "terminal-profile",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "new-file",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "share-file",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "location-properties",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "plugin-settings",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "go-location",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "file-locked",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "disk-full",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "device-disconnected",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "cloud-availability",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "archive-blocked",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "missing-volume",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "download-restart",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "unsupported-preview",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "preview-format",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "plugin-incompatible",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "oauth-consent",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "native-device",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "version-restore",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "network-risk",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "column-editor",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "folder-template",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 320,
+      "name": "history-clear",
+      "overflow": false,
+      "left": 19,
+      "right": 301,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "new-folder",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "rename",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "batch-rename",
+      "overflow": false,
+      "left": 19,
+      "right": 749,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "delete",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "permanent-delete",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "properties",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "preview",
+      "overflow": false,
+      "left": 19,
+      "right": 749,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "compress",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "extract",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "password",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "archive-test",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "conflict",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "permission",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "recovery",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "job-detail",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "cancel-job",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "speed-limit",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "add-download",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "schedule",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "checksum",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "browser-handoff",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "index-health",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "save-search",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "tags",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "new-collection",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "scan-options",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "duplicates",
+      "overflow": false,
+      "left": 19,
+      "right": 749,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "cleanup",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "sync-new",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "sync-review",
+      "overflow": false,
+      "left": 19,
+      "right": 749,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "sync-conflict",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "rule-builder",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "rule-preview",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "logs",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "new-connection",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "host-key",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "plugin-install",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "plugin-permissions",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "native-fallback",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "link-create",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "git-diff",
+      "overflow": false,
+      "left": 19,
+      "right": 749,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "workspace-save",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "workspaces",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "shortcuts",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "integration",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "restore-defaults",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "export",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "update",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "about",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "help",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "open-with",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "install",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "terminal-profile",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "new-file",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "share-file",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "location-properties",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "plugin-settings",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "go-location",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "file-locked",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "disk-full",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "device-disconnected",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "cloud-availability",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "archive-blocked",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "missing-volume",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "download-restart",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "unsupported-preview",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "preview-format",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "plugin-incompatible",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "oauth-consent",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "native-device",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "version-restore",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "network-risk",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "column-editor",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "folder-template",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 768,
+      "name": "history-clear",
+      "overflow": false,
+      "left": 94,
+      "right": 674,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "new-folder",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "rename",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "batch-rename",
+      "overflow": false,
+      "left": 290,
+      "right": 1150,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "delete",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "permanent-delete",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "properties",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "preview",
+      "overflow": false,
+      "left": 290,
+      "right": 1150,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "compress",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "extract",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "password",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "archive-test",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "conflict",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "permission",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "recovery",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "job-detail",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "cancel-job",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "speed-limit",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "add-download",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "schedule",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "checksum",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "browser-handoff",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "index-health",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "save-search",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "tags",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "new-collection",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "scan-options",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "duplicates",
+      "overflow": false,
+      "left": 290,
+      "right": 1150,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "cleanup",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "sync-new",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "sync-review",
+      "overflow": false,
+      "left": 290,
+      "right": 1150,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "sync-conflict",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "rule-builder",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "rule-preview",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "logs",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "new-connection",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "host-key",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "plugin-install",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "plugin-permissions",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "native-fallback",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "link-create",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "git-diff",
+      "overflow": false,
+      "left": 290,
+      "right": 1150,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "workspace-save",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "workspaces",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "shortcuts",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "integration",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "restore-defaults",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "export",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "update",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "about",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "help",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "open-with",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "install",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "terminal-profile",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "new-file",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "share-file",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "location-properties",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "plugin-settings",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "go-location",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "file-locked",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "disk-full",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "device-disconnected",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "cloud-availability",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "archive-blocked",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "missing-volume",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "download-restart",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "unsupported-preview",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "preview-format",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "plugin-incompatible",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "oauth-consent",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "native-device",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "version-restore",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "network-risk",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "column-editor",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "folder-template",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    },
+    {
+      "width": 1440,
+      "name": "history-clear",
+      "overflow": false,
+      "left": 430,
+      "right": 1010,
+      "a11y": {
+        "unlabeledHiddenControls": [],
+        "lang": "en",
+        "h1": 1,
+        "headingSkips": [
+          "h1->h3"
+        ],
+        "unlabeledControls": [],
+        "unnamedButtonsLinks": [],
+        "imagesWithoutAlt": [],
+        "deadLinks": [],
+        "autoplayMedia": []
+      }
+    }
+  ],
+  "contrast": [],
+  "menu320": {
+    "left": 44,
+    "right": 308,
+    "bottom": 581
+  }
+}

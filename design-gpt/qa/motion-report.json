@@ -1,0 +1,26 @@
+{
+  "folderHover": {
+    "before": "matrix(0.996195, -0.0871557, -0.0351616, 1.0069, 0, 0)",
+    "after": "matrix(0.990268, -0.139173, -0.0533155, 1.01732, -0.213262, 4.06928)",
+    "passed": true
+  },
+  "pressTransform": "matrix(0.997693, 0, 0, 0.997693, 0, 0)",
+  "dialogEntryAnimations": [
+    {
+      "state": "running",
+      "duration": 240
+    },
+    {
+      "state": "running",
+      "duration": 240
+    }
+  ],
+  "paletteAnimations": 22,
+  "viewTransitionAnimations": 7,
+  "appReducedMotion": {
+    "preference": "off",
+    "running": 1
+  },
+  "terminalLightContrastFix": "rgb(182, 196, 174)",
+  "activePaneDestination": "C:\\Users\\Studio\\Photography"
+}

@@ -1,0 +1,16 @@
+{
+  "pointerMove": {
+    "changed": true,
+    "valid": true
+  },
+  "pointerResize": {
+    "changed": true,
+    "valid": true
+  },
+  "tabDuplicate": true,
+  "tabReopen": true,
+  "retainedProfile": "Command Prompt (cmd.exe)",
+  "retainedDirectory": "Design projects",
+  "reducedMotionRunning": 0,
+  "errors": []
+}
