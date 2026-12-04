@@ -14,12 +14,12 @@ Then open **http://127.0.0.1:4173**. No install, build step, remote assets, acco
 ## Explore
 
 - **Home**: sculpted folder shortcuts, recent files, inspector, live sample transfer controls.
-- **All files**: details/grid, sorting/filtering, multiple selection, Ctrl/Shift selection, right-click actions, independent 1–4 panes.
+- **All files** gives you details and grid views, filters, Explorer-style modifier selection, right-click actions, and up to four independent panes.
 - **This PC**: drives, devices, Shell locations, Recycle Bin, explicit cloud availability.
 - **Search**: sample filename/extension/date/size/tag queries, filter menus, saved queries, local index health.
 - **Tools**: operations, archive browser/format support, downloads, storage/duplicates/cleanup, compare/sync, rules, connections, plugins, terminal/Git.
 - **Settings**: 16 categories, four themes, system theme, density, reduced motion, shortcuts, privacy, Windows integration/rollback.
-- **Design system**: every component, all 76 dialogs, nine screen states, direction tiles, motion specimens.
+- **Design system** includes component and dialog previews, nine screen states, direction tiles, and motion specimens.
 - **Preview formats**: 12 renderer designs. Reach via file actions → Preview formats, or `#previewers`.
 - **Onboarding**: three-step optional setup. Reach from Design system or `#onboarding`.
 
@@ -27,7 +27,8 @@ Then open **http://127.0.0.1:4173**. No install, build step, remote assets, acco
 
 - **Explorer activation**: single-click selects; double-click or Enter opens drives, folders and files. Space is Quick Look. Files open through a review of their associated app; font/package fixtures expose Install review without executing it.
 - **Context menus**: file/multiple selection, folder, drive, tab, navigation node and folder background. Open with, New, Send to, terminal profiles, Properties and native fallbacks; Shift+F10/Menu key and submenu arrows work.
-- **Layout editor (`#layouts`)**: Explorer/Focus/Dual/Studio/Developer presets, move/resize handles, explicit keyboard controls, block library, faithful shared Files preview, Apply/save/import/export/undo/cancel/reset, local persistence and compact stacking.
+- **Layout editor (`#layouts`)** shows both landing positions before a swap. Drag a block handle or choose **Swap with** for a keyboard preview. Applied workspaces support direct block moves. Standard split panes have their own move, collapse and resize controls.
+- **More → Workspace → File interactions** offers a sample window, live file arrivals, copy/move settings, and transfer-failure scenarios. The [Explorer parity audit](../EXPLORER-PARITY.md) defines the native verification matrix.
 - **Settings → Keyboard shortcuts**: edit or record bindings; conflicts block Save; new keys dispatch immediately, old keys stop; reset/clear/import/export and reload persistence.
 - **Settings → Customization**: Satoshi, softer corners, accent, icon size, activation behavior and context options. Local font/license are in assets/fonts.
 - **Plugins**: per-plugin enable/settings/permissions and optional layout panel, independently persisted.
@@ -43,6 +44,7 @@ Then open **http://127.0.0.1:4173**. No install, build step, remote assets, acco
 | Quick Look | Space on a selected file |
 | Select multiple | Checkboxes or Ctrl-click |
 | Select range / all | Shift-click / Ctrl+A |
+| Add a range / toggle focused file | Ctrl+Shift-click / Ctrl+Space |
 | Rename | F2 |
 | Recycle / Undo | Delete / Ctrl+Z |
 | Copy / cut / paste | Ctrl+C / X / V |

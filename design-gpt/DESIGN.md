@@ -182,3 +182,13 @@ File browsing surfaces have a compact action row below the navigation controls. 
 The toolbar grows into available space and places excess pins into More file actions in their saved order. Unpinned actions remain available from **More → File actions**. The row shares file actions and modal handlers with the rest of the preview. Operations still use the sample workspace. Native-only profile extensions and plugin contributions are defined in SPEC.md UX-12.
 
 Switches use a 38 × 22px track and a centered 14px thumb. The label provides a minimum 44px target. The fix applies to Settings, plugins, preferences, the toolbar editor, and other controls using the shared switch component. Motion moves the thumb only where the user has enabled motion.
+
+## Pane placement and Explorer interactions
+
+Drag a block handle in the layout editor or applied workspace to see its landing position. Over a compatible block, a second outline shows where that block will move. The preview and drop use the same footprints. An invalid drop or Escape leaves the original layout in place. Compact layouts stack the blocks and show both names during a swap. In the editor, choose **Swap with** for the same preview using the keyboard.
+
+Standard split panes have move and collapse controls on their headers. Drag between headers to preview and swap. The move menu provides the same swap by keyboard. Sidebar and Inspector splitters resize in place. The sidebar workspace pill is 44px high, with a one-line name and the full label available on hover and to assistive technology.
+
+File views retain selection and focus per tab, pane and location. Ctrl, Shift, Ctrl+Shift, keyboard ranges, checkboxes and blank-area marquee use the same selection state. Refresh patches the affected sample rows in place and defers changes while a file drag or modal is active.
+
+**More → Workspace → File interactions** exposes default drop policy, incoming file updates, a second sample window and recoverable transfer failures. Copy and cut accept multiple selected items. Paste and drag share the same destination and conflict handling. Matching collisions support Replace, Skip, Keep Both and Rename. The recovery dialog reports completed and remaining work and offers Retry, Skip and Cancel. These interactions use sample files and the browser’s internal workspace channel. The native Shell, provider and device acceptance cases are tracked in the root Explorer parity audit.

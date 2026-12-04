@@ -1,6 +1,6 @@
 # Rivet screen and requirement map
 
-The app contains 20 screens and 76 dialog patterns. IDs are stable hash routes (`#home`, `#files`, etc.). All dialogs can be opened from **Design system → Every dialog, one place**. Universal states are available from More → Workspace → Design states.
+The app contains 20 screens and 80 dialog patterns. IDs are stable hash routes (`#home`, `#files`, etc.). Example dialogs are available from **Design system → Every dialog, one place**. Transfer decisions open during sample transfers. Universal states are available from More → Workspace → Design states.
 
 ## Spec coverage
 
@@ -12,10 +12,13 @@ The app contains 20 screens and 76 dialog patterns. IDs are stable hash routes (
 | EXP-04 namespace | This PC, drives, Desktop, Libraries, Recycle Bin, cloud metadata, native fallback | PIDL/provider host integration, MTP/WPD/third-party namespace testing |
 | EXP-05 details | Properties tabs, cloud availability, link creation, previous versions, native device options | ACL/ADS/EFS/security/share/format/eject use supported native interfaces |
 | EXP-06 accessibility | Semantic controls, labels, focus recovery, keyboard, four themes, reduced motion, responsive type | UIA/Narrator, RTL/IME, mixed-DPI and Windows compatibility matrix |
+| EXP-10–11 selection and parity | Modifier selection, keyboard focus separate from selection, per-pane state, range checkbox and blank-area marquee | Windows build and filesystem verification in the root parity audit |
 | UX-01 workspaces | Tabs/add/close/reorder, per-tab location, workspaces/save, independent 1–4 panes, linked toggle | Tab grouping/pinning/tear-out/suspension, cross-window restore and persisted native sessions |
 | UX-02 visual system | Industrial Studio tokens, four themes/system mode, density, inspector, folder/artwork system | Mica/Acrylic fallbacks and native rendering performance |
 | UX-03 command system | Palette, settings, shortcuts/conflicts, quick location, operation center, logs, export | Full native registry of commands and persisted settings |
+| UX-14–16 direct layout and refresh | Sidebar and inspector splitters, split-pane controls, live block and two-place swap previews, keyed sample file refresh | Native docking, window session restoration, watcher reconciliation and focus during provider updates |
 | TR-01–04 transfer | Queue/control/limits/schedule/conflicts, exact targets, permission/locked/disk-full/disconnected/recovery dialogs | Safe engine, staging, journal, hashing, fidelity and fault-injection tests |
+| TR-05–07 transfer context and recovery | Repeatable multi-item clipboard, tab/pane/window sample transfers, modifier drop feedback and policy, destination choice, duplicates and retry | Windows clipboard, OS drag and drop, per-provider capability negotiation, durable partial recovery |
 | SR-01–03 search | Filename/extension/size/date/tag sample filters, scope, saved query, health, opt-in content settings | Complete bounded grammar, index implementation, ACL-safe updates/OCR/parser workers |
 | AR-01–07 archives | Browser, recent/format table, create/extract, advanced settings, password, integrity test, blocked/missing parts | Audited codec capability/version/licenses, safe extraction, interoperability/fuzzing/benchmarks |
 | DL-01–05 downloads | Add URL/destination/category/hash/connections, queue, later/schedule, browser handoff, restart changed representation | Native HTTP state machine, segments/validators, extensions, real browser handoff/security |

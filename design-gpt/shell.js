@@ -59,6 +59,7 @@ function shellSelectTab(index) {
   }
   folder = tab.folder || (tab.route === 'files' ? tab.name : 'Design projects');
   activePane = 0;
+  paneCount = layoutSaved?.blocks.some(block=>block.id==='files-secondary') ? 2 : 1;
   paneLocations = [folder, 'Studio backup', 'Downloads', 'Documents'];
   fileFilter = 'All files';
   navigate(tab.route);
@@ -76,7 +77,7 @@ function shellMenu(branch='root',anchor){const back=['Back to options','shell-me
   view:[back,['Details','view:list','list'],['Icon grid','view:grid','grid'],['Columns','modal:column-editor','list'],['Show / hide inspector','toggle-inspector','pane'],['Split panes','pane-menu','split']],
   sort:[back,['Name','sort','list'],['Grouping options','group-design','collection']],
   terminal:[back,...['Windows PowerShell','Command Prompt (cmd.exe)','PowerShell 7 (pwsh)','WSL','Git Bash'].map(name=>[name,'choose-terminal:'+name,'terminal'])],
-  workspace:[back,['Workspaces','modal:workspaces','pane'],['Layout editor','route:layouts','pane'],['Command palette','palette','search'],['Keyboard shortcuts','modal:shortcuts','keyboard'],['Plugins','route:plugins','plugin'],['Design states','shell-menu:states','collection'],['Help','modal:help','info']],
+  workspace:[back,['Workspaces','modal:workspaces','pane'],['Layout editor','route:layouts','pane'],['New window','fixture-window','external'],['File interactions','modal:file-interactions','file'],['Command palette','palette','search'],['Keyboard shortcuts','modal:shortcuts','keyboard'],['Plugins','route:plugins','plugin'],['Design states','shell-menu:states','collection'],['Help','modal:help','info']],
   states:[back,...['normal','empty','no-results','loading','error','permission','offline','partial','success'].map(state=>[state,'state:'+state,'info'])]
   };
   const existingPanel = $('.shell-options');

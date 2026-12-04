@@ -3,6 +3,7 @@
 Windows file management suite specification and interactive design.
 
 - [Product specification](SPEC.md)
+- [Windows Explorer parity audit](EXPLORER-PARITY.md)
 - [Interactive design and setup](design-gpt/README.md)
 - [Design handoff](design-gpt/DESIGN.md)
 - [Screen and dialog map](design-gpt/SCREEN-MAP.md)

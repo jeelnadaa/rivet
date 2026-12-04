@@ -60,7 +60,7 @@ function fileActionsVisibleHere() {
 function fileActionAvailability(id) {
   switch (FILE_ACTIONS[id]?.[3]) {
     case 'single': return selectedIds.size === 1 ? '' : 'Select one file or folder';
-    case 'selected': return selectedIds.size === 1 ? '' : 'Select one item for this sample action';
+    case 'selected': return selectedIds.size ? '' : 'Select files or folders';
     case 'selection': return selectedIds.size ? '' : 'Select files or folders';
     case 'clipboard': return clipboard?.name ? '' : 'Copy or cut an item first';
     case 'undo': return deleted.length ? '' : 'No recycled sample items to restore';
