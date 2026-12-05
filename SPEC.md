@@ -62,6 +62,11 @@ EXP-12 Pointer parity: people moving from Explorer keep their mouse habits.
 - **Touch.** A tap selects. Long-press opens the context menu. Touch drags scroll and never start a selection rectangle.
 
 EXP-13 Keyboard parity additions, beyond EXP-07:
+EXP-14 Opening and folder presentation:
+- **Double-click or Enter.** Opens a folder, drive or Quick access card in place. Opens a file in its default app, without asking. The Open with chooser appears only from the context menu, or when no app is associated. Installers, fonts and archives keep their review steps (EXP-09, AR).
+- **Folders before files.** In name order, folders are listed first when ascending and last when descending, as in Explorer.
+- **Location names.** The tab title, the header title and the last breadcrumb segment use the location's own name ("Client work", not "Design projects\Client work"). The breadcrumb lists each ancestor as a clickable segment, and drive roots use their volume labels. The line under the header title is the full path, never a slogan.
+- **Empty folders.** These always open. The file area shows a centered "This folder is empty." state with New folder, plus Paste when the clipboard holds items, and remains a drop target, a background context-menu target and a selection-rectangle surface. A filter that hides everything shows "No items match …" with a way to clear the filter instead.
 - **Type to select.** Printable keys while the file list has focus build a prefix that resets after 1s, and select the first matching item after the focused one. Repeating a single letter cycles through items starting with it. A small transient indicator shows the typed prefix and a no-match state. Typing never triggers commands.
 - **Space.** Selects the focused item when it is not selected. When it is already selected, Space opens Quick Look.
 - **Navigation and region keys.** Backspace goes Back. F6 and Shift+F6 cycle focus between the navigation pane, address bar, file list, inspector and status bar.
@@ -121,7 +126,7 @@ UX-23 Command palette content: with an empty query show Recent actions (last fiv
 
 UX-24 Notifications: toasts are announced through a polite live region (errors use assertive alerts), show at most three at once, pause their timer while hovered or focused, exit with motion, and route each action to an explicit command (for example Undo rename versus Undo recycle) rather than a generic handler. Completion toasts for downloads and archives offer Open, Show in folder and Copy path; none of them steal focus.
 
-UX-25 Popup placement: every menu and flyout opens next to what opened it, as in Windows. Never use a fixed corner.
+UX-25 Popup placement: every menu and flyout opens next to what opened it, as in Windows. Never use a fixed corner. A context menu that does not fit below the pointer slides up only as far as needed and keeps its left edge at the pointer; it does not jump above the pointer. Near the right edge it slides left the same way. A popup is never taller than the window minus 16px; when it is, it scrolls inside itself with contained overscroll. Placement is re-checked after late items are added, because a type-specific action can make the menu taller. A window resize or a wheel outside an open menu closes it.
 - **Placement.**
   - A context menu from a right-click or long-press opens at the pointer.
   - A context menu from the Menu key or Shift+F10 opens at the focused item.
@@ -322,5 +327,6 @@ The current owner-requested change updates SPEC.md and the design-gpt interface 
 | RV-22 | No reassurance badges or slogans appear on working surfaces; non-path status text uses Satoshi; notes with icons keep wrapped lines aligned with the text and leave space before the next action. |
 
 | RV-23 | Right-click, Menu key/Shift+F10, toolbar, More and submenu popups each open at their anchor, flip or shift to stay on screen near it, grow from the anchor side and return focus to the opener; no popup opens in a fixed corner. |
+| RV-24 | Double-click and Enter open folders (every view mode, Quick access cards, drives) and files (default app, no chooser); folders sort first; nested folders show their own name with a full breadcrumb and full path; empty folders open to the empty state with New folder/Paste; long context menus slide up just enough and never extend past the window. |
 
 Regression QA must include actual native UIA/Narrator/IME/mixed-DPI, GitHub authentication/rate-limit/signature/rollback, layout persistence and missing plugins, context type/capability dispatch and remapped-shortcut scope tests before claiming implementation acceptance.

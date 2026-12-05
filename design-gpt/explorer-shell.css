@@ -65,8 +65,8 @@ html, body { height: 100%; overflow: hidden; }
   background: var(--panel);
   padding: 6px 12px;
   font: inherit;
-  font-size: .82rem;
-  font-family: Consolas, 'Cascadia Mono', 'Courier New', monospace;
+  font-size: .86rem;
+  letter-spacing: .005em;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
   outline: none;
 }
@@ -79,11 +79,13 @@ html, body { height: 100%; overflow: hidden; }
   list-style: none;
   margin: 0;
   padding: 6px;
-  background: var(--raised);
+  /* Solid: --raised is translucent in some themes, so lay it over the page background. */
+  background: linear-gradient(var(--raised), var(--raised)), var(--bg);
   border: 1px solid var(--line);
   border-radius: var(--control-radius);
   box-shadow: 0 18px 44px #0007;
   max-block-size: min(340px, 60vh);
+  overscroll-behavior: contain;
   overflow: auto;
   animation: rivet-menu-in var(--t-normal) var(--ease-out) both;
 }
@@ -111,12 +113,14 @@ html, body { height: 100%; overflow: hidden; }
   margin: 0;
   padding: 10px 12px;
   border-radius: var(--control-radius);
-  background: var(--raised);
+  background: linear-gradient(var(--raised), var(--raised)), var(--bg);
   border: 1px solid color-mix(in srgb, var(--red) 55%, var(--line));
   color: var(--text);
   font-size: .78rem;
   box-shadow: 0 18px 44px #0007;
 }
+/* While editing, the navigation row sits above the page so the suggestions are never painted over. */
+.navigation:has(.address-edit) { position: relative; z-index: 60; }
 .address-error:not([hidden]) ~ [role=listbox], .address-error:not([hidden]) + * { top: calc(100% + 54px); }
 
 /* ---------- navigation tree ---------- */
@@ -818,3 +822,12 @@ html.is-marquee, html.is-marquee * { user-select: none; cursor: default; }
 .infotip dt { color: var(--muted); }
 .infotip dd { margin: 0; font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: no-preference) { :root:not([data-motion=off]) .infotip { animation: address-in var(--t-fast) var(--ease-out); } }
+
+/* Empty folder: centered in the file area, with the actions that make sense there. */
+.pane-blank.empty-pane { min-block-size: min(46vh, 320px); }
+.empty-folder { display: grid; justify-items: center; gap: 8px; text-align: center; padding: 28px 16px; color: var(--muted); }
+.empty-folder > .icon { width: 40px; height: 40px; color: var(--faint); fill: color-mix(in srgb, var(--faint) 14%, transparent); margin-bottom: 4px; }
+.empty-folder strong { color: var(--text); font-size: .95rem; font-weight: 600; }
+.empty-folder span { font-size: .8rem; }
+.empty-folder .row { margin-top: 8px; }
+@media (prefers-reduced-motion: no-preference) { :root:not([data-motion=off]) .empty-folder { animation: card-settle var(--t-slow) var(--ease-out) both; } }

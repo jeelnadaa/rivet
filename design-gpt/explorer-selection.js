@@ -117,7 +117,16 @@ function updateExplorerSelection() {
   if (count && route === 'files') count.textContent = `${explorerItems().length} items · ${selectedIds.size} selected`;
   $$('.pane-blank', main).forEach(blank => {
     const empty = !explorerItems(explorerTargetPane(blank)).length;
-    blank.textContent = empty ? fileFilter === 'All files' ? 'This folder is empty.' : 'No matching items.' : '';
+    // Rewrite only when the state changes, so selection updates never replace the buttons under focus.
+    const state = !empty ? '' : fileFilter === 'All files' ? 'empty' : 'filtered';
+    if (blank.dataset.state !== state) {
+      blank.dataset.state = state;
+      blank.innerHTML = state === 'empty'
+        ? `<div class="empty-folder" role="status">${icon('folder')}<strong>This folder is empty.</strong><span>Drag files here, paste, or create something new.</span><div class="row gap-sm">${btn('New folder','modal:new-folder','plus','small')}${clipboard?.ids?.length ? btn('Paste','paste','paste','ghost small') : ''}</div></div>`
+        : state === 'filtered'
+          ? `<div class="empty-folder" role="status">${icon('search')}<strong>No items match “${esc(fileFilter)}”.</strong>${btn('Show all files','file-filter:All files','list','ghost small')}</div>`
+          : '';
+    }
     blank.classList.toggle('empty-pane', empty);
   });
   updateClipboardView();

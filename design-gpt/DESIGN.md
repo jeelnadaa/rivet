@@ -233,3 +233,11 @@ Surface cleanup:
 - Device and other non-path status uses Satoshi in a `.status-box`. Note icons hang so wrapped lines align with the text.
 
 Menu placement (SPEC UX-25): every menu opens next to what opened it. A right-click menu opens at the pointer, a keyboard menu at the focused item, and a toolbar or More menu under its button. A submenu appears level with the item that opened it, and Back returns to the parent's spot. Menus flip or shift to stay on screen and grow from the anchor side. Before this fix, a submenu read its anchor after the parent menu was removed and jumped to the top-left corner. Dialogs stay centered on the window.
+
+Opening and folders (SPEC EXP-14):
+- **Opening.** Double-click or Enter opens folders in every view, and opens files directly in the sample viewer (standing in for the default app). Open with is only in the context menu.
+- **Sample folders.** Design projects now has Client work (with an empty Archive folder) and Exports, so you can try opening folders from the first screen.
+- **Ordering and names.** Folders sort first. Tabs, titles and breadcrumbs use the folder's own name, and the header shows its full path.
+- **Empty folders.** Show a centered "This folder is empty." state with New folder, plus Paste when the clipboard has items.
+- **Address bar.** The suggestion list is solid and sits above the page, and the field uses the UI font.
+- **Long menus.** Long context menus slide up just enough and scroll inside when the window is shorter than the menu.

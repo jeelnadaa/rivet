@@ -196,26 +196,40 @@ window.addEventListener('contextmenu', event => {
 /* Menu placement, as in Windows: a context menu opens at the pointer, a button's menu under
    the button, a submenu in place of its parent; any menu flips up or left instead of leaving
    the window. The base menu() closes the old menu first, so read every rectangle before it runs. */
-function placePopup(el, rect, {point = false, gap = 6} = {}) {
-  const w = el.offsetWidth, h = el.offsetHeight;
+function placePopup(el, rect, {point = false, context = false, gap = 6} = {}) {
+  // A popup is never taller or wider than the window (CSS caps it and it scrolls inside), so it can always fit.
+  const w = Math.min(el.offsetWidth, innerWidth - 16), h = Math.min(el.offsetHeight, innerHeight - 16);
   const top0 = rect.top ?? rect.bottom, right0 = rect.right ?? rect.left;
-  // Prefer below/right; flip above/left when that fits; otherwise shift just enough to stay on screen.
   let left = rect.left, top = rect.bottom + (point ? 2 : gap), originX = 'left', originY = 'top';
   if (left + w > innerWidth - 8) {
-    const flipped = point ? rect.left - w : right0 - w;
-    left = flipped >= 8 ? flipped : innerWidth - w - 8;
+    // Context menus slide left just enough; button menus align their right edge with the button when that fits.
+    const flipped = right0 - w;
+    left = !context && flipped >= 8 ? flipped : innerWidth - w - 8;
     originX = 'right';
   }
   if (top + h > innerHeight - 8) {
-    const flipped = point ? rect.bottom - h : top0 - h - gap;
-    top = flipped >= 8 ? flipped : innerHeight - h - 8;
-    originY = flipped >= 8 ? 'bottom' : 'top';
+    // Context menus (pointer, Menu key, Shift+F10) move up only as far as needed, staying next to where they
+    // were opened. A toolbar menu opens above its button when it fits there, so it never covers the button.
+    const above = top0 - h - gap;
+    if (!context && above >= 8) { top = above; originY = 'bottom'; }
+    else top = innerHeight - h - 8;
   }
-  el.style.left = Math.max(8, Math.min(left, innerWidth - w - 8)) + 'px';
-  el.style.top = Math.max(8, Math.min(top, innerHeight - h - 8)) + 'px';
+  el.style.left = Math.max(8, left) + 'px';
+  el.style.top = Math.max(8, top) + 'px';
   el.style.transformOrigin = `${originY} ${originX}`;
 }
+/* Final clamp with the untransformed size. getBoundingClientRect() during the entrance animation
+   reports a slightly scaled-down box, which let older clamps leave the bottom edge off-screen. */
+function fitPopup(el) {
+  if (!el) return;
+  const w = el.offsetWidth, h = el.offsetHeight;
+  const left = parseFloat(el.style.left) || 8, top = parseFloat(el.style.top) || 8;
+  el.style.left = Math.max(8, Math.min(left, innerWidth - w - 8)) + 'px';
+  el.style.top = Math.max(8, Math.min(top, innerHeight - h - 8)) + 'px';
+}
 function anchoredMenus() {
+  const baseOptionMenu = optionMenu;
+  optionMenu = function (...args) { baseOptionMenu(...args); fitPopup($('.context-menu')); };
   const baseMenu = menu;
   menu = function (items, anchor) {
     const old = $('.context-menu');
@@ -246,13 +260,78 @@ function anchoredMenus() {
       el.style.top = Math.max(8, Math.min(top, innerHeight - el.offsetHeight - 8)) + 'px';
       el.style.transformOrigin = 'top left';
     } else if (live) {
-      placePopup(el, rect, {point: !(anchor instanceof Element) && !rect.width && !rect.height});
+      const point = !(anchor instanceof Element) && !rect.width && !rect.height;
+      const context = point || (anchor instanceof Element && !!anchor.closest('[data-preview],[data-file],.folder-card,[data-drive],[data-tree-drive],[data-tab],.nav-item,#main,.pane'));
+      placePopup(el, rect, {point, context});
     }
+    // Items are often added after the menu is placed (type-specific actions, submenu arrows). Re-fit on every
+    // size change so a growing menu slides up instead of running off the bottom of the window.
+    if ('ResizeObserver' in window) new ResizeObserver(() => { if (el.isConnected) fitPopup(el); }).observe(el);
   };
+}
+
+/* Sample subfolders so double-clicking into a folder works on the default screen too. */
+function addSubfolderFixtures() {
+  if (files.some(f => f.id === 930)) return;
+  const sub = (id, name, parent, modified) => ({id, name, ext:'DIR', cls:'zip', location:parent, target:`${parent}\\${name}`, size:'—', modified, tag:''});
+  files.push(
+    sub(930, 'Client work', 'Design projects', 'Today, 09:40'),
+    sub(931, 'Exports', 'Design projects', 'Yesterday'),
+    {id:932, name:'Northwind — pitch deck.fig', ext:'FIG', cls:'fig', location:'Design projects\\Client work', size:'31.2 MB', modified:'Today, 09:38', tag:'In progress'},
+    {id:933, name:'Northwind — brief.pdf', ext:'PDF', cls:'', location:'Design projects\\Client work', size:'1.4 MB', modified:'Nov 28, 2026', tag:''},
+    sub(934, 'Archive', 'Design projects\\Client work', 'Nov 12, 2026'),
+    {id:935, name:'Forma — hero 2x.png', ext:'PNG', cls:'img', location:'Design projects\\Exports', size:'4.6 MB', modified:'Yesterday', tag:''},
+    {id:936, name:'Forma — social set.zip', ext:'ZIP', cls:'zip', location:'Design projects\\Exports', size:'18.9 MB', modified:'Yesterday', tag:''}
+  );
 }
 
 function initExplorerInput() {
   anchoredMenus();
+  addSubfolderFixtures();
+
+  /* Breadcrumbs and tab titles use location names: Home › Design projects › Client work, drives by label. */
+  const baseTrail = shellTrail;
+  shellTrail = function () {
+    const trail = baseTrail();
+    if (route !== 'files') return trail;
+    const path = currentLocation();
+    if (/^[A-Za-z]:\\/.test(path)) return trail.map(step => step.path && /^[A-Za-z]:\\$/.test(step.path) ? {...step, label:locationName(step.path)} : step);
+    if (!path.includes('\\')) return trail;
+    let prefix = '';
+    return [{label:'Home', route:'home'}, ...path.split('\\').filter(Boolean).map(part => { prefix = prefix ? `${prefix}\\${part}` : part; return {label:part, path:prefix}; })];
+  };
+  const baseRenderForTabs = render;
+  render = function () {
+    const tab = tabs[activeTab];
+    if (tab && route === 'files' && folder && folder !== 'All files') tab.name = locationName(folder);
+    baseRenderForTabs();
+  };
+
+  /* Opening a file, as in Windows: double-click or Enter opens it in its default app (shown here as the
+     sample viewer). The "Open with" chooser stays in the context menu and appears only when asked for. */
+  const baseOpenSelected = openSelected;
+  openSelected = function () {
+    const f = files.find(item => item.id === selected);
+    if (!f || f.ext === 'DIR' || ['MSI','MSIX','TTF','OTF','EXE'].includes(f.ext) || f.cls === 'zip') return baseOpenSelected();
+    openModal('preview');
+    const title = $('#modal h2');
+    if (title) title.textContent = f.name;
+    const sub = title?.parentElement?.querySelector('p');
+    if (sub) sub.textContent = `${fileTypeName(f)} · opens in its default app. Shown here in the sample viewer.`;
+  };
+
+  /* Folders come before files, as in Explorer: first when ascending, last when descending. */
+  const baseSort = sortExplorerItems;
+  sortExplorerItems = function (items) {
+    const sorted = baseSort(items);
+    const sorting = explorerSortByName || prefs.sortKey;
+    const dirsFirst = !sorting || sortAsc;
+    const dirs = sorted.filter(f => f.ext === 'DIR'), rest = sorted.filter(f => f.ext !== 'DIR');
+    return dirsFirst ? [...dirs, ...rest] : [...rest, ...dirs];
+  };
+  // As in Windows, a resize or a wheel outside an open menu dismisses it rather than leaving it misplaced.
+  window.addEventListener('resize', () => { if ($('.context-menu')) closeMenu(); });
+  window.addEventListener('wheel', event => { if ($('.context-menu') && !event.target.closest?.('.context-menu')) closeMenu(); }, {passive:true, capture:true});
   RIVET_COMMANDS.push(['back', 'Back', 'Backspace', 'nav-back', 'Global']);
 
   const baseDropTarget = fixtureDropTarget;
@@ -304,7 +383,10 @@ function initExplorerInput() {
   showExplorerMenu = function (type, anchor, branch = 'root') {
     baseExplorerMenu(type, anchor, branch);
     const popup = $('.context-menu');
+    fitPopup(popup);
     if (!popup || branch !== 'root' || !explorerFileRoute()) return;
+    // Fit again once the extra items below are in, so the final height is what decides the position.
+    queueMicrotask(() => fitPopup(popup));
     if (type === 'background' && selectedIds.size) {
       const invert = $('[data-action="invert-selection"]', popup);
       invert?.insertAdjacentHTML('afterend', `<button data-action="select-none">${icon('close')}<span>Select none</span></button>`);

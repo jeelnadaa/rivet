@@ -40,7 +40,16 @@ function motionAllowed() {
 function fullPath(name) {
   if (!name) return '';
   if (KNOWN_FOLDERS[name]) return KNOWN_FOLDERS[name];
+  // Subfolders resolve through their known folder: Design projects\Client work → C:\Users\Studio\Design projects\Client work.
+  const root = Object.keys(KNOWN_FOLDERS).find(known => name.startsWith(known + '\\'));
+  if (root) return KNOWN_FOLDERS[root] + name.slice(root.length);
   return name;
+}
+/* What Explorer shows as a location's name: the last path segment, or the drive's label for a root. */
+function locationName(path) {
+  const clean = String(path || '').replace(/\\+$/, '');
+  if (/^[A-Za-z]:$/.test(clean)) return SAMPLE_DRIVES.find(([drive]) => drive.startsWith(clean.toUpperCase()))?.[1] || `Local Disk (${clean.toUpperCase()})`;
+  return clean.split('\\').pop() || path;
 }
 function fileTypeName(f) {
   const names = {DIR:'File folder',FIG:'Figma design',PDF:'PDF document',JPG:'JPEG image',PNG:'PNG image',SVG:'SVG image',ZIP:'Compressed (zipped) folder','7Z':'7-Zip archive',MP4:'MP4 video',MD:'Markdown document',TXT:'Text document',TTF:'TrueType font',OTF:'OpenType font',MSI:'Windows Installer package',RS:'Rust source',TS:'TypeScript source'};
@@ -1049,7 +1058,10 @@ function initExplorerShell() {
     if (!compactHeading) return baseHeading(title, sub, actions, eyebrow);
     const here = currentLocation();
     const crumb = fullPath(here);
-    return `<div class="folder-head"><div class="folder-head-title"><span class="folder-head-glyph" aria-hidden="true">${icon(/^[A-Z]:\\$/.test(here) ? 'storage' : 'folder')}</span><div class="grow"><h1>${title}</h1><p title="${esc(crumb)}">${esc(crumb === here ? sub : crumb)}</p></div></div><div class="heading-actions">${actions}</div></div>`;
+    // The title is the folder's own name; the line under it is always the real full path, never a slogan.
+    const name = here === 'All files' ? title : esc(locationName(here));
+    const detail = here === 'All files' ? sub : crumb;
+    return `<div class="folder-head"><div class="folder-head-title"><span class="folder-head-glyph" aria-hidden="true">${icon(/^[A-Z]:\\$/.test(here) ? 'storage' : 'folder')}</span><div class="grow"><h1>${name}</h1><p title="${esc(detail)}">${esc(detail)}</p></div></div><div class="heading-actions">${actions}</div></div>`;
   };
   const baseFiles = filesScreen;
   filesScreen = function () {
