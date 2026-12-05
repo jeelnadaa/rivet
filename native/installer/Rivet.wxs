@@ -1,0 +1,81 @@
+<!--
+  Rivet per-user installer (WiX v5). No administrator rights: installs to
+  %LOCALAPPDATA%\Programs\Rivet and writes only HKCU, so the auto-updater can run
+  `msiexec /i Rivet.msi /qn` silently.
+
+  Build: dotnet tool run wix build installer\Rivet.wxs -d Version=1.2.3 -d BinDir=target\release -arch x64 -o Rivet.msi
+  The UpgradeCode never changes: every release is a major upgrade of the one before.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Rivet"
+           Manufacturer="Rivet"
+           Version="$(Version)"
+           UpgradeCode="261ec218-60f4-4bea-b5ed-9f1cd2d1c346"
+           Scope="perUser"
+           Compressed="yes"
+           Language="1033">
+    <SummaryInformation Description="Rivet, a fast native file manager for Windows" />
+
+    <MajorUpgrade AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="A newer version of Rivet is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="RivetIcon" SourceFile="$(sys.SOURCEFILEDIR)..\app\res\rivet.ico" />
+    <Property Id="ARPPRODUCTICON" Value="RivetIcon" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/jeelnadaa/rivet" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/jeelnadaa/rivet/issues" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPNOREPAIR" Value="1" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="Rivet" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <!-- Program files. Per-user components key off HKCU values (ICE38). -->
+    <Component Id="RivetExe" Directory="INSTALLFOLDER" Guid="5b0f3a8e-6f0e-4a35-9d0b-2a7e1f3c9c01">
+      <File Id="RivetExeFile" Source="$(BinDir)\rivet.exe" />
+      <RegistryValue Root="HKCU" Key="Software\Rivet" Name="InstallDir" Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+      <RemoveFolder Id="RemoveInstallFolder" Directory="INSTALLFOLDER" On="uninstall" />
+      <RemoveFolder Id="RemoveProgramsFolder" Directory="ProgramsFolder" On="uninstall" />
+      <!-- `rivet` from Run (Win+R) and terminals. -->
+      <RegistryValue Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\App Paths\rivet.exe" Type="string" Value="[INSTALLFOLDER]rivet.exe" />
+      <RegistryValue Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\App Paths\rivet.exe" Name="Path" Type="string" Value="[INSTALLFOLDER]" />
+    </Component>
+
+    <Component Id="StartMenuShortcut" Directory="ProgramMenuFolder" Guid="0d6c1e47-3b6a-4c1f-8a0e-8c2b7f5d2e11">
+      <Shortcut Id="RivetStartMenu" Name="Rivet" Description="Fast native file manager"
+                Target="[INSTALLFOLDER]rivet.exe" WorkingDirectory="INSTALLFOLDER" Icon="RivetIcon" />
+      <RegistryValue Root="HKCU" Key="Software\Rivet" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+
+    <!-- "Open in Rivet" on folders, folder backgrounds and drives (Show more options menu). -->
+    <Component Id="OpenInRivet" Directory="INSTALLFOLDER" Guid="9a4f2c6d-1e7b-4b2a-b0c9-3f5e6d7a8b21">
+      <RegistryValue Root="HKCU" Key="Software\Rivet" Name="OpenInRivet" Type="integer" Value="1" KeyPath="yes" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Directory\shell\Rivet" Type="string" Value="Open in Rivet" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Directory\shell\Rivet" Name="Icon" Type="string" Value="[INSTALLFOLDER]rivet.exe,0" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Directory\shell\Rivet\command" Type="string" Value="&quot;[INSTALLFOLDER]rivet.exe&quot; &quot;%1&quot;" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Directory\Background\shell\Rivet" Type="string" Value="Open in Rivet" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Directory\Background\shell\Rivet" Name="Icon" Type="string" Value="[INSTALLFOLDER]rivet.exe,0" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Directory\Background\shell\Rivet\command" Type="string" Value="&quot;[INSTALLFOLDER]rivet.exe&quot; &quot;%V&quot;" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Drive\shell\Rivet" Type="string" Value="Open in Rivet" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Drive\shell\Rivet" Name="Icon" Type="string" Value="[INSTALLFOLDER]rivet.exe,0" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Drive\shell\Rivet\command" Type="string" Value="&quot;[INSTALLFOLDER]rivet.exe&quot; &quot;%1&quot;" />
+    </Component>
+
+    <Feature Id="Main" Title="Rivet" Level="1">
+      <ComponentRef Id="RivetExe" />
+      <ComponentRef Id="StartMenuShortcut" />
+      <ComponentRef Id="OpenInRivet" />
+    </Feature>
+
+    <!-- Start Rivet after an interactive first install. Silent updates (/qn, UILevel 2) skip
+         this: the updater relaunches Rivet itself. -->
+    <CustomAction Id="LaunchRivet" Directory="INSTALLFOLDER" ExeCommand="&quot;[INSTALLFOLDER]rivet.exe&quot;" Return="asyncNoWait" Impersonate="yes" />
+    <InstallExecuteSequence>
+      <Custom Action="LaunchRivet" After="InstallFinalize" Condition="NOT Installed AND NOT REMOVE AND UILevel &gt; 2" />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>

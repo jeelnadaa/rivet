@@ -1,0 +1,138 @@
+# Every meaningful push to main (app code, installer, build config) cuts a release:
+#   1. work out the next version from the latest vX.Y.Z tag and the commit messages
+#        "BREAKING CHANGE" or "!:" or "[major]" -> major
+#        "feat" / "[minor]"                    -> minor
+#        anything else                         -> patch
+#      "[skip release]" in the head commit message skips the release.
+#   2. test, build rivet.exe and the per-user MSI with Rust/WiX caches
+#   3. sign latest.json with the RIVET_SIGNING_KEY secret (Ed25519, base64)
+#   4. tag and publish a GitHub release with the MSI and latest.json
+# Installed copies of Rivet find the release through latest.json and update themselves.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "native/app/**"
+      - "native/crates/**"
+      - "native/installer/**"
+      - "native/Cargo.toml"
+      - "native/Cargo.lock"
+      - "native/dotnet-tools.json"
+      - "native/tools/build-msi.ps1"
+      - ".github/workflows/release.yml"
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Version bump"
+        type: choice
+        options: [auto, patch, minor, major]
+        default: auto
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    if: ${{ !contains(github.event.head_commit.message, '[skip release]') }}
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: native
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # tags and history for versioning
+
+      - name: Next version
+        id: version
+        env:
+          BEFORE: ${{ github.event.before }}
+          BUMP: ${{ inputs.bump || 'auto' }}
+        run: |
+          $last = git tag --list 'v*' --sort=-v:refname | Where-Object { $_ -match '^v\d+\.\d+\.\d+$' } | Select-Object -First 1
+          if (-not $last) {
+            # First release: start from the workspace version.
+            $base = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+            $range = "HEAD"
+          } else {
+            $base = $last.TrimStart('v')
+            $range = "$last..HEAD"
+          }
+          $log = (git log $range --format='%s%n%b') -join "`n"
+          $bump = $env:BUMP
+          if ($bump -eq 'auto') {
+            if ($log -match '(?m)BREAKING CHANGE|^\w+(\(.+\))?!:|\[major\]') { $bump = 'major' }
+            elseif ($log -match '(?m)^feat(\(.+\))?:|\[minor\]') { $bump = 'minor' }
+            else { $bump = 'patch' }
+          }
+          $p = $base.Split('-')[0].Split('.') | ForEach-Object { [int]$_ }
+          if (-not $last) { $next = "$($p[0]).$($p[1]).$($p[2])" }
+          elseif ($bump -eq 'major') { $next = "$($p[0] + 1).0.0" }
+          elseif ($bump -eq 'minor') { $next = "$($p[0]).$($p[1] + 1).0" }
+          else { $next = "$($p[0]).$($p[1]).$($p[2] + 1)" }
+          # Never collide with an existing tag.
+          while (git tag --list "v$next") { $q = $next.Split('.'); $next = "$($q[0]).$($q[1]).$([int]$q[2] + 1)" }
+          "Releasing v$next (from $base, bump $bump)"
+          "version=$next" >> $env:GITHUB_OUTPUT
+          "previous=$last" >> $env:GITHUB_OUTPUT
+
+      - name: Rust toolchain
+        run: rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
+
+      - name: Rust build cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native -> target
+          shared-key: release-x64
+          cache-on-failure: true
+
+      - name: .NET tool cache (WiX)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.nuget/packages
+            ~/.wix
+          key: wix-${{ runner.os }}-${{ hashFiles('native/dotnet-tools.json') }}
+
+      - name: Restore WiX
+        run: dotnet tool restore
+
+      - name: Test
+        run: cargo test --workspace --release
+
+      - name: Release notes
+        env:
+          PREV: ${{ steps.version.outputs.previous }}
+        run: |
+          $range = if ($env:PREV) { "$env:PREV..HEAD" } else { "HEAD" }
+          $lines = git log $range --no-merges --format='- %s' -- . ../.github | Where-Object { $_ -notmatch '\[skip release\]' } | Select-Object -First 60
+          if (-not $lines) { $lines = @('- Maintenance build') }
+          ($lines -join "`n") | Set-Content -Encoding utf8 ../release-notes.md
+          Get-Content ../release-notes.md
+
+      - name: Build MSI and signed manifest
+        env:
+          RIVET_SIGNING_KEY: ${{ secrets.RIVET_SIGNING_KEY }}
+        run: |
+          if (-not $env:RIVET_SIGNING_KEY) { throw "Add the RIVET_SIGNING_KEY repository secret (see native/docs/RELEASING.md)." }
+          ./tools/build-msi.ps1 -Version ${{ steps.version.outputs.version }} -Manifest -Notes ../release-notes.md -OutDir dist
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.version.outputs.version }}
+        run: |
+          git tag "v$env:V" $env:GITHUB_SHA
+          git push origin "v$env:V"
+          gh release create "v$env:V" "dist/Rivet-$env:V-x64.msi" "dist/latest.json" `
+            --title "Rivet $env:V" --notes-file ../release-notes.md --verify-tag

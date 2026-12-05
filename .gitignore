@@ -16,3 +16,10 @@ site/film-src/fonts/*.woff2
 site/film-src/out/
 site/node_modules/
 site/.wrangler/
+
+# Native app: build output, local installers, never the update signing key
+native/target/
+native/dist/
+*.wixpdb
+*.key
+update-signing.key

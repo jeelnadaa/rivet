@@ -1,0 +1,1166 @@
+//! Mouse, keyboard, edit-control and worker-message handling.
+
+use crate::app::*;
+use crate::edits::{ID_ADDRESS, ID_FIELD, ID_RENAME, ID_SEARCH};
+use crate::gfx::Rect;
+use crate::updater::{Event as UpEvent, State as UpState};
+use crate::worker::Msg;
+use rivet_core::commands::{lookup, vk, Chord, Cmd};
+use rivet_core::settings::ViewMode;
+use rivet_core::ItemKind;
+use rivet_win::shell::{HOME, RECYCLE_BIN};
+use std::sync::atomic::Ordering;
+use std::time::{Duration, Instant};
+
+const DRAG_THRESHOLD: f32 = 5.0;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Button {
+    Left,
+    Right,
+    Middle,
+}
+
+pub fn double_click_ms() -> u64 {
+    unsafe { windows::Win32::UI::Input::KeyboardAndMouse::GetDoubleClickTime() as u64 }
+}
+
+impl App {
+    pub fn hit_at(&self, x: f32, y: f32) -> Option<(Rect, Hit)> {
+        self.hits.iter().rev().find(|(r, _)| r.contains(x, y)).cloned()
+    }
+
+    /// Hit test for WM_NCHITTEST (client DIPs).
+    pub fn caption_hit(&self, x: f32, y: f32) -> Option<Hit> {
+        if self.fullscreen || y >= TITLE_H || self.overlay.is_some() {
+            return None;
+        }
+        self.hit_at(x, y).map(|(_, h)| h)
+    }
+
+    fn pane_local(&self, pane: usize, x: f32, y: f32) -> Option<(f32, f32)> {
+        let pr = *self.pane_rects.get(pane)?;
+        let v = self.views.get(&self.key_for_pane(pane))?;
+        Some((x - pr.x + v.scroll_x, y - pr.y + v.scroll))
+    }
+
+    fn activate_pane(&mut self, pane: usize) {
+        let t = self.ws.tab_mut();
+        if t.is_split() && t.active_pane != pane && pane < t.panes.len() {
+            t.active_pane = pane;
+            self.update_title();
+            self.inspector_changed();
+        }
+    }
+
+    fn menu_below(&self, r: Rect) -> windows::Win32::Foundation::POINT {
+        self.to_screen(r.x, r.b() + 2.0)
+    }
+
+    // ---------- mouse ----------
+
+    pub fn mouse_down(&mut self, x: f32, y: f32, button: Button, ctrl: bool, shift: bool, dbl: bool) {
+        self.mouse = (x, y);
+        self.focus_nav = false;
+        let hit = self.hit_at(x, y);
+        if self.editing.map(|e| e != EditKind::Overlay).unwrap_or(false) {
+            // Clicking elsewhere commits a rename / cancels address editing, like Explorer.
+            let commit = matches!(self.editing, Some(EditKind::Rename { .. }));
+            self.end_edit(commit);
+        }
+        if self.jobs_open && !matches!(hit, Some((_, Hit::Overlay | Hit::Jobs | Hit::JobCancel(_) | Hit::JobPause(_) | Hit::JobsClear))) {
+            self.jobs_open = false;
+        }
+        let Some((r, h)) = hit else { return };
+        if button == Button::Middle {
+            self.middle_click(h);
+            return;
+        }
+        if button == Button::Right {
+            // Selection changes on right-press; the menu opens on release.
+            if let Hit::Pane(p) = h {
+                self.activate_pane(p);
+                if let Some((lx, ly)) = self.pane_local(p, x, y) {
+                    let key = self.key_for_pane(p);
+                    let v = self.views.get_mut(&key).unwrap();
+                    match v.hit(lx, ly) {
+                        Some(pos) => v.sel.context_click(pos),
+                        None if !ctrl => v.sel.clear(),
+                        None => {}
+                    }
+                    self.inspector_changed();
+                }
+            }
+            self.invalidate();
+            return;
+        }
+        match h {
+            Hit::Caption | Hit::Min | Hit::Max | Hit::Close => {}
+            Hit::Tab(i) => {
+                if i != self.ws.active {
+                    self.ws.active = i;
+                    self.after_tab_switch();
+                }
+                self.press = Some(Press::Tab { index: i, x0: x, moved: false });
+            }
+            Hit::TabClose(i) => self.close_tab(i),
+            Hit::NewTab => self.new_tab(None),
+            Hit::Back => self.go_history(true),
+            Hit::Forward => self.go_history(false),
+            Hit::Up => self.go_up(),
+            Hit::Refresh => self.refresh(),
+            Hit::History => {
+                let pt = self.menu_below(r);
+                self.history_menu(pt);
+            }
+            Hit::Crumb(p) => {
+                if dbl {
+                    self.begin_address();
+                } else {
+                    self.navigate(&p);
+                }
+            }
+            Hit::CrumbMenu(p) => {
+                let pt = self.menu_below(r);
+                self.crumb_menu(pt, p);
+            }
+            Hit::Address => self.begin_address(),
+            Hit::Search => crate::edits::focus(self.edits.search),
+            Hit::Cmd(c) => self.exec(c),
+            Hit::NewMenu => {
+                let pt = self.menu_below(r);
+                self.new_menu(pt);
+            }
+            Hit::SortMenu => {
+                let pt = self.menu_below(r);
+                self.sort_menu(pt);
+            }
+            Hit::ViewMenu => {
+                let pt = self.menu_below(r);
+                self.view_menu(pt);
+            }
+            Hit::MoreMenu => {
+                let pt = self.menu_below(r);
+                self.more_menu(pt);
+            }
+            Hit::RecycleEmpty => self.empty_bin(),
+            Hit::RecycleRestore => {
+                if self.view().map(|v| v.sel.count() > 0).unwrap_or(false) {
+                    self.restore_selected();
+                } else {
+                    self.restore_all();
+                }
+            }
+            Hit::Nav(p) => {
+                if let Some(i) = self.nav_nodes.iter().position(|n| n.path == p) {
+                    self.nav_focus = i;
+                }
+                if !p.is_empty() {
+                    self.navigate(&p);
+                }
+            }
+            Hit::NavToggle(p) => self.toggle_nav(&p),
+            Hit::NavResize => self.press = Some(Press::NavResize { x0: x, w0: self.settings.nav_width }),
+            Hit::InspectorResize => self.press = Some(Press::InspectorResize { x0: x, w0: self.settings.inspector_width }),
+            Hit::Pane(p) => self.pane_down(p, x, y, ctrl, shift, dbl),
+            Hit::PaneHeader(p) => self.activate_pane(p),
+            Hit::ColHeader(p, c) => {
+                self.activate_pane(p);
+                self.set_sort(c);
+            }
+            Hit::ColResize(p, c) => {
+                self.activate_pane(p);
+                if dbl {
+                    self.fit_columns();
+                } else {
+                    let w0 = self.views.get(&self.key_for_pane(p)).and_then(|v| v.fv.columns.iter().find(|s| s.column == c).map(|s| s.width)).unwrap_or(100.0);
+                    self.press = Some(Press::ColResize { pane: p, col: c, x0: x, w0 });
+                }
+            }
+            Hit::VScroll(p) => {
+                let s0 = self.views.get(&self.key_for_pane(p)).map(|v| v.scroll).unwrap_or(0.0);
+                self.press = Some(Press::Scroll { pane: p, y0: y, s0 });
+            }
+            Hit::Group(p, i) => {
+                let key = self.key_for_pane(p);
+                if let Some(v) = self.views.get_mut(&key) {
+                    if let Some(hd) = v.headers.get(i) {
+                        let label = hd.label.clone();
+                        if dbl || x < self.pane_rects[p].x + 40.0 || true {
+                            if !v.collapsed.remove(&label) {
+                                v.collapsed.insert(label);
+                            }
+                            v.dirty = true;
+                        }
+                    }
+                }
+            }
+            Hit::StatusView(m) => self.set_mode(m),
+            Hit::Jobs => self.jobs_open = !self.jobs_open,
+            Hit::JobCancel(id) => {
+                if let Some(j) = self.jobs.iter().find(|j| j.id == id) {
+                    j.progress.cancel.store(true, Ordering::Relaxed);
+                    j.progress.paused.store(false, Ordering::Relaxed);
+                }
+            }
+            Hit::JobPause(id) => {
+                if let Some(j) = self.jobs.iter().find(|j| j.id == id) {
+                    let p = j.progress.paused.load(Ordering::Relaxed);
+                    j.progress.paused.store(!p, Ordering::Relaxed);
+                }
+            }
+            Hit::JobsClear => self.jobs.retain(|j| j.finished.is_none()),
+            Hit::UpdateNow => self.install_update_now(),
+            Hit::UpdateLater => self.update_banner = false,
+            Hit::ToastAction => {
+                if let Some(c) = self.toast.take().and_then(|t| t.action.map(|a| a.1)) {
+                    self.exec(c);
+                }
+            }
+            Hit::ToastClose => self.toast = None,
+            Hit::Overlay => {}
+            Hit::OverlayItem(k) => {
+                if let Some(o) = self.overlay.as_mut() {
+                    o.sel = k;
+                }
+                self.overlay_accept();
+            }
+            Hit::OverlayClose => self.close_overlay(),
+            Hit::OverlayButton(_) | Hit::InspectorTab(_) => {}
+            Hit::Retry => self.refresh(),
+            Hit::OpenInExplorer => {
+                let _ = rivet_win::shell::reveal_in_explorer(&self.cur_path());
+            }
+            Hit::Checkbox(p, pos) => {
+                self.activate_pane(p);
+                if let Some(v) = self.views.get_mut(&self.key_for_pane(p)) {
+                    v.sel.click(pos, true, false);
+                }
+                self.inspector_changed();
+            }
+        }
+        self.invalidate();
+    }
+
+    fn pane_down(&mut self, p: usize, x: f32, y: f32, ctrl: bool, shift: bool, dbl: bool) {
+        self.activate_pane(p);
+        let Some((lx, ly)) = self.pane_local(p, x, y) else { return };
+        let key = self.key_for_pane(p);
+        let now = Instant::now();
+        let v = self.views.get_mut(&key).unwrap();
+        if std::env::var_os("RIVET_DEBUG").is_some() {
+            eprintln!("pane_down x={x} y={y} lx={lx} ly={ly} hit={:?} pos0={:?}", v.hit(lx, ly), v.positions.first());
+        }
+        if let Some(gi) = v.group_at(lx, ly) {
+            // Clicking a group header selects the group (Explorer); the chevron toggles it.
+            let label = v.headers[gi].label.clone();
+            if lx < v.headers[gi].rect.x + 24.0 || dbl {
+                if !v.collapsed.remove(&label) {
+                    v.collapsed.insert(label);
+                }
+                v.dirty = true;
+            } else {
+                let start = v.headers[..gi].iter().map(|h| if h.collapsed { h.count } else { h.count }).sum::<usize>();
+                let end = start + v.headers[gi].count;
+                if !ctrl {
+                    v.sel.clear();
+                }
+                for i in start..end.min(v.order.len()) {
+                    v.sel.set(i, true);
+                }
+                v.sel.focus = Some(start);
+                v.sel.anchor = Some(start);
+            }
+            self.inspector_changed();
+            return;
+        }
+        match v.hit(lx, ly) {
+            Some(pos) => {
+                if dbl && !ctrl && !shift {
+                    self.rename_due = None;
+                    if let Some(it) = v.item_at(pos).cloned() {
+                        v.sel.click(pos, false, false);
+                        self.open_item(&it, false);
+                    }
+                    return;
+                }
+                let was_selected = v.sel.is_selected(pos);
+                let single_focused = was_selected && v.sel.count() == 1 && v.sel.focus == Some(pos);
+                if !(was_selected && !ctrl && !shift) {
+                    v.sel.click(pos, ctrl, shift);
+                }
+                // Slow second click on the selected name starts rename (Explorer).
+                if single_focused && !ctrl && !shift && self.last_click.0.elapsed().as_millis() as u64 > double_click_ms() {
+                    if let Some(it) = v.item_at(pos) {
+                        self.rename_due = Some((now + Duration::from_millis(double_click_ms() + 50), it.path.clone()));
+                    }
+                } else {
+                    self.rename_due = None;
+                }
+                self.press = Some(Press::Item { pane: p, pos, x0: x, y0: y, ctrl, shift, was_selected });
+            }
+            None => {
+                self.rename_due = None;
+                let base = if ctrl || shift { Some(v.sel.snapshot()) } else { None };
+                if !ctrl && !shift {
+                    v.sel.clear();
+                }
+                self.press = Some(Press::Marquee { pane: p, x0: lx, y0: ly, base, moved: false });
+            }
+        }
+        self.last_click = (now, x, y);
+        self.inspector_changed();
+    }
+
+    fn middle_click(&mut self, h: Hit) {
+        match h {
+            Hit::Tab(i) => self.close_tab(i),
+            Hit::Nav(p) | Hit::Crumb(p) if !p.is_empty() => self.new_tab(Some(p)),
+            Hit::Pane(pn) => {
+                if let Some((lx, ly)) = self.pane_local(pn, self.mouse.0, self.mouse.1) {
+                    let key = self.key_for_pane(pn);
+                    if let Some(it) = self.views.get(&key).and_then(|v| v.hit(lx, ly).and_then(|p| v.item_at(p).cloned())) {
+                        if it.is_container() {
+                            self.ws.open(&it.path, false);
+                            let id = self.ws.tabs[(self.ws.active + 1).min(self.ws.tabs.len() - 1)].id;
+                            self.open_view((id, 0), &it.path);
+                        } else {
+                            self.open_item(&it, false);
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+        self.invalidate();
+    }
+
+    pub fn right_up(&mut self, x: f32, y: f32, shift: bool) {
+        let Some((r, h)) = self.hit_at(x, y) else { return };
+        let pt = self.to_screen(x, y);
+        match h {
+            Hit::Pane(p) => {
+                let on_item = self.pane_local(p, x, y).and_then(|(lx, ly)| self.views.get(&self.key_for_pane(p)).and_then(|v| v.hit(lx, ly))).is_some();
+                self.context_menu_at(pt, on_item, shift);
+            }
+            Hit::Tab(i) | Hit::TabClose(i) => self.tab_menu(pt, i),
+            Hit::ColHeader(..) | Hit::ColResize(..) => self.column_menu(pt),
+            Hit::Nav(p) | Hit::Crumb(p) if !p.is_empty() => {
+                if App::is_fs_path(&p) {
+                    let parent = rivet_core::names::parent(&p);
+                    let own = vec![
+                        rivet_win::menu::Entry::item(crate::menus::cmd_id(Cmd::OpenInNewTab), "Open in new tab"),
+                        rivet_win::menu::Entry::item(crate::menus::cmd_id(Cmd::OpenInNewWindow), "Open in new window"),
+                        rivet_win::menu::Entry::item(crate::menus::cmd_id(Cmd::PinToQuickAccess), if self.settings.is_pinned(&p) { "Unpin from Quick access" } else { "Pin to Quick access" }),
+                        rivet_win::menu::Entry::Separator,
+                    ];
+                    let target = p.clone();
+                    self.modals.push(Modal::ShellMenu {
+                        pt,
+                        paths: vec![p],
+                        folder: parent,
+                        own,
+                        extended: shift,
+                        then: Box::new(move |app, c| match c {
+                            rivet_win::menu::Choice::Own(id) => match crate::menus::cmd_from_id(id) {
+                                Some(Cmd::OpenInNewTab) => app.new_tab(Some(target.clone())),
+                                Some(Cmd::OpenInNewWindow) => app.new_window(Some(target.clone())),
+                                Some(Cmd::PinToQuickAccess) => {
+                                    let label = rivet_core::names::leaf(&target).to_string();
+                                    app.settings.toggle_pin(&target, &label);
+                                    app.settings_dirty = true;
+                                    app.rebuild_nav();
+                                }
+                                _ => {}
+                            },
+                            rivet_win::menu::Choice::Verb(v) if v == "properties" => {
+                                let hwnd = app.hwnd;
+                                let t = target.clone();
+                                app.modals.push(Modal::Run(Box::new(move |_| {
+                                    let _ = rivet_win::shell::properties(hwnd, &[t]);
+                                })));
+                            }
+                            rivet_win::menu::Choice::Verb(v) if v == "delete" => {
+                                let t = target.clone();
+                                app.start_job(format!("Deleting {}", rivet_core::names::leaf(&t)), rivet_win::fileop::Request { kind: rivet_win::fileop::Kind::Recycle, sources: vec![t], dest: None, hwnd: app.hwnd.0 as isize, rename_on_collision: false }, true, false);
+                            }
+                            rivet_win::menu::Choice::Verb(v) if v == "rename" => {}
+                            _ => {}
+                        }),
+                    });
+                } else {
+                    let label = if p == RECYCLE_BIN { "Empty Recycle Bin" } else { "Open in new tab" };
+                    let entries = vec![rivet_win::menu::Entry::item(1, "Open in new tab"), rivet_win::menu::Entry::item(2, label)];
+                    let entries = if p == RECYCLE_BIN { entries } else { entries[..1].to_vec() };
+                    let target = p.clone();
+                    self.modals.push(Modal::Menu {
+                        pt,
+                        entries,
+                        then: Box::new(move |app, id| match id {
+                            1 => app.new_tab(Some(target.clone())),
+                            2 => app.empty_bin(),
+                            _ => {}
+                        }),
+                    });
+                }
+            }
+            Hit::Address | Hit::Search => {}
+            _ => {
+                let _ = r;
+            }
+        }
+        self.invalidate();
+    }
+
+    pub fn mouse_move(&mut self, x: f32, y: f32) {
+        let old = self.mouse;
+        self.mouse = (x, y);
+        self.caption_hover = None;
+        let new_hover = self.hit_at(x, y).map(|(_, h)| h);
+        let hover_changed = new_hover != self.hover;
+        self.hover = new_hover;
+        let Some(press) = self.press.take() else {
+            // Repaint only when hover moves to another target or across rows in a pane.
+            if hover_changed || matches!(self.hover, Some(Hit::Pane(_))) && self.row_changed(old, (x, y)) {
+                self.invalidate();
+            }
+            return;
+        };
+        self.press = Some(match press {
+            Press::Item { pane, pos, x0, y0, ctrl, shift, was_selected } => {
+                if (x - x0).abs() > DRAG_THRESHOLD || (y - y0).abs() > DRAG_THRESHOLD {
+                    self.rename_due = None;
+                    let paths = self.selected_paths();
+                    if !paths.is_empty() && !self.view().map(|v| v.virtual_page && self.cur_path() == HOME && false).unwrap_or(false) {
+                        unsafe {
+                            let _ = windows::Win32::UI::Input::KeyboardAndMouse::ReleaseCapture();
+                        }
+                        self.modals.push(Modal::Drag { paths });
+                    }
+                    self.invalidate();
+                    return;
+                }
+                Press::Item { pane, pos, x0, y0, ctrl, shift, was_selected }
+            }
+            Press::Marquee { pane, x0, y0, base, moved } => {
+                let moved = moved || (self.pane_local(pane, x, y).map(|(lx, ly)| (lx - x0).abs() > 3.0 || (ly - y0).abs() > 3.0).unwrap_or(false));
+                if moved {
+                    self.update_marquee(pane, x0, y0, base.as_deref());
+                }
+                self.invalidate();
+                Press::Marquee { pane, x0, y0, base, moved }
+            }
+            Press::ColResize { pane, col, x0, w0 } => {
+                let key = self.key_for_pane(pane);
+                if let Some(v) = self.views.get_mut(&key) {
+                    if let Some(c) = v.fv.columns.iter_mut().find(|c| c.column == col) {
+                        c.width = (w0 + x - x0).max(40.0);
+                    }
+                    v.dirty = true;
+                }
+                self.invalidate();
+                Press::ColResize { pane, col, x0, w0 }
+            }
+            Press::NavResize { x0, w0 } => {
+                self.settings.nav_width = (w0 + x - x0).clamp(150.0, 420.0);
+                self.settings_dirty = true;
+                self.mark_all_dirty();
+                self.invalidate();
+                Press::NavResize { x0, w0 }
+            }
+            Press::InspectorResize { x0, w0 } => {
+                self.settings.inspector_width = (w0 - (x - x0)).clamp(200.0, 520.0);
+                self.settings_dirty = true;
+                self.mark_all_dirty();
+                self.invalidate();
+                Press::InspectorResize { x0, w0 }
+            }
+            Press::Tab { index, x0, moved } => {
+                let n = self.ws.tabs.len();
+                let mut index = index;
+                let moved = moved || (x - x0).abs() > DRAG_THRESHOLD;
+                if moved {
+                    // Find the tab under the pointer and move there.
+                    if let Some((_, Hit::Tab(j) | Hit::TabClose(j))) = self.hit_at(x, (TITLE_H / 2.0).min(y.max(10.0))) {
+                        if j != index && j < n {
+                            self.ws.move_tab(index, j);
+                            index = j;
+                            self.invalidate();
+                        }
+                    }
+                }
+                Press::Tab { index, x0, moved }
+            }
+            Press::Scroll { pane, y0, s0 } => {
+                let key = self.key_for_pane(pane);
+                let pr = self.pane_rects.get(pane).copied().unwrap_or_default();
+                if let Some(v) = self.views.get_mut(&key) {
+                    let range = (v.content_h - pr.h).max(1.0);
+                    v.scroll = (s0 + (y - y0) * v.content_h / pr.h.max(1.0)).clamp(0.0, range);
+                }
+                self.invalidate();
+                Press::Scroll { pane, y0, s0 }
+            }
+        });
+    }
+
+    fn row_changed(&self, a: (f32, f32), b: (f32, f32)) -> bool {
+        let Some(Hit::Pane(p)) = self.hover else { return false };
+        let key = self.key_for_pane(p);
+        let Some(v) = self.views.get(&key) else { return false };
+        let (Some(la), Some(lb)) = (self.pane_local(p, a.0, a.1), self.pane_local(p, b.0, b.1)) else { return true };
+        v.hit(la.0, la.1) != v.hit(lb.0, lb.1)
+    }
+
+    fn mark_all_dirty(&mut self) {
+        for v in self.views.values_mut() {
+            v.dirty = true;
+        }
+    }
+
+    fn update_marquee(&mut self, pane: usize, x0: f32, y0: f32, base: Option<&[bool]>) {
+        let Some((lx, ly)) = self.pane_local(pane, self.mouse.0, self.mouse.1) else { return };
+        let key = self.key_for_pane(pane);
+        let Some(v) = self.views.get_mut(&key) else { return };
+        let mr = Rect::new(x0.min(lx), y0.min(ly), (lx - x0).abs(), (ly - y0).abs());
+        let hits: Vec<usize> = v.visible_range(mr).filter(|&p| v.positions[p].h > 0.0 && v.positions[p].intersects(&mr)).collect();
+        v.sel.marquee(&hits, base);
+        self.inspector_changed();
+    }
+
+    pub fn mouse_up(&mut self, x: f32, y: f32) {
+        self.mouse = (x, y);
+        match self.press.take() {
+            Some(Press::Item { pane, pos, ctrl, shift, was_selected, .. }) => {
+                if was_selected && !ctrl && !shift {
+                    let key = self.key_for_pane(pane);
+                    if let Some(v) = self.views.get_mut(&key) {
+                        v.sel.click(pos, false, false);
+                    }
+                    self.inspector_changed();
+                }
+            }
+            Some(Press::Marquee { .. }) => {}
+            Some(Press::ColResize { .. }) => self.remember_view(),
+            Some(Press::NavResize { .. }) | Some(Press::InspectorResize { .. }) => self.settings_dirty = true,
+            _ => {}
+        }
+        self.invalidate();
+    }
+
+    pub fn wheel(&mut self, x: f32, y: f32, delta: f32, ctrl: bool, shift: bool, horizontal: bool) {
+        if self.overlay.is_some() {
+            if let Some(o) = self.overlay.as_mut() {
+                let n = o.items.len();
+                if n > 0 {
+                    o.sel = if delta > 0.0 { o.sel.saturating_sub(1) } else { (o.sel + 1).min(n - 1) };
+                }
+            }
+            self.invalidate();
+            return;
+        }
+        if ctrl {
+            if let Some(m) = self.view().map(|v| v.fv.mode.zoom(delta > 0.0)) {
+                self.set_mode(m);
+            }
+            return;
+        }
+        let lines = 3.0 * 40.0 * delta / 120.0;
+        match self.hit_at(x, y).map(|(_, h)| h) {
+            Some(Hit::Nav(_) | Hit::NavToggle(_)) => {
+                self.nav_scroll = (self.nav_scroll - lines).max(0.0);
+            }
+            Some(Hit::Pane(p) | Hit::ColHeader(p, _) | Hit::ColResize(p, _) | Hit::Group(p, _) | Hit::VScroll(p) | Hit::Checkbox(p, _)) => {
+                let key = self.key_for_pane(p);
+                let pr = self.pane_rects.get(p).copied().unwrap_or_default();
+                if let Some(v) = self.views.get_mut(&key) {
+                    if v.horizontal || horizontal || shift {
+                        v.scroll_x -= if horizontal { -lines } else { lines };
+                    } else {
+                        v.scroll -= lines;
+                    }
+                    v.clamp_scroll(pr.w, pr.h);
+                }
+                // Keep marquee tracking while scrolling.
+                if let Some(Press::Marquee { pane, x0, y0, base, .. }) = self.press.take() {
+                    self.update_marquee(pane, x0, y0, base.as_deref());
+                    self.press = Some(Press::Marquee { pane, x0, y0, base, moved: true });
+                }
+            }
+            _ => {}
+        }
+        self.invalidate();
+    }
+
+    // ---------- keyboard ----------
+
+    /// Returns true when the key was handled.
+    pub fn key_down(&mut self, key: u16, ctrl: bool, shift: bool, alt: bool) -> bool {
+        if self.overlay.is_some() {
+            return self.overlay_key(key);
+        }
+        if self.jobs_open && key == vk::ESCAPE {
+            self.jobs_open = false;
+            self.invalidate();
+            return true;
+        }
+        if self.focus_nav && !ctrl && !alt && self.nav_key(key, shift) {
+            return true;
+        }
+        if !ctrl && !alt && self.view_key(key, shift) {
+            return true;
+        }
+        if ctrl && !alt && self.view_key_ctrl(key, shift) {
+            return true;
+        }
+        // Ctrl+1..9 selects tabs (Ctrl+9 = last) like browsers and Explorer.
+        if ctrl && !shift && !alt && (0x31..=0x39).contains(&key) {
+            self.ws.select_number((key - 0x30) as usize);
+            self.after_tab_switch();
+            self.invalidate();
+            return true;
+        }
+        if let Some(cmd) = lookup(Chord { key, ctrl, shift, alt }) {
+            self.exec(cmd);
+            return true;
+        }
+        if key == vk::ESCAPE {
+            if self.press.is_some() {
+                self.press = None;
+            } else if !self.search_text().is_empty() {
+                self.set_search_text("");
+                self.start_search("");
+            } else if !self.cut.is_empty() {
+                self.cut.clear();
+            } else if let Some(v) = self.view_mut() {
+                v.sel.clear();
+            }
+            self.inspector_changed();
+            self.invalidate();
+            return true;
+        }
+        if key == vk::TAB && !ctrl && !alt {
+            // Tab cycles: view → navigation pane → search → view.
+            if self.focus_nav {
+                self.focus_nav = false;
+                crate::edits::focus(self.edits.search);
+            } else if self.settings.show_nav_pane {
+                self.focus_nav = true;
+                let cur = self.cur_path();
+                if let Some(i) = self.nav_nodes.iter().position(|n| n.path.eq_ignore_ascii_case(&cur)) {
+                    self.nav_focus = i;
+                }
+            }
+            self.invalidate();
+            return true;
+        }
+        false
+    }
+
+    fn overlay_key(&mut self, key: u16) -> bool {
+        match key {
+            vk::ESCAPE => self.close_overlay(),
+            vk::UP | vk::DOWN | vk::PRIOR | vk::NEXT => {
+                if let Some(o) = self.overlay.as_mut() {
+                    let n = o.items.len();
+                    if n > 0 {
+                        o.sel = match key {
+                            vk::UP => o.sel.saturating_sub(1),
+                            vk::DOWN => (o.sel + 1).min(n - 1),
+                            vk::PRIOR => o.sel.saturating_sub(10),
+                            _ => (o.sel + 10).min(n - 1),
+                        };
+                    }
+                }
+            }
+            vk::RETURN | vk::SPACE => self.overlay_accept(),
+            _ => return false,
+        }
+        self.invalidate();
+        true
+    }
+
+    fn nav_key(&mut self, key: u16, _shift: bool) -> bool {
+        let n = self.nav_nodes.len();
+        if n == 0 {
+            return false;
+        }
+        let step = |from: usize, d: i32, nodes: &[NavNode]| -> usize {
+            let mut i = from as i32;
+            loop {
+                i += d;
+                if i < 0 || i >= nodes.len() as i32 {
+                    return from;
+                }
+                if !nodes[i as usize].section {
+                    return i as usize;
+                }
+            }
+        };
+        let i = self.nav_focus.min(n - 1);
+        match key {
+            vk::UP => self.nav_focus = step(i, -1, &self.nav_nodes),
+            vk::DOWN => self.nav_focus = step(i, 1, &self.nav_nodes),
+            vk::HOME => self.nav_focus = 0,
+            vk::END => self.nav_focus = n - 1,
+            vk::RIGHT => {
+                let nd = &self.nav_nodes[i];
+                if nd.expandable && !nd.expanded {
+                    let p = nd.path.clone();
+                    self.toggle_nav(&p);
+                } else {
+                    self.nav_focus = step(i, 1, &self.nav_nodes);
+                }
+            }
+            vk::LEFT => {
+                let nd = &self.nav_nodes[i];
+                if nd.expandable && nd.expanded {
+                    let p = nd.path.clone();
+                    self.toggle_nav(&p);
+                } else {
+                    let d = nd.depth;
+                    if d > 0 {
+                        if let Some(j) = (0..i).rev().find(|&j| self.nav_nodes[j].depth < d && !self.nav_nodes[j].section) {
+                            self.nav_focus = j;
+                        }
+                    }
+                }
+            }
+            vk::RETURN | vk::SPACE => {
+                let p = self.nav_nodes[i].path.clone();
+                if !p.is_empty() {
+                    self.navigate(&p);
+                }
+            }
+            vk::ESCAPE => self.focus_nav = false,
+            _ => return false,
+        }
+        // Keep the focused node visible.
+        let y = self.nav_focus as f32 * 30.0;
+        let h = self.sidebar_rect.h - 16.0;
+        if y < self.nav_scroll {
+            self.nav_scroll = y;
+        } else if y + 30.0 > self.nav_scroll + h {
+            self.nav_scroll = y + 30.0 - h;
+        }
+        self.invalidate();
+        true
+    }
+
+    fn view_key(&mut self, key: u16, shift: bool) -> bool {
+        let pane = self.ws.tab().active_pane;
+        let pr = self.pane_rects.get(pane).copied().unwrap_or(Rect::new(0.0, 0.0, 800.0, 600.0));
+        let k = self.key();
+        let Some(v) = self.views.get_mut(&k) else { return false };
+        let n = v.order.len();
+        let details = v.fv.mode == ViewMode::Details || v.fv.mode == ViewMode::Content;
+        let per_page = {
+            let row = v.positions.first().map(|r| r.h).unwrap_or(28.0).max(1.0);
+            ((pr.h - 40.0) / row).max(1.0) as i32
+        };
+        let target = match key {
+            vk::UP | vk::DOWN | vk::LEFT | vk::RIGHT if n > 0 => {
+                let (dx, dy) = match key {
+                    vk::UP => (0, -1),
+                    vk::DOWN => (0, 1),
+                    vk::LEFT => (-1, 0),
+                    _ => (1, 0),
+                };
+                if details && dx != 0 {
+                    // Details: Left/Right scroll horizontally like Explorer.
+                    v.scroll_x = (v.scroll_x + dx as f32 * 40.0).max(0.0);
+                    v.clamp_scroll(pr.w, pr.h);
+                    self.invalidate();
+                    return true;
+                }
+                match v.sel.focus {
+                    None => Some(0),
+                    Some(f) => v.neighbor(f, dx, dy).or(Some(f)),
+                }
+            }
+            vk::HOME if n > 0 => Some(0),
+            vk::END if n > 0 => Some(n - 1),
+            vk::PRIOR if n > 0 => {
+                let f = v.sel.focus.unwrap_or(0);
+                let mut t = f;
+                for _ in 0..per_page {
+                    t = v.neighbor(t, 0, -1).unwrap_or(t);
+                }
+                Some(t)
+            }
+            vk::NEXT if n > 0 => {
+                let f = v.sel.focus.unwrap_or(0);
+                let mut t = f;
+                for _ in 0..per_page {
+                    t = v.neighbor(t, 0, 1).unwrap_or(t);
+                }
+                Some(t)
+            }
+            vk::SPACE if n > 0 => {
+                if v.sel.focus.is_none() {
+                    v.sel.key_move(0, false, false);
+                } else {
+                    v.sel.space(false);
+                }
+                self.inspector_changed();
+                self.invalidate();
+                return true;
+            }
+            vk::RETURN => {
+                if shift {
+                    return false;
+                }
+                self.open_selection(false);
+                return true;
+            }
+            vk::BACK => {
+                self.go_history(true);
+                return true;
+            }
+            _ => return false,
+        };
+        if let Some(t) = target {
+            v.sel.key_move(t, false, shift);
+            v.ensure_visible(t, pr.w, pr.h);
+            self.inspector_changed();
+            self.invalidate();
+        }
+        true
+    }
+
+    fn view_key_ctrl(&mut self, key: u16, shift: bool) -> bool {
+        // Ctrl+arrows move focus without selecting; Ctrl+Space toggles (Explorer).
+        let pane = self.ws.tab().active_pane;
+        let pr = self.pane_rects.get(pane).copied().unwrap_or(Rect::new(0.0, 0.0, 800.0, 600.0));
+        let k = self.key();
+        let Some(v) = self.views.get_mut(&k) else { return false };
+        if v.order.is_empty() {
+            return false;
+        }
+        let f = v.sel.focus.unwrap_or(0);
+        let t = match key {
+            vk::UP => v.neighbor(f, 0, -1),
+            vk::DOWN => v.neighbor(f, 0, 1),
+            vk::LEFT if v.fv.mode.is_grid() => v.neighbor(f, -1, 0),
+            vk::RIGHT if v.fv.mode.is_grid() => v.neighbor(f, 1, 0),
+            vk::HOME => Some(0),
+            vk::END => Some(v.order.len() - 1),
+            vk::SPACE => {
+                v.sel.space(true);
+                self.inspector_changed();
+                self.invalidate();
+                return true;
+            }
+            _ => return false,
+        };
+        if let Some(t) = t {
+            v.sel.key_move(t, true, shift);
+            v.ensure_visible(t, pr.w, pr.h);
+        }
+        self.inspector_changed();
+        self.invalidate();
+        true
+    }
+
+    pub fn char_typed(&mut self, ch: char) {
+        if ch.is_control() || self.overlay.is_some() {
+            return;
+        }
+        let pane = self.ws.tab().active_pane;
+        let pr = self.pane_rects.get(pane).copied().unwrap_or_default();
+        let k = self.key();
+        if let Some(v) = self.views.get_mut(&k) {
+            if let Some(p) = v.type_select(ch) {
+                v.sel.key_move(p, false, false);
+                v.ensure_visible(p, pr.w, pr.h);
+            }
+        }
+        self.inspector_changed();
+        self.invalidate();
+    }
+
+    // ---------- edit controls ----------
+
+    pub fn edit_key(&mut self, id: usize, lp: isize) {
+        if lp == 0xFFFF {
+            self.toast("A file name can't contain any of these characters: \\ / : * ? \" < > |", true);
+            return;
+        }
+        if lp == 0 {
+            // Focus left the control.
+            match id {
+                ID_ADDRESS if self.editing == Some(EditKind::Address) => {
+                    if !crate::edits::has_focus(self.edits.address) {
+                        self.end_edit(false);
+                    }
+                }
+                ID_RENAME if matches!(self.editing, Some(EditKind::Rename { .. })) => {
+                    if !crate::edits::has_focus(self.edits.rename) {
+                        self.end_edit(true);
+                    }
+                }
+                _ => {}
+            }
+            self.invalidate();
+            return;
+        }
+        let key = (lp & 0xFFFF) as u16;
+        let mods = (lp >> 16) as usize;
+        let shift = mods & 2 != 0;
+        match (id, key) {
+            (ID_ADDRESS, vk::RETURN) => self.end_edit(true),
+            (ID_ADDRESS, vk::ESCAPE) => self.end_edit(false),
+            (ID_RENAME, vk::RETURN) => self.end_edit(true),
+            (ID_RENAME, vk::ESCAPE) => self.end_edit(false),
+            (ID_RENAME, vk::TAB) => {
+                // Tab commits and renames the next item (Explorer).
+                self.end_edit(true);
+                let pane = self.ws.tab().active_pane;
+                let pr = self.pane_rects.get(pane).copied().unwrap_or_default();
+                let k = self.key();
+                if let Some(v) = self.views.get_mut(&k) {
+                    if let Some(f) = v.sel.focus {
+                        let n = v.order.len();
+                        let t = if shift { f.saturating_sub(1) } else { (f + 1).min(n.saturating_sub(1)) };
+                        v.sel.key_move(t, false, false);
+                        v.ensure_visible(t, pr.w, pr.h);
+                    }
+                }
+                self.begin_rename();
+            }
+            (ID_SEARCH, vk::RETURN) => {
+                self.search_due = None;
+                let q = self.search_text();
+                self.start_search(&q);
+            }
+            (ID_SEARCH, vk::ESCAPE) => {
+                self.search_due = None;
+                self.set_search_text("");
+                self.start_search("");
+                crate::edits::focus(self.hwnd);
+            }
+            (ID_SEARCH, vk::DOWN) | (ID_SEARCH, vk::TAB) => crate::edits::focus(self.hwnd),
+            (ID_FIELD, vk::RETURN) => self.overlay_accept(),
+            (ID_FIELD, vk::ESCAPE) => self.close_overlay(),
+            (ID_FIELD, k) => {
+                self.overlay_key(k);
+            }
+            _ => {}
+        }
+        self.invalidate();
+    }
+
+    pub fn edit_changed(&mut self, id: usize) {
+        match id {
+            ID_SEARCH if crate::edits::has_focus(self.edits.search) => {
+                self.search_due = Some(Instant::now() + Duration::from_millis(220));
+            }
+            ID_FIELD if self.editing == Some(EditKind::Overlay) => {
+                let t = crate::edits::get_text(self.edits.field);
+                self.overlay_query_changed(t);
+            }
+            _ => {}
+        }
+    }
+
+    // ---------- timers ----------
+
+    /// Called every 100 ms. Returns whether anything needs a repaint.
+    pub fn tick(&mut self) {
+        let now = Instant::now();
+        if let Some(t) = self.search_due {
+            if now >= t {
+                self.search_due = None;
+                let q = self.search_text();
+                self.start_search(&q);
+            }
+        }
+        if let Some((t, path)) = self.rename_due.clone() {
+            if now >= t {
+                self.rename_due = None;
+                if self.view().and_then(|v| v.focused().map(|f| f.path == path && v.sel.count() == 1)).unwrap_or(false) && self.press.is_none() {
+                    self.begin_rename();
+                }
+            }
+        }
+        if let Some(Press::Marquee { pane, x0, y0, base, moved: true }) = self.press.take() {
+            // Auto-scroll while marquee-selecting near the pane edges.
+            let pr = self.pane_rects.get(pane).copied().unwrap_or_default();
+            let key = self.key_for_pane(pane);
+            let my = self.mouse.1;
+            if let Some(v) = self.views.get_mut(&key) {
+                let d = if my < pr.y + 20.0 { -(pr.y + 20.0 - my).min(60.0) } else if my > pr.b() - 20.0 { (my - pr.b() + 20.0).min(60.0) } else { 0.0 };
+                if d != 0.0 {
+                    v.scroll += d;
+                    v.clamp_scroll(pr.w, pr.h);
+                }
+            }
+            self.update_marquee(pane, x0, y0, base.as_deref());
+            self.press = Some(Press::Marquee { pane, x0, y0, base, moved: true });
+            self.invalidate();
+        }
+        if self.jobs.iter().any(|j| j.finished.is_none()) || self.toast.is_some() || matches!(self.update, UpState::Downloading { .. }) {
+            self.invalidate();
+        }
+        if let Some(t) = &self.toast {
+            if now > t.until {
+                self.toast = None;
+                self.invalidate();
+            }
+        }
+        // Debounced settings save.
+        if self.settings_dirty && self.last_save.elapsed() > Duration::from_secs(2) {
+            self.last_save = now;
+            self.save_settings();
+        }
+        // Clipboard changed elsewhere: drop the cut ghosting.
+        if !self.cut.is_empty() && rivet_win::clip::sequence() != self.cut_seq {
+            self.cut.clear();
+            self.invalidate();
+        }
+    }
+
+    // ---------- worker messages ----------
+
+    pub fn on_msg(&mut self, m: Msg) {
+        match m {
+            Msg::Listed { token, result } => {
+                if let Some(key) = self.find_view_by_token(token) {
+                    self.apply_listing(key, token, result);
+                }
+            }
+            Msg::Icon { key, px } => {
+                self.icons.done(&key);
+                let bmp = px.as_ref().and_then(|p| self.gfx.upload(p));
+                self.bitmaps.insert(key, bmp);
+            }
+            Msg::Search { token, ev } => self.on_search(token, ev),
+            Msg::JobDone { id, outcome } => self.on_job_done(id, outcome),
+            Msg::ArchiveDone { id, result } => self.on_archive_done(id, result),
+            Msg::FolderSize { path, bytes, files, folders } => self.on_folder_size(path, bytes, files, folders),
+            Msg::Drives(d) => {
+                self.drives = d;
+                self.rebuild_nav();
+                if self.cur_path() == rivet_win::shell::THIS_PC {
+                    let k = self.key();
+                    self.load(k, true);
+                }
+            }
+            Msg::Preview { path, text } => {
+                if path == self.inspector.path {
+                    self.inspector.preview = text;
+                    self.inspector.preview_path = path;
+                }
+            }
+            Msg::Update(ev) => self.on_update(ev),
+            Msg::TreeChildren { path, children } => {
+                self.nav_children.insert(vk_path(&path), children);
+                self.rebuild_nav();
+            }
+        }
+        self.invalidate();
+    }
+
+    fn on_update(&mut self, ev: UpEvent) {
+        match ev {
+            UpEvent::Checked { manual, result } => match result {
+                Ok(rivet_update::Check::UpToDate { latest }) => {
+                    self.update = UpState::UpToDate(latest);
+                    if manual {
+                        self.toast(self.update.label(), false);
+                    }
+                }
+                Ok(rivet_update::Check::Available(m)) => {
+                    if !manual && self.settings.skipped_version == m.version {
+                        self.update = UpState::Idle;
+                        return;
+                    }
+                    self.update = UpState::Downloading { version: m.version.clone(), done: 0, total: m.msi.size };
+                    self.update_manifest = Some(m.clone());
+                    if manual {
+                        self.toast(format!("Downloading Rivet {}…", m.version), false);
+                    }
+                    crate::updater::download(m);
+                }
+                Err(e) => {
+                    self.update = UpState::Failed(e.clone());
+                    if manual {
+                        self.toast(format!("Couldn't check for updates: {e}"), true);
+                    }
+                }
+            },
+            UpEvent::Progress(d, t) => {
+                if let UpState::Downloading { done, total, .. } = &mut self.update {
+                    *done = d;
+                    *total = t;
+                }
+            }
+            UpEvent::Downloaded(r) => match (r, self.update_manifest.take()) {
+                (Ok(p), Some(m)) => {
+                    self.update = UpState::Ready(m, p);
+                    self.update_banner = true;
+                }
+                (Err(e), _) => self.update = UpState::Failed(e),
+                (Ok(_), None) => self.update = UpState::Idle,
+            },
+        }
+    }
+
+    pub fn install_update_now(&mut self) {
+        if let UpState::Ready(_, p) = &self.update {
+            let p = p.clone();
+            self.save_settings();
+            if crate::updater::install(&p, true) {
+                self.update = UpState::Idle;
+                self.closing = true;
+                unsafe {
+                    let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(Some(self.hwnd), windows::Win32::UI::WindowsAndMessaging::WM_CLOSE, Default::default(), Default::default());
+                }
+            } else {
+                self.toast("Couldn't start the installer.", true);
+            }
+        }
+    }
+
+    /// Window is closing: persist state and, if an update is ready, install it quietly.
+    pub fn on_close(&mut self) {
+        self.remember_view();
+        self.save_settings();
+        if let UpState::Ready(_, p) = &self.update {
+            let _ = crate::updater::install(p, false);
+        }
+        for v in self.views.values_mut() {
+            v.watcher = None;
+        }
+    }
+
+    /// Item kind helper used by the drop host.
+    pub fn drop_folder_at(&self, x: f32, y: f32) -> Option<String> {
+        match self.hit_at(x, y).map(|(_, h)| h)? {
+            Hit::Pane(p) => {
+                let key = self.key_for_pane(p);
+                let v = self.views.get(&key)?;
+                let (lx, ly) = self.pane_local(p, x, y)?;
+                if let Some(it) = v.hit(lx, ly).and_then(|pos| v.item_at(pos)) {
+                    if it.is_container() && it.kind != ItemKind::Virtual {
+                        return Some(it.path.clone());
+                    }
+                    if it.extension() == "exe" || it.extension() == "lnk" {
+                        return Some(it.path.clone());
+                    }
+                }
+                if v.virtual_page {
+                    return if v.path == RECYCLE_BIN { Some(RECYCLE_BIN.to_string()) } else { None };
+                }
+                Some(v.path.clone())
+            }
+            Hit::Nav(p) | Hit::Crumb(p) if !p.is_empty() && p != rivet_win::shell::THIS_PC && p != HOME => Some(p),
+            Hit::Tab(i) => self.ws.tabs.get(i).map(|t| t.path().to_string()).filter(|p| App::is_fs_path(p)),
+            _ => None,
+        }
+    }
+}
+
+fn vk_path(p: &str) -> String {
+    crate::app::vk(p)
+}

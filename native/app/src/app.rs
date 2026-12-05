@@ -1,0 +1,1920 @@
+//! Application state and every command. Painting lives in paint.rs, input in input.rs.
+
+use crate::gfx::{Gfx, Rect};
+use crate::menus::{redo_op, undo_op};
+use crate::theme::{palette, Palette};
+use crate::view::{SearchRun, View};
+use crate::worker::{self, post, IconKey, IconLoader, Msg};
+use rivet_core::commands::Cmd;
+use rivet_core::journal::{Journal, Op};
+use rivet_core::names;
+use rivet_core::settings::{Settings, StartLocation, ViewMode};
+use rivet_core::sort::{Column, GroupBy, SortKey};
+use rivet_core::workspace::{TabId, Workspace};
+use rivet_core::{Item, ItemKind};
+use rivet_win::fileop::{Kind as OpKind, Outcome, Progress, Request};
+use rivet_win::menu::{Choice, Entry};
+use rivet_win::shell::{self, HOME, RECYCLE_BIN, THIS_PC};
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use windows::Win32::Foundation::{HWND, POINT};
+use windows::Win32::Graphics::Direct2D::ID2D1Bitmap;
+
+pub const TITLE_H: f32 = 48.0;
+pub const NAV_H: f32 = 48.0;
+pub const CMD_H: f32 = 42.0;
+pub const STATUS_H: f32 = 28.0;
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Hit {
+    Caption,
+    Min,
+    Max,
+    Close,
+    Tab(usize),
+    TabClose(usize),
+    NewTab,
+    Back,
+    Forward,
+    Up,
+    Refresh,
+    History,
+    Crumb(String),
+    CrumbMenu(String),
+    Address,
+    Search,
+    Cmd(Cmd),
+    NewMenu,
+    SortMenu,
+    ViewMenu,
+    MoreMenu,
+    RecycleEmpty,
+    RecycleRestore,
+    Nav(String),
+    NavToggle(String),
+    NavResize,
+    InspectorResize,
+    Pane(usize),
+    PaneHeader(usize),
+    ColHeader(usize, Column),
+    ColResize(usize, Column),
+    VScroll(usize),
+    Group(usize, usize),
+    StatusView(ViewMode),
+    Jobs,
+    JobCancel(u64),
+    JobPause(u64),
+    JobsClear,
+    UpdateNow,
+    UpdateLater,
+    ToastAction,
+    ToastClose,
+    Overlay,
+    OverlayItem(usize),
+    OverlayClose,
+    OverlayButton(usize),
+    InspectorTab(bool),
+    Retry,
+    OpenInExplorer,
+    Checkbox(usize, usize),
+}
+
+/// Something that must run outside the App borrow because it pumps messages.
+pub enum Modal {
+    Menu { pt: POINT, entries: Vec<Entry>, then: Box<dyn FnOnce(&mut App, u32)> },
+    ShellMenu { pt: POINT, paths: Vec<String>, folder: Option<String>, own: Vec<Entry>, extended: bool, then: Box<dyn FnOnce(&mut App, Choice)> },
+    Drag { paths: Vec<String> },
+    Confirm { title: String, main: String, content: String, danger: bool, then: Box<dyn FnOnce(&mut App, bool)> },
+    Run(Box<dyn FnOnce(HWND)>),
+}
+
+pub enum Press {
+    Marquee { pane: usize, x0: f32, y0: f32, base: Option<Vec<bool>>, moved: bool },
+    Item { pane: usize, pos: usize, x0: f32, y0: f32, ctrl: bool, shift: bool, was_selected: bool },
+    ColResize { pane: usize, col: Column, x0: f32, w0: f32 },
+    NavResize { x0: f32, w0: f32 },
+    InspectorResize { x0: f32, w0: f32 },
+    Tab { index: usize, x0: f32, moved: bool },
+    Scroll { pane: usize, y0: f32, s0: f32 },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EditKind {
+    Address,
+    Rename { pane: usize, multi: bool },
+    Overlay,
+}
+
+pub struct Edits {
+    pub address: HWND,
+    pub search: HWND,
+    pub rename: HWND,
+    pub field: HWND,
+}
+
+pub struct Job {
+    pub id: u64,
+    pub label: String,
+    pub progress: Arc<Progress>,
+    pub started: std::time::Instant,
+    pub finished: Option<Result<String, String>>,
+    pub kind: OpKind,
+    pub sources: Vec<String>,
+    pub dest: Option<String>,
+    pub cut_paste: bool,
+    pub record: bool,
+}
+
+pub struct Toast {
+    pub text: String,
+    pub action: Option<(String, Cmd)>,
+    pub until: std::time::Instant,
+    pub error: bool,
+}
+
+pub enum OverlayKind {
+    Palette,
+    Settings,
+    Help,
+    SelectPattern,
+    BatchRename { find: String, replace: String, numbering: bool },
+    About,
+}
+
+pub struct Overlay {
+    pub kind: OverlayKind,
+    pub sel: usize,
+    pub scroll: f32,
+    pub query: String,
+    pub items: Vec<(String, String, PaletteAction)>,
+}
+
+#[derive(Clone)]
+pub enum PaletteAction {
+    Cmd(Cmd),
+    Go(String),
+    Setting(usize),
+}
+
+pub struct NavNode {
+    pub path: String,
+    pub label: String,
+    pub depth: u32,
+    pub expandable: bool,
+    pub expanded: bool,
+    pub icon: NavIcon,
+    pub section: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum NavIcon {
+    Home,
+    Pin,
+    Folder,
+    Drive,
+    Pc,
+    Network,
+    Bin,
+    Known(u32),
+}
+
+pub struct Inspector {
+    pub path: String,
+    pub size: Option<(u64, u64, u64)>,
+    pub size_cancel: Arc<AtomicBool>,
+    pub preview: Option<String>,
+    pub preview_path: String,
+}
+
+pub struct App {
+    pub hwnd: HWND,
+    pub gfx: Gfx,
+    pub pal: Palette,
+    pub settings: Settings,
+    pub settings_path: PathBuf,
+    pub settings_dirty: bool,
+    pub ws: Workspace,
+    pub views: HashMap<(TabId, usize), View>,
+    pub w: f32,
+    pub h: f32,
+    pub hits: Vec<(Rect, Hit)>,
+    pub hover: Option<Hit>,
+    pub mouse: (f32, f32),
+    pub press: Option<Press>,
+    pub edits: Edits,
+    pub editing: Option<EditKind>,
+    pub icons: IconLoader,
+    pub bitmaps: HashMap<IconKey, Option<ID2D1Bitmap>>,
+    pub bitmap_epoch: u64,
+    pub jobs: Vec<Job>,
+    pub jobs_open: bool,
+    pub journal: Journal,
+    pub modals: Vec<Modal>,
+    pub overlay: Option<Overlay>,
+    pub toast: Option<Toast>,
+    pub nav_nodes: Vec<NavNode>,
+    pub nav_expanded: HashSet<String>,
+    pub nav_children: HashMap<String, Vec<(String, String)>>,
+    pub nav_scroll: f32,
+    pub drives: Vec<rivet_win::fs::Drive>,
+    pub user_folders: Vec<rivet_win::fs::Known>,
+    pub cut: HashSet<String>,
+    pub cut_seq: u32,
+    pub drop_hover: Option<String>,
+    pub update: crate::updater::State,
+    pub update_banner: bool,
+    pub inspector: Inspector,
+    pub next_token: u64,
+    pub search_due: Option<std::time::Instant>,
+    pub pane_rects: Vec<Rect>,
+    pub fullscreen: bool,
+    pub caption_hover: Option<Hit>,
+    pub focus_nav: bool,
+    pub nav_focus: usize,
+    pub last_click: (std::time::Instant, f32, f32),
+    pub rename_target: Option<String>,
+    pub closing: bool,
+    pub scroll_to_focus_later: Option<(TabId, usize)>,
+    pub pending_rename_now: bool,
+    pub pending_rename_layout: bool,
+    pub sizes: HashMap<String, u64>,
+    pub update_manifest: Option<rivet_update::Manifest>,
+    pub rename_due: Option<(std::time::Instant, String)>,
+    pub last_save: std::time::Instant,
+    pub sidebar_rect: Rect,
+    pub search_rect: Option<Rect>,
+    pub address_rect: Option<Rect>,
+    pub rename_rect: Option<Rect>,
+    pub field_rect: Option<Rect>,
+}
+
+/// Group heading for an item (virtual pages such as This PC group by their Shell type).
+pub fn group_label_for(virtual_page: bool, group: GroupBy, i: &Item) -> String {
+    if virtual_page {
+        return i.type_name.clone().unwrap_or_default();
+    }
+    rivet_core::sort::group_label(i, group, rivet_win::now_filetime(), &|x| shell::type_name(x))
+}
+
+pub fn settings_path() -> PathBuf {
+    let base = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
+    base.join("Rivet").join("settings.json")
+}
+
+pub fn vk(path: &str) -> String {
+    path.trim_end_matches('\\').to_lowercase()
+}
+
+impl App {
+    pub fn new(hwnd: HWND, dpi: f32, edits: Edits, start: Option<String>) -> App {
+        let sp = settings_path();
+        let mut settings = std::fs::read_to_string(&sp).map(|t| Settings::from_json(&t)).unwrap_or_default();
+        let user_folders = rivet_win::fs::user_folders();
+        if settings.pins.is_empty() && !sp.exists() {
+            // First run: Explorer pins Desktop, Downloads, Documents, Pictures, Music, Videos.
+            for k in &user_folders {
+                settings.pins.push(rivet_core::settings::Pin { path: k.path.clone(), label: k.label.to_string() });
+            }
+        }
+        let start_path = start.clone().unwrap_or_else(|| match settings.start {
+            StartLocation::Home | StartLocation::LastSession => HOME.to_string(),
+            StartLocation::ThisPc => THIS_PC.to_string(),
+            StartLocation::Downloads => rivet_win::fs::downloads(),
+        });
+        let mut ws = Workspace::new(&start_path);
+        if start.is_none() && settings.restore_tabs && settings.start == StartLocation::LastSession && !settings.last_tabs.is_empty() {
+            ws = Workspace::new(&settings.last_tabs[0]);
+            for t in settings.last_tabs.iter().skip(1) {
+                ws.open(t, false);
+            }
+        }
+        let pal = palette(settings.theme);
+        let gfx = Gfx::new(hwnd, dpi).expect("Direct2D");
+        let mut app = App {
+            hwnd,
+            gfx,
+            pal,
+            settings,
+            settings_path: sp,
+            settings_dirty: false,
+            ws,
+            views: HashMap::new(),
+            w: 1200.0,
+            h: 800.0,
+            hits: Vec::new(),
+            hover: None,
+            mouse: (0.0, 0.0),
+            press: None,
+            edits,
+            editing: None,
+            icons: IconLoader::new(),
+            bitmaps: HashMap::new(),
+            bitmap_epoch: 0,
+            jobs: Vec::new(),
+            jobs_open: false,
+            journal: Journal::default(),
+            modals: Vec::new(),
+            overlay: None,
+            toast: None,
+            nav_nodes: Vec::new(),
+            nav_expanded: HashSet::new(),
+            nav_children: HashMap::new(),
+            nav_scroll: 0.0,
+            drives: Vec::new(),
+            user_folders,
+            cut: HashSet::new(),
+            cut_seq: 0,
+            drop_hover: None,
+            update: Default::default(),
+            update_banner: false,
+            inspector: Inspector { path: String::new(), size: None, size_cancel: Arc::new(AtomicBool::new(false)), preview: None, preview_path: String::new() },
+            next_token: 1,
+            search_due: None,
+            pane_rects: Vec::new(),
+            fullscreen: false,
+            caption_hover: None,
+            focus_nav: false,
+            nav_focus: 0,
+            last_click: (std::time::Instant::now(), 0.0, 0.0),
+            rename_target: None,
+            closing: false,
+            scroll_to_focus_later: None,
+            pending_rename_now: false,
+            pending_rename_layout: false,
+            sizes: HashMap::new(),
+            update_manifest: None,
+            rename_due: None,
+            last_save: std::time::Instant::now(),
+            sidebar_rect: Rect::default(),
+            search_rect: None,
+            address_rect: None,
+            rename_rect: None,
+            field_rect: None,
+        };
+        app.nav_expanded.insert(THIS_PC.to_string());
+        app.refresh_drives();
+        let keys: Vec<(TabId, usize)> = app.ws.tabs.iter().map(|t| (t.id, 0)).collect();
+        for k in keys {
+            let p = app.ws.tabs.iter().find(|t| t.id == k.0).unwrap().path().to_string();
+            app.open_view(k, &p);
+        }
+        app.rebuild_nav();
+        // Daily background update check (no identifiers sent; see rivet-update).
+        let now = rivet_win::now_filetime();
+        if app.settings.auto_update && now.saturating_sub(app.settings.last_update_check) > 864_000_000_000 {
+            app.settings.last_update_check = now;
+            app.settings_dirty = true;
+            app.update = crate::updater::State::Checking;
+            crate::updater::check(false, app.settings.update_prerelease);
+        }
+        app
+    }
+
+    // ---------- small helpers ----------
+
+    pub fn invalidate(&self) {
+        unsafe {
+            let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(self.hwnd), None, false);
+        }
+    }
+
+    pub fn key(&self) -> (TabId, usize) {
+        let t = self.ws.tab();
+        (t.id, t.active_pane)
+    }
+
+    pub fn key_for_pane(&self, pane: usize) -> (TabId, usize) {
+        (self.ws.tab().id, pane)
+    }
+
+    pub fn view(&self) -> Option<&View> {
+        self.views.get(&self.key())
+    }
+
+    pub fn view_mut(&mut self) -> Option<&mut View> {
+        let k = self.key();
+        self.views.get_mut(&k)
+    }
+
+    pub fn cur_path(&self) -> String {
+        self.ws.tab().path().to_string()
+    }
+
+    pub fn is_fs_path(p: &str) -> bool {
+        !shell::is_virtual(p)
+    }
+
+    pub fn toast(&mut self, text: impl Into<String>, error: bool) {
+        self.toast = Some(Toast { text: text.into(), action: None, until: std::time::Instant::now() + std::time::Duration::from_secs(if error { 7 } else { 4 }), error });
+        self.invalidate();
+    }
+
+    pub fn toast_undo(&mut self, text: impl Into<String>) {
+        self.toast = Some(Toast { text: text.into(), action: Some(("Undo".into(), Cmd::Undo)), until: std::time::Instant::now() + std::time::Duration::from_secs(6), error: false });
+        self.invalidate();
+    }
+
+    pub fn save_settings(&mut self) {
+        self.settings.last_tabs = self.ws.paths().into_iter().filter(|p| !p.is_empty()).collect();
+        if let Some(d) = self.settings_path.parent() {
+            let _ = std::fs::create_dir_all(d);
+        }
+        let tmp = self.settings_path.with_extension("json.tmp");
+        if std::fs::write(&tmp, self.settings.to_json()).is_ok() {
+            let _ = std::fs::rename(&tmp, &self.settings_path);
+        }
+        self.settings_dirty = false;
+    }
+
+    pub fn filter(&self) -> rivet_win::fs::Filter {
+        rivet_win::fs::Filter { hidden: self.settings.show_hidden, protected: self.settings.show_protected }
+    }
+
+    pub fn label_for(&self, path: &str) -> String {
+        if let Some(l) = shell::virtual_label(path) {
+            return l.to_string();
+        }
+        if path.len() <= 3 && path.ends_with(":\\") {
+            if let Some(d) = self.drives.iter().find(|d| d.root.eq_ignore_ascii_case(path)) {
+                return d.display();
+            }
+        }
+        if let Some(p) = self.settings.pins.iter().find(|p| p.path.eq_ignore_ascii_case(path)) {
+            if !p.label.is_empty() {
+                return p.label.clone();
+            }
+        }
+        let l = names::leaf(path);
+        if l.is_empty() {
+            path.to_string()
+        } else {
+            l.to_string()
+        }
+    }
+
+    pub fn group_label(&self, v: &View, i: &Item) -> String {
+        if v.virtual_page {
+            return i.type_name.clone().unwrap_or_default();
+        }
+        let now = rivet_win::now_filetime();
+        rivet_core::sort::group_label(i, v.fv.group, now, &|x| shell::type_name(x))
+    }
+
+    pub fn refresh_drives(&mut self) {
+        self.drives = rivet_win::fs::drives();
+    }
+
+    // ---------- navigation and loading ----------
+
+    /// Turn what the user typed or pasted into a location (quotes, %VARS%, shell: names, "This PC").
+    pub fn resolve_input(&self, text: &str) -> Option<String> {
+        let t = text.trim().trim_matches('"').trim();
+        if t.is_empty() {
+            return None;
+        }
+        let low = t.to_lowercase();
+        let named = match low.as_str() {
+            "home" | "quick access" => Some(HOME.to_string()),
+            "this pc" | "computer" | "my computer" | "shell:mycomputerfolder" => Some(THIS_PC.to_string()),
+            "recycle bin" | "shell:recyclebinfolder" => Some(RECYCLE_BIN.to_string()),
+            "network" | "shell:networkplacesfolder" => Some(shell::NETWORK.to_string()),
+            "shell:downloads" | "downloads" => Some(rivet_win::fs::downloads()),
+            "shell:desktop" | "desktop" => self.user_folders.iter().find(|k| k.label == "Desktop").map(|k| k.path.clone()),
+            "shell:documents" | "shell:personal" | "documents" => self.user_folders.iter().find(|k| k.label == "Documents").map(|k| k.path.clone()),
+            "shell:profile" | "~" => Some(rivet_win::fs::profile()),
+            _ => None,
+        };
+        if named.is_some() {
+            return named;
+        }
+        if t.starts_with("shell:") || t.starts_with("::") || t.starts_with("rivet:") {
+            return Some(t.to_string());
+        }
+        let mut p = rivet_win::fs::expand_env(t).replace('/', "\\");
+        if p.len() == 2 && p.ends_with(':') {
+            p.push('\\');
+        }
+        if !p.contains(':') && !p.starts_with("\\\\") {
+            // Relative to the current folder, like Explorer's address bar.
+            let base = self.cur_path();
+            if Self::is_fs_path(&base) {
+                p = names::join(&base, &p);
+            }
+        }
+        if !p.starts_with("\\\\") || rivet_win::fs::exists(&p) {
+            p = rivet_win::fs::normalize(&p);
+        }
+        Some(p)
+    }
+
+    pub fn open_view(&mut self, key: (TabId, usize), path: &str) {
+        let mut fv = self.settings.view_for(path);
+        let virtual_page = path == HOME || path == THIS_PC;
+        if virtual_page && !self.settings.folder_views.contains_key(&vk(path)) {
+            fv.mode = ViewMode::Tiles;
+        }
+        if path == RECYCLE_BIN && !self.settings.folder_views.contains_key(&vk(path)) {
+            fv.mode = ViewMode::Details;
+        }
+        let mut v = View::new(path, fv);
+        v.virtual_page = virtual_page;
+        self.views.insert(key, v);
+        self.load(key, false);
+    }
+
+    /// Go to `path` in the active pane, recording history.
+    pub fn navigate(&mut self, path: &str) {
+        self.navigate_select(path, None);
+    }
+
+    pub fn navigate_select(&mut self, path: &str, select: Option<String>) {
+        let path = path.to_string();
+        if Self::is_fs_path(&path) && !path.starts_with("\\\\") {
+            match rivet_win::fs::attributes(&path) {
+                None => {
+                    self.toast(format!("Windows can't find '{path}'. Check the spelling and try again."), true);
+                    return;
+                }
+                Some(a) if a & 0x10 == 0 => {
+                    // A file: zip archives open as folders (like Explorer), anything else opens.
+                    if rivet_archive::kind_of(std::path::Path::new(&path)) == Some(rivet_archive::Kind::Zip) {
+                    } else {
+                        let hwnd = self.hwnd;
+                        let p = path.clone();
+                        self.modals.push(Modal::Run(Box::new(move |_| {
+                            let _ = shell::open(hwnd, &p);
+                        })));
+                        return;
+                    }
+                }
+                _ => {}
+            }
+        }
+        self.end_edit(false);
+        self.remember_view();
+        self.ws.tab_mut().pane_mut().history.push(path.clone());
+        let key = self.key();
+        self.open_view(key, &path);
+        if let Some(s) = select {
+            if let Some(v) = self.views.get_mut(&key) {
+                v.pending_select = Some(s);
+                self.apply_pending(key);
+            }
+        }
+        self.settings.visited(&path);
+        self.settings_dirty = true;
+        self.after_location_change();
+    }
+
+    fn after_location_change(&mut self) {
+        self.set_search_text("");
+        if self.settings.expand_to_current {
+            let p = self.cur_path();
+            let mut cur = names::parent(&p);
+            while let Some(c) = cur {
+                self.nav_expanded.insert(vk(&c));
+                cur = names::parent(&c);
+            }
+        }
+        self.rebuild_nav();
+        self.update_title();
+        self.inspector_changed();
+        self.invalidate();
+    }
+
+    pub fn update_title(&self) {
+        let t = format!("{} - Rivet", self.label_for(&self.cur_path()));
+        let w = rivet_win::wide(&t);
+        unsafe {
+            let _ = windows::Win32::UI::WindowsAndMessaging::SetWindowTextW(self.hwnd, rivet_win::pcwstr(&w));
+        }
+    }
+
+    pub fn go_history(&mut self, back: bool) {
+        self.remember_view();
+        let child = self.cur_path();
+        let p = {
+            let h = &mut self.ws.tab_mut().pane_mut().history;
+            if back { h.back().map(String::from) } else { h.forward().map(String::from) }
+        };
+        if let Some(p) = p {
+            let key = self.key();
+            self.open_view(key, &p);
+            // Going back selects the folder we came out of, like Explorer.
+            if back && names::parent(&child).map(|x| x.eq_ignore_ascii_case(&p)).unwrap_or(false) {
+                if let Some(v) = self.views.get_mut(&key) {
+                    v.pending_select = Some(child);
+                }
+                self.apply_pending(key);
+            }
+            self.after_location_change();
+        }
+    }
+
+    pub fn go_up(&mut self) {
+        let cur = self.cur_path();
+        let up = if cur.len() <= 3 && cur.ends_with(":\\") {
+            Some(THIS_PC.to_string())
+        } else if shell::is_virtual(&cur) {
+            if cur == THIS_PC || cur == RECYCLE_BIN { Some(HOME.to_string()) } else { None }
+        } else {
+            names::parent(&cur)
+        };
+        if let Some(u) = up {
+            self.navigate_select(&u, Some(cur));
+        }
+    }
+
+    pub fn jump_history(&mut self, i: usize) {
+        self.remember_view();
+        let p = self.ws.tab_mut().pane_mut().history.jump(i).map(String::from);
+        if let Some(p) = p {
+            let key = self.key();
+            self.open_view(key, &p);
+            self.after_location_change();
+        }
+    }
+
+    pub fn remember_view(&mut self) {
+        if let Some(v) = self.view() {
+            if v.search.is_some() {
+                return;
+            }
+            let (p, fv) = (v.path.clone(), v.fv.clone());
+            if fv != self.settings.view_for(&p) {
+                self.settings.remember_view(&p, fv);
+                self.settings_dirty = true;
+            }
+        }
+    }
+
+    fn home_items(&self) -> Vec<Item> {
+        let mut out = Vec::new();
+        let sec = |mut i: Item, s: &str| {
+            i.type_name = Some(s.to_string());
+            i
+        };
+        for p in &self.settings.pins {
+            let mut i = Item::new(if p.label.is_empty() { names::leaf(&p.path).to_string() } else { p.label.clone() }, p.path.clone(), ItemKind::Folder);
+            i.attributes = 0x10;
+            out.push(sec(i, "Quick access"));
+        }
+        if self.settings.show_frequent_in_home {
+            for p in self.settings.frequent_folders(8) {
+                if self.settings.is_pinned(&p) || shell::is_virtual(&p) || !rivet_win::fs::exists(&p) {
+                    continue;
+                }
+                out.push(sec(Item::new(self.label_for(&p), p.clone(), ItemKind::Folder), "Frequent folders"));
+            }
+        }
+        if self.settings.show_recent_in_home {
+            let mut n = 0;
+            for p in &self.settings.recent_folders {
+                if n >= 12 || shell::is_virtual(p) || out.iter().any(|i| i.path.eq_ignore_ascii_case(p)) || !rivet_win::fs::exists(p) {
+                    continue;
+                }
+                out.push(sec(Item::new(self.label_for(p), p.clone(), ItemKind::Folder), "Recent folders"));
+                n += 1;
+            }
+        }
+        out
+    }
+
+    fn this_pc_items(&self) -> Vec<Item> {
+        let mut out = Vec::new();
+        for k in &self.user_folders {
+            let mut i = Item::new(k.label, k.path.clone(), ItemKind::Folder);
+            i.type_name = Some("Folders".into());
+            out.push(i);
+        }
+        for d in &self.drives {
+            let mut i = d.to_item();
+            i.type_name = Some("Devices and drives".into());
+            out.push(i);
+        }
+        out
+    }
+
+    /// (Re)load a view. With `keep`, the current items stay until the new list arrives.
+    pub fn load(&mut self, key: (TabId, usize), keep: bool) {
+        let token = self.next_token;
+        self.next_token += 1;
+        let filter = self.filter();
+        let Some(v) = self.views.get_mut(&key) else { return };
+        v.token = token;
+        v.error = None;
+        if !keep {
+            v.loading = true;
+        }
+        let path = v.path.clone();
+        if path == HOME || path == THIS_PC {
+            if path == THIS_PC {
+                self.refresh_drives();
+            }
+            let items = if path == HOME { self.home_items() } else { self.this_pc_items() };
+            self.apply_listing(key, token, Ok(items));
+            return;
+        }
+        let fast = Self::is_fs_path(&path) && !path.starts_with("\\\\") && self.drives.iter().any(|d| path.to_lowercase().starts_with(&d.root.to_lowercase()) && d.kind == rivet_win::fs::DriveKind::Fixed) && !path.to_lowercase().contains(".zip\\") && !path.to_lowercase().ends_with(".zip");
+        let list = move || -> Result<Vec<Item>, String> {
+            let r = if App::is_fs_path(&path) && !path.to_lowercase().ends_with(".zip") && !path.to_lowercase().contains(".zip\\") {
+                rivet_win::fs::list(&path, filter).map_err(|e| e.message())
+            } else {
+                shell::list_namespace(&path).map_err(|e| e.message())
+            };
+            r.map(|mut items| {
+                for i in items.iter_mut() {
+                    if i.type_name.is_none() {
+                        i.type_name = Some(shell::type_name(i));
+                    }
+                }
+                items
+            })
+        };
+        if fast {
+            // Local fixed disks list in a few milliseconds: do it now, no blank frame.
+            let r = list();
+            self.apply_listing(key, token, r);
+        } else {
+            worker::spawn("rivet-list", move || {
+                let r = list();
+                post(Msg::Listed { token, result: r });
+            });
+        }
+    }
+
+    pub fn find_view_by_token(&self, token: u64) -> Option<(TabId, usize)> {
+        self.views.iter().find(|(_, v)| v.token == token).map(|(k, _)| *k)
+    }
+
+    pub fn apply_listing(&mut self, key: (TabId, usize), token: u64, result: Result<Vec<Item>, String>) {
+        let hwnd = self.hwnd;
+        let Some(v) = self.views.get_mut(&key) else { return };
+        if v.token != token {
+            return;
+        }
+        v.loading = false;
+        match result {
+            Ok(items) => {
+                v.items = items;
+                v.error = None;
+            }
+            Err(e) => {
+                v.items.clear();
+                v.error = Some(e);
+            }
+        }
+        if v.search.is_none() {
+            let path = v.path.clone();
+            if Self::is_fs_path(&path) && v.error.is_none() && v.watcher.is_none() {
+                v.watcher = rivet_win::watch::Watcher::start(&path, hwnd, worker::WM_APP_WATCH, token as usize);
+            }
+        }
+        let (vp, g) = (v.virtual_page, v.fv.group);
+        v.rebuild(&|i| shell::type_name(i), &|i| group_label_for(vp, g, i));
+        self.apply_pending(key);
+        self.inspector_changed();
+        self.invalidate();
+    }
+
+    pub fn rebuild_view(&mut self, key: (TabId, usize)) {
+        if let Some(v) = self.views.get_mut(&key) {
+            let (vp, g) = (v.virtual_page, v.fv.group);
+            v.rebuild(&|i| shell::type_name(i), &|i| group_label_for(vp, g, i));
+        }
+        self.invalidate();
+    }
+
+    pub fn apply_pending(&mut self, key: (TabId, usize)) {
+        let Some(v) = self.views.get_mut(&key) else { return };
+        let Some(sel) = v.pending_select.clone() else { return };
+        if let Some(p) = v.pos_of(&sel) {
+            v.pending_select = None;
+            v.sel.click(p, false, false);
+            v.dirty = true;
+            let rename = std::mem::take(&mut v.pending_rename);
+            self.scroll_to_focus_later = Some(key);
+            if rename {
+                self.pending_rename_now = true;
+            }
+        }
+    }
+
+    pub fn refresh(&mut self) {
+        let key = self.key();
+        if let Some(v) = self.views.get_mut(&key) {
+            if v.search.is_some() {
+                let q = v.search.as_ref().unwrap().query.clone();
+                self.start_search(&q);
+                return;
+            }
+            v.watcher = None;
+        }
+        self.load(key, true);
+        self.refresh_drives();
+        self.rebuild_nav();
+    }
+
+    pub fn on_watch(&mut self, token: u64) {
+        if let Some(key) = self.find_view_by_token(token) {
+            // Re-list in place; the watcher stays (it carries the old token, so keep it by
+            // giving the new load the same token).
+            let filter = self.filter();
+            let v = self.views.get_mut(&key).unwrap();
+            if v.search.is_some() || v.loading {
+                return;
+            }
+            let path = v.path.clone();
+            if let Ok(mut items) = rivet_win::fs::list(&path, filter) {
+                for i in items.iter_mut() {
+                    i.type_name = Some(shell::type_name(i));
+                }
+                v.items = items;
+                self.rebuild_view(key);
+                self.apply_pending(key);
+            }
+        }
+    }
+
+    // ---------- search ----------
+
+    pub fn set_search_text(&mut self, t: &str) {
+        let w = rivet_win::wide(t);
+        unsafe {
+            let _ = windows::Win32::UI::WindowsAndMessaging::SetWindowTextW(self.edits.search, rivet_win::pcwstr(&w));
+        }
+    }
+
+    pub fn search_text(&self) -> String {
+        crate::edits::get_text(self.edits.search)
+    }
+
+    pub fn start_search(&mut self, q: &str) {
+        let key = self.key();
+        let q = q.trim().to_string();
+        let recursive = self.settings.search_subfolders;
+        let filter = self.filter();
+        let Some(v) = self.views.get_mut(&key) else { return };
+        if let Some(s) = &v.search {
+            s.cancel.store(true, Ordering::Relaxed);
+        }
+        if q.is_empty() {
+            if v.search.take().is_some() {
+                v.watcher = None;
+                self.load(key, false);
+            }
+            self.invalidate();
+            return;
+        }
+        if !Self::is_fs_path(&v.path) {
+            // Virtual pages filter in place.
+            v.filter = q.clone();
+            self.rebuild_view(key);
+            return;
+        }
+        let token = self.next_token;
+        self.next_token += 1;
+        let cancel = Arc::new(AtomicBool::new(false));
+        let query = rivet_core::query::Query::parse(&q, rivet_win::now_filetime());
+        if !query.errors.is_empty() {
+            self.toast(query.errors.join("; "), true);
+        }
+        let v = self.views.get_mut(&key).unwrap();
+        v.search = Some(SearchRun { query: q, cancel: cancel.clone(), running: true, folders: 0, current: String::new() });
+        v.items.clear();
+        v.order.clear();
+        v.sel = rivet_core::select::Selection::new(0);
+        v.token = token;
+        v.loading = false;
+        v.watcher = None;
+        v.scroll = 0.0;
+        v.dirty = true;
+        let root = v.path.clone();
+        worker::spawn("rivet-search", move || {
+            let (tx, rx) = std::sync::mpsc::channel();
+            let c2 = cancel.clone();
+            std::thread::spawn(move || rivet_win::search::run(&root, &query, recursive, filter, c2, tx));
+            for ev in rx {
+                post(Msg::Search { token, ev });
+            }
+        });
+        self.invalidate();
+    }
+
+    pub fn on_search(&mut self, token: u64, ev: rivet_win::search::Event) {
+        let Some(key) = self.find_view_by_token(token) else { return };
+        let v = self.views.get_mut(&key).unwrap();
+        match ev {
+            rivet_win::search::Event::Batch(mut b) => {
+                for i in b.iter_mut() {
+                    i.type_name = Some(shell::type_name(i));
+                }
+                v.items.extend(b);
+                self.rebuild_view(key);
+            }
+            rivet_win::search::Event::Progress { folders, current } => {
+                if let Some(s) = &mut v.search {
+                    s.folders = folders;
+                    s.current = current;
+                }
+            }
+            rivet_win::search::Event::Done { folders, .. } => {
+                if let Some(s) = &mut v.search {
+                    s.folders = folders;
+                    s.running = false;
+                }
+            }
+        }
+        self.invalidate();
+    }
+
+    // ---------- selection-dependent helpers ----------
+
+    pub fn selected_paths(&self) -> Vec<String> {
+        self.view().map(|v| v.selected_paths()).unwrap_or_default()
+    }
+
+    pub fn selection_or_current(&self) -> Vec<String> {
+        let s = self.selected_paths();
+        if s.is_empty() && Self::is_fs_path(&self.cur_path()) {
+            vec![self.cur_path()]
+        } else {
+            s
+        }
+    }
+
+    pub fn can_write_here(&self) -> bool {
+        let p = self.cur_path();
+        Self::is_fs_path(&p) && self.view().map(|v| v.search.is_none() && v.error.is_none()).unwrap_or(false) && !p.to_lowercase().contains(".zip")
+    }
+
+    pub fn exists_in_view(&self, name: &str) -> bool {
+        let p = names::join(&self.cur_path(), name);
+        rivet_win::fs::exists(&p)
+    }
+
+    // ---------- open ----------
+
+    pub fn open_item(&mut self, item: &Item, new_tab: bool) {
+        let path = item.path.clone();
+        let is_zip = !item.is_container() && rivet_archive::kind_of(std::path::Path::new(&item.name)) == Some(rivet_archive::Kind::Zip);
+        let mut target = if item.is_container() || is_zip { Some(path.clone()) } else { None };
+        if item.kind == ItemKind::Link && item.extension() == "lnk" {
+            if let Some(t) = shell::resolve_shortcut(&path) {
+                if rivet_win::fs::is_dir(&t) {
+                    target = Some(t);
+                }
+            }
+        }
+        match target {
+            Some(t) if new_tab => {
+                self.ws.open(&t, false);
+                let id = self.ws.tabs[self.ws.active + 1].id;
+                self.open_view((id, 0), &t);
+                self.invalidate();
+            }
+            Some(t) => self.navigate(&t),
+            None => {
+                let hwnd = self.hwnd;
+                self.modals.push(Modal::Run(Box::new(move |_| {
+                    if let Err(e) = shell::open(hwnd, &path) {
+                        if e.code().0 as u32 != 0x800704C7 {
+                            crate::show_error(hwnd, &format!("Couldn't open {}", names::leaf(&path)), &e.message());
+                        }
+                    }
+                })));
+            }
+        }
+    }
+
+    pub fn open_selection(&mut self, new_tab: bool) {
+        let items: Vec<Item> = self.view().map(|v| v.selected_items().into_iter().cloned().collect()).unwrap_or_default();
+        let items = if items.is_empty() { self.view().and_then(|v| v.focused().cloned()).into_iter().collect() } else { items };
+        let mut navigated = false;
+        for it in items.iter().take(16) {
+            if it.is_container() && !new_tab {
+                if navigated {
+                    continue; // Explorer opens extra folders elsewhere; Rivet uses tabs.
+                }
+                navigated = true;
+                self.open_item(it, false);
+            } else {
+                self.open_item(it, new_tab);
+            }
+        }
+    }
+
+    // ---------- file operations ----------
+
+    pub fn start_job(&mut self, label: String, req: Request, record: bool, cut_paste: bool) -> u64 {
+        let id = self.next_token;
+        self.next_token += 1;
+        let progress = Arc::new(Progress::default());
+        self.jobs.push(Job { id, label, progress: progress.clone(), started: std::time::Instant::now(), finished: None, kind: req.kind.clone(), sources: req.sources.clone(), dest: req.dest.clone(), cut_paste, record });
+        rivet_win::fileop::spawn(req, progress, move |outcome| post(Msg::JobDone { id, outcome }));
+        self.invalidate();
+        id
+    }
+
+    pub fn on_job_done(&mut self, id: u64, o: Outcome) {
+        let Some(j) = self.jobs.iter_mut().find(|j| j.id == id) else { return };
+        let ok = o.error.is_none();
+        j.finished = Some(match (&o.error, o.failed.len()) {
+            (Some(e), _) => Err(e.clone()),
+            (None, 0) if o.aborted => Err("Cancelled".into()),
+            (None, 0) => Ok(format!("{} done", o.completed.len())),
+            (None, n) => Err(format!("{n} failed: {}", o.failed[0].1)),
+        });
+        let (kind, record, cut_paste) = (j.kind.clone(), j.record, j.cut_paste);
+        let completed: Vec<(String, String)> = o.completed.clone();
+        if record && !completed.is_empty() {
+            let op = match &kind {
+                OpKind::Copy => Some(Op::Copy { created: completed.iter().map(|c| c.1.clone()).filter(|c| !c.is_empty()).collect() }),
+                OpKind::Move => Some(Op::Move { pairs: completed.clone() }),
+                OpKind::Recycle => Some(Op::Recycle { originals: completed.iter().map(|c| c.0.clone()).collect() }),
+                OpKind::Rename(_) => completed.first().map(|c| Op::Rename { from: c.0.clone(), to: c.1.clone() }),
+                OpKind::NewFolder(_) | OpKind::NewFile(_) => completed.first().map(|c| Op::Create { path: c.1.clone() }),
+                OpKind::Delete => None,
+            };
+            if let Some(op) = op {
+                let n = completed.len();
+                self.journal.record(op);
+                if matches!(kind, OpKind::Recycle) {
+                    let what = if n == 1 { format!("\u{201C}{}\u{201D}", names::leaf(&completed[0].0)) } else { format!("{n} items") };
+                    self.toast_undo(format!("Moved {what} to the Recycle Bin"));
+                }
+            }
+        }
+        if cut_paste && ok {
+            unsafe {
+                let _ = windows::Win32::System::DataExchange::OpenClipboard(Some(self.hwnd));
+                let _ = windows::Win32::System::DataExchange::EmptyClipboard();
+                let _ = windows::Win32::System::DataExchange::CloseClipboard();
+            }
+            self.cut.clear();
+        }
+        if let Some(e) = &o.error {
+            self.toast(e.clone(), true);
+        } else if !o.failed.is_empty() {
+            self.toast(format!("{} item(s) couldn't be processed: {}", o.failed.len(), o.failed[0].1), true);
+        }
+        // Select what was created (rename target, pasted items).
+        if let Some(first) = completed.first().map(|c| c.1.clone()).filter(|s| !s.is_empty()) {
+            let key = self.key();
+            if let Some(v) = self.views.get_mut(&key) {
+                if names::parent(&first).map(|p| p.eq_ignore_ascii_case(&v.path)).unwrap_or(false) {
+                    v.pending_select = Some(first);
+                }
+            }
+        }
+        // Watchers refresh real folders; virtual and non-watched views refresh here.
+        let keys: Vec<_> = self.views.keys().copied().collect();
+        for k in keys {
+            let reload = self.views.get(&k).map(|v| v.watcher.is_none() && v.search.is_none()).unwrap_or(false);
+            if reload {
+                self.load(k, true);
+            } else {
+                self.on_watch(self.views[&k].token);
+            }
+        }
+        self.jobs.retain(|j| j.finished.is_none() || j.started.elapsed().as_secs() < 600);
+        self.invalidate();
+    }
+
+    pub fn delete(&mut self, permanent: bool) {
+        let paths = self.selected_paths();
+        if paths.is_empty() || !self.view().map(|v| !v.virtual_page).unwrap_or(false) {
+            return;
+        }
+        let in_bin = self.cur_path() == RECYCLE_BIN;
+        let n = paths.len();
+        let hwnd = self.hwnd.0 as isize;
+        if permanent || in_bin {
+            let list: Vec<String> = paths.iter().take(12).cloned().collect();
+            let mut content = list.join("\n");
+            if n > 12 {
+                content.push_str(&format!("\n…and {} more", n - 12));
+            }
+            let main = if n == 1 { format!("Permanently delete \"{}\"?", names::leaf(&paths[0])) } else { format!("Permanently delete these {n} items?") };
+            self.modals.push(Modal::Confirm {
+                title: "Delete permanently".into(),
+                main,
+                content: format!("This can't be undone. They won't go to the Recycle Bin.\n\n{content}"),
+                danger: true,
+                then: Box::new(move |app, yes| {
+                    if yes {
+                        app.start_job(format!("Deleting {}", rivet_core::format::items(n)), Request { kind: OpKind::Delete, sources: paths, dest: None, hwnd, rename_on_collision: false }, false, false);
+                    }
+                }),
+            });
+            return;
+        }
+        let go = move |app: &mut App| {
+            app.start_job(format!("Recycling {}", rivet_core::format::items(n)), Request { kind: OpKind::Recycle, sources: paths, dest: None, hwnd, rename_on_collision: false }, true, false);
+        };
+        if self.settings.confirm_recycle {
+            self.modals.push(Modal::Confirm {
+                title: "Delete".into(),
+                main: if n == 1 { "Move this item to the Recycle Bin?".into() } else { format!("Move these {n} items to the Recycle Bin?") },
+                content: String::new(),
+                danger: false,
+                then: Box::new(move |app, yes| {
+                    if yes {
+                        go(app)
+                    }
+                }),
+            });
+        } else {
+            go(self);
+        }
+    }
+
+    pub fn copy_to_clipboard(&mut self, cut: bool) {
+        let paths = self.selected_paths();
+        if paths.is_empty() || !self.can_write_paths(&paths) {
+            return;
+        }
+        if rivet_win::clip::set_files(self.hwnd, &paths, cut) {
+            self.cut = if cut { paths.iter().map(|p| p.to_lowercase()).collect() } else { HashSet::new() };
+            self.cut_seq = rivet_win::clip::sequence();
+            if !cut {
+                self.toast(format!("Copied {}", rivet_core::format::items(paths.len())), false);
+            }
+        }
+        self.invalidate();
+    }
+
+    fn can_write_paths(&self, paths: &[String]) -> bool {
+        paths.iter().all(|p| Self::is_fs_path(p) || p.contains(":\\"))
+    }
+
+    pub fn paste(&mut self, into: Option<String>) {
+        let dest = into.unwrap_or_else(|| self.cur_path());
+        if !Self::is_fs_path(&dest) {
+            return;
+        }
+        let Some((paths, cut)) = rivet_win::clip::get_files(self.hwnd) else {
+            self.toast("There's nothing to paste.", false);
+            return;
+        };
+        if paths.is_empty() {
+            return;
+        }
+        let same = paths.iter().all(|p| names::parent(p).map(|x| x.eq_ignore_ascii_case(&dest)).unwrap_or(false));
+        if cut && same {
+            return; // moving into the same folder does nothing, like Explorer
+        }
+        let n = paths.len();
+        let hwnd = self.hwnd.0 as isize;
+        let kind = if cut { OpKind::Move } else { OpKind::Copy };
+        let label = format!("{} {} to {}", if cut { "Moving" } else { "Copying" }, rivet_core::format::items(n), self.label_for(&dest));
+        self.start_job(label, Request { kind, sources: paths, dest: Some(dest), hwnd, rename_on_collision: same }, true, cut);
+    }
+
+    pub fn paste_shortcut(&mut self) {
+        let dest = self.cur_path();
+        let Some((paths, _)) = rivet_win::clip::get_files(self.hwnd) else { return };
+        for p in paths {
+            let stem = names::leaf(&p).to_string();
+            let name = names::unique_name(&format!("{stem} - Shortcut.lnk"), false, |n| rivet_win::fs::exists(&names::join(&dest, n)));
+            if let Err(e) = shell::create_shortcut(&p, &names::join(&dest, &name)) {
+                self.toast(e.message(), true);
+            }
+        }
+    }
+
+    pub fn copy_path(&mut self) {
+        let paths = self.selection_or_current();
+        if paths.is_empty() {
+            return;
+        }
+        let text = paths.iter().map(|p| format!("\"{p}\"")).collect::<Vec<_>>().join("\r\n");
+        rivet_win::clip::set_text(self.hwnd, &text);
+        self.toast(if paths.len() == 1 { "Copied path".to_string() } else { format!("Copied {} paths", paths.len()) }, false);
+    }
+
+    pub fn new_folder(&mut self) {
+        if !self.can_write_here() {
+            return;
+        }
+        let dir = self.cur_path();
+        let name = names::new_folder_name(|n| rivet_win::fs::exists(&names::join(&dir, n)));
+        let path = names::join(&dir, &name);
+        match rivet_win::fs::create_dir(&path) {
+            Ok(()) => {
+                self.journal.record(Op::Create { path: path.clone() });
+                self.select_and_rename(path);
+            }
+            Err(e) => {
+                // Protected folders need the Shell (it can elevate); fall back to IFileOperation.
+                let hwnd = self.hwnd.0 as isize;
+                if e.code().0 as u32 == 0x80070005 {
+                    self.start_job(format!("New folder in {}", self.label_for(&dir)), Request { kind: OpKind::NewFolder(name), sources: vec![], dest: Some(dir), hwnd, rename_on_collision: true }, true, false);
+                } else {
+                    self.toast(e.message(), true);
+                }
+            }
+        }
+    }
+
+    pub fn new_file(&mut self, base: &str, contents: &[u8]) {
+        if !self.can_write_here() {
+            return;
+        }
+        let dir = self.cur_path();
+        let name = names::unique_name(base, false, |n| rivet_win::fs::exists(&names::join(&dir, n)));
+        let path = names::join(&dir, &name);
+        match std::fs::OpenOptions::new().write(true).create_new(true).open(&path).and_then(|mut f| std::io::Write::write_all(&mut f, contents)) {
+            Ok(()) => {
+                self.journal.record(Op::Create { path: path.clone() });
+                self.select_and_rename(path);
+            }
+            Err(e) => self.toast(e.to_string(), true),
+        }
+    }
+
+    fn select_and_rename(&mut self, path: String) {
+        let key = self.key();
+        if let Some(v) = self.views.get_mut(&key) {
+            v.pending_select = Some(path);
+            v.pending_rename = true;
+        }
+        self.on_watch(self.views.get(&key).map(|v| v.token).unwrap_or(0));
+        self.apply_pending(key);
+    }
+
+    pub fn create_shortcut_here(&mut self) {
+        let dir = self.cur_path();
+        for p in self.selected_paths() {
+            let stem = names::leaf(&p).to_string();
+            let name = names::unique_name(&format!("{stem} - Shortcut.lnk"), false, |n| rivet_win::fs::exists(&names::join(&dir, n)));
+            if let Err(e) = shell::create_shortcut(&p, &names::join(&dir, &name)) {
+                self.toast(e.message(), true);
+            }
+        }
+    }
+
+    /// Commit an inline rename typed by the user.
+    pub fn commit_rename(&mut self, multi: bool, text: String) {
+        let Some(target) = self.rename_target.take() else { return };
+        let text = text.trim_end().to_string();
+        let old = names::leaf(&target).to_string();
+        if text.is_empty() || text == old {
+            return;
+        }
+        if let Err(e) = names::validate(&text) {
+            self.toast(e.to_string(), true);
+            return;
+        }
+        let hwnd = self.hwnd.0 as isize;
+        let is_dir = rivet_win::fs::is_dir(&target);
+        if multi {
+            // Explorer: every selected item becomes "Name (1)", "Name (2)", ... keeping extensions.
+            let paths = self.selected_paths();
+            let (stem, _) = names::split_ext(&text, false);
+            let stem = stem.to_string();
+            for (n, p) in paths.iter().enumerate() {
+                let ext = if rivet_win::fs::is_dir(p) { String::new() } else { names::split_ext(names::leaf(p), false).1.to_string() };
+                let name = format!("{stem} ({}){ext}", n + 1);
+                self.start_job(format!("Renaming {}", names::leaf(p)), Request { kind: OpKind::Rename(name), sources: vec![p.clone()], dest: None, hwnd, rename_on_collision: false }, true, false);
+            }
+            return;
+        }
+        let old_ext = names::split_ext(&old, is_dir).1.to_lowercase();
+        let new_ext = names::split_ext(&text, is_dir).1.to_lowercase();
+        let go = move |app: &mut App| {
+            app.start_job(format!("Renaming {old}"), Request { kind: OpKind::Rename(text), sources: vec![target], dest: None, hwnd, rename_on_collision: false }, true, false);
+        };
+        if !is_dir && old_ext != new_ext && self.settings.show_extensions {
+            self.modals.push(Modal::Confirm {
+                title: "Rename".into(),
+                main: "If you change a file name extension, the file might become unusable.".into(),
+                content: "Are you sure you want to change it?".into(),
+                danger: false,
+                then: Box::new(move |app, yes| {
+                    if yes {
+                        go(app)
+                    }
+                }),
+            });
+        } else {
+            go(self);
+        }
+    }
+
+    // ---------- undo / redo ----------
+
+    pub fn undo(&mut self) {
+        let Some(op) = self.journal.take_undo() else {
+            self.toast("Nothing to undo", false);
+            return;
+        };
+        let hwnd = self.hwnd.0 as isize;
+        let desc = op.describe();
+        let op2 = op.clone();
+        worker::spawn("rivet-undo", move || {
+            let ok = undo_op(&op2, hwnd);
+            post(Msg::ArchiveDone { id: u64::MAX - 1, result: if ok { Ok(format!("Undid {desc}")) } else { Err(format!("Couldn't undo {desc}")) } });
+        });
+        self.journal.undone(op);
+    }
+
+    pub fn redo(&mut self) {
+        let Some(op) = self.journal.take_redo() else {
+            self.toast("Nothing to redo", false);
+            return;
+        };
+        let hwnd = self.hwnd.0 as isize;
+        let desc = op.describe();
+        let op2 = op.clone();
+        worker::spawn("rivet-redo", move || {
+            let ok = redo_op(&op2, hwnd);
+            post(Msg::ArchiveDone { id: u64::MAX - 1, result: if ok { Ok(format!("Redid {desc}")) } else { Err(format!("Couldn't redo {desc}")) } });
+        });
+        self.journal.redone(op);
+    }
+
+    // ---------- archives ----------
+
+    pub fn compress(&mut self) {
+        let paths = self.selected_paths();
+        if paths.is_empty() || !self.can_write_here() {
+            return;
+        }
+        let dir = self.cur_path();
+        let base = if paths.len() == 1 { names::split_ext(names::leaf(&paths[0]), rivet_win::fs::is_dir(&paths[0])).0.to_string() } else { self.label_for(&dir) };
+        let name = names::unique_name(&format!("{base}.zip"), false, |n| rivet_win::fs::exists(&names::join(&dir, n)));
+        let out = names::join(&dir, &name);
+        self.archive_job(format!("Compressing to {name}"), move |prog| {
+            let srcs: Vec<PathBuf> = paths.iter().map(PathBuf::from).collect();
+            rivet_archive::create_zip(&srcs, std::path::Path::new(&out), &mut |d, t, _| prog(d, t)).map(|_| out.clone()).map_err(|e| e.to_string())
+        });
+    }
+
+    pub fn extract(&mut self, here: bool) {
+        let archives: Vec<String> = self.selected_paths().into_iter().filter(|p| rivet_archive::is_archive(std::path::Path::new(p))).collect();
+        if archives.is_empty() {
+            self.toast("Select a .zip, .tar or .tar.gz file to extract.", false);
+            return;
+        }
+        for a in archives {
+            let ap = PathBuf::from(&a);
+            let dest = if here { ap.parent().map(|p| p.to_path_buf()).unwrap_or_default() } else { rivet_archive::default_destination(&ap) };
+            let label = format!("Extracting {}", names::leaf(&a));
+            self.archive_job(label, move |prog| rivet_archive::extract(&ap, &dest, false, Default::default(), &mut |d, t, _| prog(d, t)).map(|_| dest.to_string_lossy().into_owned()).map_err(|e| e.to_string()));
+        }
+    }
+
+    fn archive_job(&mut self, label: String, f: impl FnOnce(&mut dyn FnMut(u64, u64) -> bool) -> Result<String, String> + Send + 'static) {
+        let id = self.next_token;
+        self.next_token += 1;
+        let progress = Arc::new(Progress::default());
+        self.jobs.push(Job { id, label, progress: progress.clone(), started: std::time::Instant::now(), finished: None, kind: OpKind::Copy, sources: vec![], dest: None, cut_paste: false, record: false });
+        worker::spawn("rivet-archive", move || {
+            let p2 = progress.clone();
+            let r = f(&mut |d, t| {
+                let scale = (t / u32::MAX as u64).max(1);
+                p2.total.store((t / scale) as u32, Ordering::Relaxed);
+                p2.done.store((d / scale) as u32, Ordering::Relaxed);
+                while p2.paused.load(Ordering::Relaxed) && !p2.cancel.load(Ordering::Relaxed) {
+                    std::thread::sleep(std::time::Duration::from_millis(100));
+                }
+                !p2.cancel.load(Ordering::Relaxed)
+            });
+            post(Msg::ArchiveDone { id, result: r });
+        });
+        self.jobs_open = true;
+        self.invalidate();
+    }
+
+    pub fn on_archive_done(&mut self, id: u64, r: Result<String, String>) {
+        if id == u64::MAX - 1 {
+            match r {
+                Ok(m) => self.toast(m, false),
+                Err(e) => self.toast(e, true),
+            }
+            self.refresh();
+            return;
+        }
+        if let Some(j) = self.jobs.iter_mut().find(|j| j.id == id) {
+            j.finished = Some(r.clone());
+        }
+        match r {
+            Ok(path) => {
+                let key = self.key();
+                if let Some(v) = self.views.get_mut(&key) {
+                    v.pending_select = Some(path);
+                }
+                self.refresh();
+            }
+            Err(e) => self.toast(e, true),
+        }
+    }
+
+    // ---------- inspector ----------
+
+    pub fn inspector_changed(&mut self) {
+        let target = self.view().and_then(|v| if v.sel.count() == 1 { v.focused().cloned().filter(|_| v.sel.is_selected(v.sel.focus.unwrap_or(usize::MAX))) } else { None });
+        let path = target.as_ref().map(|t| t.path.clone()).unwrap_or_default();
+        if path == self.inspector.path {
+            return;
+        }
+        self.inspector.size_cancel.store(true, Ordering::Relaxed);
+        self.inspector.path = path.clone();
+        self.inspector.size = None;
+        self.inspector.preview = None;
+        self.inspector.preview_path.clear();
+        if !self.settings.show_inspector && !self.settings.show_preview {
+            return;
+        }
+        let Some(t) = target else { return };
+        if t.kind == ItemKind::Folder && Self::is_fs_path(&t.path) {
+            let cancel = Arc::new(AtomicBool::new(false));
+            self.inspector.size_cancel = cancel.clone();
+            let p = t.path.clone();
+            worker::spawn("rivet-size", move || {
+                let (b, f, d) = rivet_win::fs::folder_size(&p, &cancel);
+                if !cancel.load(Ordering::Relaxed) {
+                    post(Msg::FolderSize { path: p, bytes: b, files: f, folders: d });
+                }
+            });
+        } else if self.settings.show_preview && !t.is_container() && t.size.unwrap_or(0) < 64 << 20 && rivet_core::item::category(&t) != rivet_core::item::Category::Image {
+            let p = t.path.clone();
+            worker::spawn("rivet-preview", move || {
+                let text = worker::read_preview(&p);
+                post(Msg::Preview { path: p, text });
+            });
+        }
+    }
+
+    // ---------- navigation pane ----------
+
+    pub fn rebuild_nav(&mut self) {
+        let mut out = Vec::new();
+        out.push(NavNode { path: HOME.into(), label: "Home".into(), depth: 0, expandable: false, expanded: false, icon: NavIcon::Home, section: false });
+        for p in self.settings.pins.clone() {
+            let label = if p.label.is_empty() { names::leaf(&p.path).to_string() } else { p.label.clone() };
+            let icon = match label.as_str() {
+                "Desktop" => NavIcon::Known(0xE7F4),
+                "Downloads" => NavIcon::Known(0xE896),
+                "Documents" => NavIcon::Known(0xE8A5),
+                "Pictures" => NavIcon::Known(0xE91B),
+                "Music" => NavIcon::Known(0xEC4F),
+                "Videos" => NavIcon::Known(0xE714),
+                _ => NavIcon::Pin,
+            };
+            self.push_tree(&mut out, &p.path, label, 0, icon);
+        }
+        out.push(NavNode { path: String::new(), label: String::new(), depth: 0, expandable: false, expanded: false, icon: NavIcon::Folder, section: true });
+        let pc_open = self.nav_expanded.contains(THIS_PC);
+        out.push(NavNode { path: THIS_PC.into(), label: "This PC".into(), depth: 0, expandable: true, expanded: pc_open, icon: NavIcon::Pc, section: false });
+        if pc_open {
+            for d in self.drives.clone() {
+                self.push_tree(&mut out, &d.root, d.display(), 1, NavIcon::Drive);
+            }
+        }
+        out.push(NavNode { path: shell::NETWORK.into(), label: "Network".into(), depth: 0, expandable: false, expanded: false, icon: NavIcon::Network, section: false });
+        out.push(NavNode { path: RECYCLE_BIN.into(), label: "Recycle Bin".into(), depth: 0, expandable: false, expanded: false, icon: NavIcon::Bin, section: false });
+        self.nav_nodes = out;
+    }
+
+    fn push_tree(&mut self, out: &mut Vec<NavNode>, path: &str, label: String, depth: u32, icon: NavIcon) {
+        let open = self.nav_expanded.contains(&vk(path));
+        out.push(NavNode { path: path.into(), label, depth, expandable: true, expanded: open, icon, section: false });
+        if open && depth < 24 {
+            let kids = match self.nav_children.get(&vk(path)) {
+                Some(k) => k.clone(),
+                None => {
+                    self.load_nav_children(path);
+                    Vec::new()
+                }
+            };
+            for (p, l) in kids {
+                self.push_tree(out, &p, l, depth + 1, NavIcon::Folder);
+            }
+        }
+    }
+
+    fn load_nav_children(&mut self, path: &str) {
+        self.nav_children.insert(vk(path), Vec::new());
+        let p = path.to_string();
+        let filter = self.filter();
+        worker::spawn("rivet-tree", move || {
+            let mut kids: Vec<(String, String)> = rivet_win::fs::list(&p, filter).unwrap_or_default().into_iter().filter(|i| i.kind == ItemKind::Folder).map(|i| (i.path, i.name)).collect();
+            kids.sort_by(|a, b| rivet_core::sort::natural_cmp(&a.1, &b.1));
+            post(Msg::TreeChildren { path: p, children: kids });
+        });
+    }
+
+    pub fn toggle_nav(&mut self, path: &str) {
+        let k = if path == THIS_PC { THIS_PC.to_string() } else { vk(path) };
+        if !self.nav_expanded.remove(&k) {
+            self.nav_expanded.insert(k.clone());
+            self.nav_children.remove(&k);
+        }
+        self.rebuild_nav();
+        self.invalidate();
+    }
+
+    // ---------- edits ----------
+
+    pub fn end_edit(&mut self, commit: bool) {
+        let Some(kind) = self.editing.take() else { return };
+        match kind {
+            EditKind::Address => {
+                let t = crate::edits::get_text(self.edits.address);
+                crate::edits::hide(self.edits.address);
+                if commit {
+                    if let Some(p) = self.resolve_input(&t) {
+                        self.navigate(&p);
+                    }
+                }
+            }
+            EditKind::Rename { multi, .. } => {
+                let t = crate::edits::get_text(self.edits.rename);
+                crate::edits::hide(self.edits.rename);
+                if commit {
+                    self.commit_rename(multi, t);
+                } else {
+                    self.rename_target = None;
+                }
+            }
+            EditKind::Overlay => {
+                crate::edits::hide(self.edits.field);
+            }
+        }
+        crate::edits::focus(self.hwnd);
+        self.invalidate();
+    }
+
+    pub fn begin_rename(&mut self) {
+        if !self.can_write_here() && self.cur_path() != HOME {
+            return;
+        }
+        let Some(v) = self.view() else { return };
+        let Some(f) = v.sel.focus.filter(|f| v.sel.is_selected(*f)).or_else(|| v.sel.indices().first().copied()) else { return };
+        let multi = v.sel.count() > 1;
+        let Some(item) = v.item_at(f).cloned() else { return };
+        if item.kind == ItemKind::Drive || v.virtual_page {
+            return;
+        }
+        self.rename_target = Some(item.path.clone());
+        self.editing = Some(EditKind::Rename { pane: self.ws.tab().active_pane, multi });
+        let sel_end = if item.is_container() { item.name.encode_utf16().count() } else { names::split_ext(&item.name, false).0.encode_utf16().count() };
+        crate::edits::set_text(self.edits.rename, &item.name);
+        crate::edits::select(self.edits.rename, 0, sel_end as i32);
+        self.pending_rename_layout = true;
+        self.invalidate();
+    }
+
+    pub fn begin_address(&mut self) {
+        self.editing = Some(EditKind::Address);
+        let p = self.cur_path();
+        let text = if shell::is_virtual(&p) { self.label_for(&p) } else { p };
+        crate::edits::set_text(self.edits.address, &text);
+        crate::edits::select(self.edits.address, 0, -1);
+        self.pending_rename_layout = true;
+        self.invalidate();
+    }
+
+    // ---------- settings / view ----------
+
+    pub fn set_mode(&mut self, m: ViewMode) {
+        if let Some(v) = self.view_mut() {
+            v.fv.mode = m;
+            v.dirty = true;
+            v.scroll = 0.0;
+            v.scroll_x = 0.0;
+        }
+        self.remember_view();
+        self.scroll_to_focus_later = Some(self.key());
+        self.invalidate();
+    }
+
+    pub fn set_sort(&mut self, c: Column) {
+        let key = self.key();
+        if let Some(v) = self.views.get_mut(&key) {
+            if v.fv.sort.column == c {
+                v.fv.sort.ascending = !v.fv.sort.ascending;
+            } else {
+                v.fv.sort = SortKey { column: c, ascending: !matches!(c, Column::Modified | Column::Created | Column::Accessed | Column::Size) };
+            }
+        }
+        self.rebuild_view(key);
+        self.remember_view();
+    }
+
+    pub fn set_group(&mut self, g: GroupBy) {
+        let key = self.key();
+        if let Some(v) = self.views.get_mut(&key) {
+            v.fv.group = g;
+            v.collapsed.clear();
+        }
+        self.rebuild_view(key);
+        self.remember_view();
+    }
+
+    pub fn apply_theme(&mut self) {
+        self.pal = palette(self.settings.theme);
+        crate::apply_window_theme(self.hwnd, self.pal.dark);
+        crate::edits::set_colors(self.pal.text.colorref(), self.pal.raised.colorref());
+        self.invalidate();
+    }
+
+    pub fn toggle_setting(&mut self, f: impl FnOnce(&mut Settings)) {
+        f(&mut self.settings);
+        self.settings_dirty = true;
+        self.save_settings();
+        let keys: Vec<_> = self.views.keys().copied().collect();
+        for k in keys {
+            if let Some(v) = self.views.get_mut(&k) {
+                v.watcher = None;
+            }
+            self.load(k, true);
+        }
+        self.nav_children.clear();
+        self.rebuild_nav();
+        self.inspector.path.clear();
+        self.inspector_changed();
+        self.invalidate();
+    }
+
+    pub fn close_tab(&mut self, i: usize) {
+        let id = self.ws.tabs[i].id;
+        if !self.ws.close(i) {
+            self.closing = true;
+            unsafe {
+                let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(Some(self.hwnd), windows::Win32::UI::WindowsAndMessaging::WM_CLOSE, Default::default(), Default::default());
+            }
+            return;
+        }
+        self.views.retain(|k, _| k.0 != id);
+        self.after_tab_switch();
+    }
+
+    pub fn after_tab_switch(&mut self) {
+        self.end_edit(false);
+        let t = self.ws.tab().clone();
+        for (i, p) in t.panes.iter().enumerate() {
+            if !self.views.contains_key(&(t.id, i)) {
+                self.open_view((t.id, i), p.path());
+            }
+        }
+        self.after_location_change();
+    }
+
+    pub fn new_tab(&mut self, path: Option<String>) {
+        let p = path.unwrap_or_else(|| HOME.to_string());
+        self.ws.open(&p, true);
+        let k = self.key();
+        self.open_view(k, &p);
+        self.after_location_change();
+    }
+
+    pub fn new_window(&self, path: Option<String>) {
+        if let Ok(exe) = std::env::current_exe() {
+            let mut c = std::process::Command::new(exe);
+            if let Some(p) = path {
+                c.arg(p);
+            }
+            let _ = c.spawn();
+        }
+    }
+
+    // ---------- commands ----------
+
+    pub fn exec(&mut self, cmd: Cmd) {
+        use Cmd::*;
+        match cmd {
+            Back => self.go_history(true),
+            Forward => self.go_history(false),
+            Up => self.go_up(),
+            Refresh => self.refresh(),
+            FocusAddress => self.begin_address(),
+            AddressDropDown => self.begin_address(),
+            FocusSearch => crate::edits::focus_select_all(self.edits.search),
+            Home => self.navigate(HOME),
+            ThisPc => self.navigate(THIS_PC),
+            RecycleBin => self.navigate(RECYCLE_BIN),
+            Downloads | Downloads2 => {
+                let d = rivet_win::fs::downloads();
+                self.navigate(&d)
+            }
+            NewTab => self.new_tab(None),
+            CloseTab => {
+                let i = self.ws.active;
+                self.close_tab(i)
+            }
+            ReopenClosedTab => {
+                if self.ws.reopen() {
+                    self.after_tab_switch();
+                }
+            }
+            NextTab | PrevTab => {
+                self.ws.next(cmd == NextTab);
+                self.after_tab_switch();
+            }
+            DuplicateTab => {
+                self.ws.duplicate();
+                self.after_tab_switch();
+            }
+            NewWindow => self.new_window(Some(self.cur_path())),
+            CloseWindow => unsafe {
+                let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(Some(self.hwnd), windows::Win32::UI::WindowsAndMessaging::WM_CLOSE, Default::default(), Default::default());
+            },
+            SplitPane => {
+                self.ws.toggle_split();
+                self.after_tab_switch();
+            }
+            SwitchPane => {
+                let t = self.ws.tab_mut();
+                if t.is_split() {
+                    t.active_pane = 1 - t.active_pane;
+                    self.after_location_change();
+                } else {
+                    crate::edits::focus_select_all(self.edits.search);
+                }
+            }
+            Open => self.open_selection(false),
+            OpenInNewTab => self.open_selection(true),
+            OpenInNewWindow => {
+                if let Some(p) = self.selected_paths().first().cloned() {
+                    self.new_window(Some(p));
+                }
+            }
+            OpenWith => {
+                if let Some(p) = self.selected_paths().first().cloned() {
+                    let hwnd = self.hwnd;
+                    self.modals.push(Modal::Run(Box::new(move |_| {
+                        let _ = shell::open_with(hwnd, &p);
+                    })));
+                }
+            }
+            Rename => self.begin_rename(),
+            BatchRename => self.open_overlay(OverlayKind::BatchRename { find: String::new(), replace: String::new(), numbering: false }),
+            Delete => self.delete(false),
+            DeletePermanently => self.delete(true),
+            Properties => {
+                let paths = self.selection_or_current();
+                let hwnd = self.hwnd;
+                if !paths.is_empty() {
+                    self.modals.push(Modal::Run(Box::new(move |_| {
+                        let _ = shell::properties(hwnd, &paths);
+                    })));
+                }
+            }
+            Cut => self.copy_to_clipboard(true),
+            Copy => self.copy_to_clipboard(false),
+            Paste => self.paste(None),
+            PasteShortcut => self.paste_shortcut(),
+            CopyPath => self.copy_path(),
+            NewFolder => self.new_folder(),
+            NewTextFile => self.new_file("New Text Document.txt", b""),
+            CreateShortcut => self.create_shortcut_here(),
+            Undo => self.undo(),
+            Redo => self.redo(),
+            SelectAll => {
+                if let Some(v) = self.view_mut() {
+                    v.sel.select_all();
+                }
+                self.inspector_changed();
+            }
+            SelectNone => {
+                if let Some(v) = self.view_mut() {
+                    v.sel.clear();
+                }
+                self.inspector_changed();
+            }
+            InvertSelection => {
+                if let Some(v) = self.view_mut() {
+                    v.sel.invert();
+                }
+                self.inspector_changed();
+            }
+            SelectByPattern => self.open_overlay(OverlayKind::SelectPattern),
+            PinToQuickAccess => {
+                let targets: Vec<String> = { let s = self.selected_paths(); if s.is_empty() { vec![self.cur_path()] } else { s } };
+                for p in targets {
+                    if Self::is_fs_path(&p) && rivet_win::fs::is_dir(&p) {
+                        let label = names::leaf(&p).to_string();
+                        self.settings.toggle_pin(&p, &label);
+                    }
+                }
+                self.settings_dirty = true;
+                self.rebuild_nav();
+                if self.cur_path() == HOME {
+                    self.refresh();
+                }
+            }
+            OpenTerminal => {
+                let dir = self.selected_paths().into_iter().find(|p| rivet_win::fs::is_dir(p)).unwrap_or_else(|| self.cur_path());
+                if Self::is_fs_path(&dir) {
+                    let _ = shell::open_terminal(&dir, &self.settings.terminal);
+                }
+            }
+            ShowInSystemExplorer => {
+                let p = self.selected_paths().first().cloned().unwrap_or_else(|| self.cur_path());
+                let _ = shell::reveal_in_explorer(&p);
+            }
+            Compress => self.compress(),
+            ExtractHere => self.extract(true),
+            ExtractTo => self.extract(false),
+            ViewDetails => self.set_mode(ViewMode::Details),
+            ViewList => self.set_mode(ViewMode::List),
+            ViewTiles => self.set_mode(ViewMode::Tiles),
+            ViewContent => self.set_mode(ViewMode::Content),
+            ViewSmallIcons => self.set_mode(ViewMode::SmallIcons),
+            ViewMediumIcons => self.set_mode(ViewMode::MediumIcons),
+            ViewLargeIcons => self.set_mode(ViewMode::LargeIcons),
+            ViewExtraLargeIcons => self.set_mode(ViewMode::ExtraLargeIcons),
+            ZoomIn | ZoomOut => {
+                if let Some(m) = self.view().map(|v| v.fv.mode.zoom(cmd == ZoomIn)) {
+                    self.set_mode(m);
+                }
+            }
+            ToggleHidden => self.toggle_setting(|s| s.show_hidden = !s.show_hidden),
+            ToggleExtensions => self.toggle_setting(|s| s.show_extensions = !s.show_extensions),
+            ToggleProtected => {
+                if !self.settings.show_protected {
+                    self.modals.push(Modal::Confirm {
+                        title: "Show protected files".into(),
+                        main: "Show protected operating system files?".into(),
+                        content: "These files are required to start and run Windows. Deleting or editing them can make your computer inoperable.".into(),
+                        danger: true,
+                        then: Box::new(|app, yes| {
+                            if yes {
+                                app.toggle_setting(|s| s.show_protected = true);
+                            }
+                        }),
+                    });
+                } else {
+                    self.toggle_setting(|s| s.show_protected = false);
+                }
+            }
+            ToggleInspector => {
+                self.settings.show_inspector = !self.settings.show_inspector;
+                if self.settings.show_inspector {
+                    self.settings.show_preview = false;
+                }
+                self.settings_dirty = true;
+                self.inspector.path.clear();
+                self.inspector_changed();
+            }
+            TogglePreview => {
+                self.settings.show_preview = !self.settings.show_preview;
+                if self.settings.show_preview {
+                    self.settings.show_inspector = false;
+                }
+                self.settings_dirty = true;
+                self.inspector.path.clear();
+                self.inspector_changed();
+            }
+            ToggleNavPane => {
+                self.settings.show_nav_pane = !self.settings.show_nav_pane;
+                self.settings_dirty = true;
+            }
+            ToggleCheckboxes => {
+                self.settings.show_checkboxes = !self.settings.show_checkboxes;
+                self.settings_dirty = true;
+            }
+            ToggleTheme => {
+                use rivet_core::settings::Theme;
+                self.settings.theme = match self.settings.theme {
+                    Theme::System => if self.pal.dark { Theme::Daylight } else { Theme::Graphite },
+                    Theme::Graphite => Theme::Daylight,
+                    Theme::Daylight => Theme::Oled,
+                    Theme::Oled => Theme::Graphite,
+                    Theme::HighContrast => Theme::System,
+                };
+                self.settings_dirty = true;
+                self.apply_theme();
+            }
+            FullScreen => {
+                self.fullscreen = !self.fullscreen;
+                crate::set_fullscreen(self.hwnd, self.fullscreen);
+            }
+            SizeColumnsToFit => self.fit_columns(),
+            CommandPalette => self.open_overlay(OverlayKind::Palette),
+            Settings => self.open_overlay(OverlayKind::Settings),
+            Jobs => self.jobs_open = !self.jobs_open,
+            StorageAnalyze => {
+                let p = self.cur_path();
+                if Self::is_fs_path(&p) {
+                    self.toast("Sizing folders… sort by Size when it finishes.", false);
+                    self.size_children();
+                }
+            }
+            CheckForUpdates => {
+                self.update = crate::updater::State::Checking;
+                crate::updater::check(true, self.settings.update_prerelease);
+                self.toast("Checking for updates…", false);
+            }
+            ContextMenu => self.context_menu_keyboard(),
+            Help => self.open_overlay(OverlayKind::Help),
+            About => self.open_overlay(OverlayKind::About),
+        }
+        self.invalidate();
+    }
+}

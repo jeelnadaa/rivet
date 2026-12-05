@@ -1,14 +1,63 @@
 # Rivet
 
-Windows file management suite specification and interactive design.
+A fast native file manager for Windows. It's written in Rust on Win32 and Direct2D, with no
+browser engine. It works offline, collects no telemetry and has no AI features.
 
-- [Product specification](SPEC.md)
-- [Windows Explorer parity audit](EXPLORER-PARITY.md)
-- [Interactive design and setup](design-gpt/README.md)
-- [Design handoff](design-gpt/DESIGN.md)
-- [Screen and dialog map](design-gpt/SCREEN-MAP.md)
-- [Website and launch film (Cloudflare Pages)](site/README.md)
+- **Download:** the latest `Rivet-X.Y.Z-x64.msi` from [Releases](https://github.com/jeelnadaa/rivet/releases).
+  It installs per user, without admin rights, and keeps itself up to date.
+- **Status:** see [PROGRESS.md](PROGRESS.md) for the Explorer parity audit and what is done and what is left.
 
-Open `design-gpt/index.html` in a browser. This repository currently contains a design prototype and specification, with sample file data and no native backend implementation.
+## What it does
 
-For the Satoshi typeface, run `npm run fonts --prefix design-gpt` once. The setup retrieves the pinned, unmodified font from its official Fontshare source; the raw licensed font is intentionally not redistributed through this public source repository. Afterwards the design loads the font locally and works offline.
+- Explorer's model: tabs, split panes, every view mode (Details through Extra large icons),
+  grouping and per-folder views, Home, This PC, Recycle Bin and Network.
+- Explorer's shortcuts, plus a command palette (Ctrl+Shift+P).
+- File operations go through Windows' own engine (IFileOperation), with conflict dialogs and the
+  Recycle Bin. Rename, move, copy, create and delete can be undone and redone (Ctrl+Z / Ctrl+Y).
+- The real Shell context menus (Open with, Send to, third-party handlers), Properties, and drag
+  and drop with other apps.
+- Instant search with filters such as `ext:pdf size:>10MB modified:week -draft`, batch rename,
+  select by pattern, folder sizes, and ZIP/TAR compress and extract.
+- Graphite, Daylight, OLED and high contrast themes.
+
+## Repository
+
+| Path | What |
+|---|---|
+| [`native/`](native/) | The app: Rust workspace (`app`, `crates/core`, `crates/win`, `crates/archive`, `crates/update`), WiX installer, build tools |
+| [`PROGRESS.md`](PROGRESS.md) | Implementation status and parity audit |
+| [`SPEC.md`](SPEC.md) | Product specification |
+| [`EXPLORER-PARITY.md`](EXPLORER-PARITY.md) | Explorer behaviours to match and test |
+| [`design-gpt/`](design-gpt/README.md) | Interactive design prototype ([handoff](design-gpt/DESIGN.md), [screen map](design-gpt/SCREEN-MAP.md)) |
+| [`site/`](site/README.md) | Website and launch film (Cloudflare Pages) |
+
+## Build from source
+
+Requirements:
+- Windows 10 or 11
+- The Rust stable MSVC toolchain
+- The Visual Studio C++ build tools
+- The .NET 8+ SDK, only for the installer
+
+```powershell
+cd native
+cargo run -p rivet --release            # run the app
+cargo test --workspace                  # run the tests
+./tools/build-msi.ps1 -Version 0.1.0    # build dist/Rivet-0.1.0-x64.msi
+```
+
+Rivet uses Satoshi when it is installed and falls back to Segoe UI Variable.
+
+## Releases and updates
+
+Each meaningful push to `main` bumps the version, builds the MSI on GitHub Actions (cached),
+signs the update manifest and publishes a release. Installed copies check daily, verify the
+Ed25519 signature and the SHA-256, and update silently. See
+[native/docs/RELEASING.md](native/docs/RELEASING.md). Releases need the `RIVET_SIGNING_KEY`
+repository secret.
+
+## Design prototype
+
+Open `design-gpt/index.html` in a browser. To get the Satoshi typeface, run
+`npm run fonts --prefix design-gpt` once. It downloads the pinned, unmodified font from Fontshare;
+the font itself is not redistributed in this repository.
