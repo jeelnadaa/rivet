@@ -12,6 +12,7 @@ mod paint;
 mod settings_page;
 mod popup;
 mod terminal;
+mod extras;
 mod preview;
 mod theme;
 mod tools;
@@ -744,6 +745,7 @@ fn main() {
         app.apply_theme();
         app.start_rules();
         app.request_git();
+        app.load_plugins();
         if updated {
             app.toast(format!("Updated to Rivet {}", updater::VERSION), false);
         }

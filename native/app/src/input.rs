@@ -1323,6 +1323,7 @@ impl App {
             Msg::Search { token, ev } => self.on_search(token, ev),
             Msg::CompareDone { token, diffs } => self.on_compare_done(token, diffs),
             Msg::TermOutput(o) => self.on_term_output(o),
+            Msg::Connected { path, label, ok } => self.on_connected(path, label, ok),
             Msg::Git { path, root, status } => self.on_git(path, root, status),
             Msg::RuleHit { rule, path } => self.on_rule_hit(rule, path),
             Msg::JobDone { id, outcome } => self.on_job_done(id, outcome),

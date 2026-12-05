@@ -10,6 +10,7 @@
 //! compiled into the binary, and the downloaded MSI matches the signed size and SHA-256.
 //! Nothing is sent but the HTTPS requests themselves: no identifiers, no telemetry.
 
+pub mod fetch;
 use base64::Engine;
 use ed25519_dalek::{Signature, Verifier, VerifyingKey};
 use serde::{Deserialize, Serialize};

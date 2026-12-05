@@ -58,6 +58,18 @@ fn glyph_for(id: u32) -> Option<u32> {
     if (crate::menus::MENU_OPENWITH..crate::menus::MENU_OPENWITH + 32).contains(&id) {
         return Some(0xECAA);
     }
+    if (crate::extras::MENU_PLUGIN..crate::extras::MENU_PLUGIN + crate::extras::MAX_PLUGINS).contains(&id) {
+        return Some(0xEA86);
+    }
+    if id == crate::organize::MENU_COLOR {
+        return Some(0xE790);
+    }
+    if id == crate::organize::MENU_TAGS {
+        return Some(0xE8EC);
+    }
+    if id == crate::organize::MENU_NOTE {
+        return Some(0xE70B);
+    }
     if id == crate::menus::MENU_RESTORE {
         return Some(g::UNDO);
     }
@@ -367,6 +379,7 @@ impl App {
         let levels = p.levels();
         let origin = p.origin;
         let mut rects: Vec<Rect> = Vec::new();
+        let mut row_hs: Vec<f32> = Vec::new();
         for l in 0..levels {
             let p = self.popup.as_ref().unwrap();
             let items: Vec<Node> = p.level(l).to_vec();
@@ -387,13 +400,18 @@ impl App {
                 }
             }
             let w = (44.0 + tw + if sw > 0.0 { sw + 34.0 } else { 0.0 } + 36.0).clamp(200.0, 460.0);
-            let h: f32 = items.iter().map(|n| if n.separator { SEP } else { ROW }).sum::<f32>() + 10.0;
+            // Rows shrink (down to 24 px) when the menu would not fit the window.
+            let seps = items.iter().filter(|n| n.separator).count() as f32;
+            let rows_n = (items.len() as f32 - seps).max(1.0);
+            let rh = ((self.h - 8.0 - 10.0 - seps * SEP) / rows_n).clamp(24.0, ROW);
+            row_hs.push(rh);
+            let h: f32 = items.iter().map(|n| if n.separator { SEP } else { rh }).sum::<f32>() + 10.0;
             let (mut x, mut y) = if l == 0 {
                 origin
             } else {
                 let parent = rects[l - 1];
                 let idx = open_child_index(&self.popup.as_ref().unwrap().path, l - 1);
-                let py = parent.y + 5.0 + self.popup.as_ref().unwrap().level(l - 1).iter().take(idx).map(|n| if n.separator { SEP } else { ROW }).sum::<f32>();
+                let py = parent.y + 5.0 + self.popup.as_ref().unwrap().level(l - 1).iter().take(idx).map(|n| if n.separator { SEP } else { row_hs[l - 1] }).sum::<f32>();
                 (parent.r() - 4.0, py - 5.0)
             };
             // Keep inside the window: open upward or to the left when there is no room.
@@ -420,13 +438,13 @@ impl App {
                     iy += SEP;
                     continue;
                 }
-                let row = Rect::new(r.x + 5.0, iy, r.w - 10.0, ROW);
+                let row = Rect::new(r.x + 5.0, iy, r.w - 10.0, rh);
                 let lit = hover == Some(i) || open_child == Some(i);
                 if lit && n.enabled {
                     self.gfx.round(row, 6.0, pal.hover);
                 }
                 let ink = if n.enabled { pal.text } else { pal.muted.alpha(0.6) };
-                let ic = Rect::new(row.x + 9.0, iy + 8.0, 16.0, 16.0);
+                let ic = Rect::new(row.x + 9.0, iy + (rh - 16.0) / 2.0, 16.0, 16.0);
                 let mut key = path_here.clone();
                 key.push(i);
                 if let Some(b) = self.popup_bitmap(key, n.icon.as_ref()) {
@@ -436,20 +454,20 @@ impl App {
                     self.gfx.circle(ic.x + 8.0, ic.y + 8.0, if n.checked { 7.0 } else { 5.5 }, c);
                 } else if n.checked {
                     self.gfx.glyph(0xE73E, ic, Font::IconSmall, pal.action);
-                } else if let Some(gl) = glyph_for(n.id) {
+                } else if let Some(gl) = glyph_for(n.id).or_else(|| sub_glyph(&n.text)) {
                     self.gfx.glyph(gl, ic, Font::IconSmall, if n.enabled { pal.muted } else { pal.muted.alpha(0.5) });
                 }
                 let (a, b) = split(&n.text);
                 let bold = n.default || (l == 0 && i == 0 && crate::menus::cmd_from_id(n.id) == Some(rivet_core::commands::Cmd::Open));
-                self.gfx.text(a, Rect::new(row.x + 36.0, iy, row.w - 60.0 - sw, ROW), if bold { Font::UiBold } else { Font::Ui }, ink, Align::Left);
+                self.gfx.text(a, Rect::new(row.x + 36.0, iy, row.w - 60.0 - sw, rh), if bold { Font::UiBold } else { Font::Ui }, ink, Align::Left);
                 if !b.is_empty() {
-                    self.gfx.text(b, Rect::new(row.r() - sw - 30.0, iy, sw + 4.0, ROW), Font::Small, pal.muted, Align::Right);
+                    self.gfx.text(b, Rect::new(row.r() - sw - 30.0, iy, sw + 4.0, rh), Font::Small, pal.muted, Align::Right);
                 }
                 if !n.children.is_empty() {
-                    self.gfx.glyph(0xE76C, Rect::new(row.r() - 24.0, iy, 18.0, ROW), Font::IconSmall, ink);
+                    self.gfx.glyph(0xE76C, Rect::new(row.r() - 24.0, iy, 18.0, rh), Font::IconSmall, ink);
                 }
                 self.hit(row, Hit::MenuItem(l, i));
-                iy += ROW;
+                iy += rh;
             }
             self.gfx.unclip();
         }
@@ -461,4 +479,17 @@ impl App {
 
 fn open_child_index(path: &[usize], level: usize) -> usize {
     path.get(level).copied().unwrap_or(0)
+}
+
+/// Icons for submenus, which have no command of their own.
+fn sub_glyph(text: &str) -> Option<u32> {
+    Some(match text {
+        "Colour label" => 0xE790,
+        "View" => 0xE8A9,
+        "Sort by" => 0xE8CB,
+        "Group by" => 0xF168,
+        "Plugins" => 0xEA86,
+        "New" => 0xE710,
+        _ => return None,
+    })
 }

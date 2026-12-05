@@ -177,6 +177,8 @@ pub enum OverlayKind {
     QuickLook,
     EditTags,
     EditNote,
+    Download,
+    Connect,
     AddRule,
     /// Two-pane compare and sync.
     Compare,
@@ -194,6 +196,7 @@ pub enum PaletteAction {
     Cmd(Cmd),
     Go(String),
     Setting(usize),
+    Plugin(usize),
 }
 
 pub struct NavNode {
@@ -256,6 +259,8 @@ pub struct App {
     /// Git working tree of the open folder: (root, status).
     pub git: Option<(String, rivet_core::git::Status)>,
     pub default_fm: bool,
+    pub plugins: Vec<rivet_core::plugins::Plugin>,
+    pub plugin_errors: Vec<String>,
     pub dialogs: Vec<crate::dialog::Dialog>,
     pub page: Option<crate::settings_page::Page>,
     /// Colour labels, tags and notes.
@@ -395,6 +400,8 @@ impl App {
             term_open: false,
             git: None,
             default_fm: rivet_win::system::is_default_file_manager(),
+            plugins: Vec::new(),
+            plugin_errors: Vec::new(),
             dialogs: Vec::new(),
             page: None,
             meta: crate::organize::load_meta(),
@@ -1938,7 +1945,10 @@ impl App {
             Home => self.navigate(HOME),
             ThisPc => self.navigate(THIS_PC),
             RecycleBin => self.navigate(RECYCLE_BIN),
-            Downloads | Downloads2 => {
+            Downloads2 => self.open_download(),
+            ConnectNetwork => self.open_overlay(OverlayKind::Connect),
+            Plugins => self.open_settings_section(crate::settings_page::PLUGINS),
+            Downloads => {
                 let d = rivet_win::fs::downloads();
                 self.navigate(&d)
             }

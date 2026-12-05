@@ -6,6 +6,7 @@
 pub mod commands;
 pub mod compare;
 pub mod meta;
+pub mod plugins;
 pub mod rules;
 pub mod treemap;
 pub mod vt;

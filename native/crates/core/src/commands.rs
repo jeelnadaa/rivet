@@ -143,6 +143,8 @@ pub enum Cmd {
     Settings,
     Jobs,
     Downloads2,
+    ConnectNetwork,
+    Plugins,
     StorageAnalyze,
     SizeFolders,
     FindDuplicates,
@@ -244,7 +246,9 @@ entries! {
     CommandPalette, "Command palette", "Tools", [cs(b'P' as u16), c(b'K' as u16)];
     Settings, "Settings", "Tools", [c(vk::OEM_COMMA)];
     Jobs, "Transfers and jobs", "Tools", [cs(b'J' as u16)];
-    Downloads2, "Download manager", "Tools", [];
+    Downloads2, "Download from URL", "Tools", [];
+    ConnectNetwork, "Add a network location", "Tools", [];
+    Plugins, "Plugins", "Tools", [];
     StorageAnalyze, "Analyze storage (treemap)", "Tools", [cs(b'A' as u16)];
     SizeFolders, "Calculate folder sizes here", "Tools", [];
     FindDuplicates, "Find duplicate files", "Tools", [cs(b'D' as u16)];

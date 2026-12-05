@@ -30,8 +30,9 @@ pub struct Row {
 
 /// Index of the automation rules section.
 pub const RULES: usize = 4;
+pub const PLUGINS: usize = 7;
 
-const SECTIONS: [(&str, u32); 8] = [("Appearance", 0xE790), ("Layout", 0xE8A1), ("Files and folders", 0xE8B7), ("Home and search", 0xE721), ("Automation rules", 0xE945), ("Updates", 0xE895), ("Privacy and data", 0xE72E), ("About", 0xE946)];
+const SECTIONS: [(&str, u32); 9] = [("Appearance", 0xE790), ("Layout", 0xE8A1), ("Files and folders", 0xE8B7), ("Home and search", 0xE721), ("Automation rules", 0xE945), ("Updates", 0xE895), ("Privacy and data", 0xE72E), ("Plugins", 0xEA86), ("About", 0xE946)];
 
 fn row(label: &str, desc: &str, ctl: Ctl) -> Row {
     Row { label: label.to_string(), desc: desc.to_string(), ctl }
@@ -46,6 +47,13 @@ impl App {
         self.end_edit(false);
         self.page = Some(Page { section: 0, scroll: 0.0, opened: Instant::now(), switched: Instant::now() });
         self.invalidate();
+    }
+
+    pub fn open_settings_section(&mut self, section: usize) {
+        self.open_settings_page();
+        if let Some(pg) = self.page.as_mut() {
+            pg.section = section.min(SECTIONS.len() - 1);
+        }
     }
 
     pub fn close_settings_page(&mut self) {
@@ -119,6 +127,28 @@ impl App {
                 row("Clear recent and frequent folders", "Forget the folders Rivet remembers for Home.", Ctl::Button("Clear".into())),
                 row("Reset all folder views", "Forget per-folder view, sort and column choices.", Ctl::Button("Reset".into())),
             ],
+            PLUGINS => {
+                let mut v: Vec<Row> = self
+                    .plugins
+                    .iter()
+                    .map(|p| {
+                        let what = match p.applies {
+                            rivet_core::plugins::Applies::Any => "files and folders",
+                            rivet_core::plugins::Applies::Files => "files",
+                            rivet_core::plugins::Applies::Folders => "folders",
+                            rivet_core::plugins::Applies::Background => "the open folder",
+                        };
+                        let exts = if p.extensions.is_empty() { String::new() } else { format!(" ({})", p.extensions.join(", ")) };
+                        Row { label: p.name.clone(), desc: format!("Runs {} on {what}{exts} \u{00B7} {}", p.command, p.file), ctl: Ctl::Button("Edit".into()) }
+                    })
+                    .collect();
+                for e in &self.plugin_errors {
+                    v.push(Row { label: "A plugin file has a problem".into(), desc: e.clone(), ctl: Ctl::Button("Open folder".into()) });
+                }
+                v.push(row("Plugins folder", "Each .json file there adds actions to menus and the palette. See README.txt inside.", Ctl::Button("Open folder".into())));
+                v.push(row("Reload plugins", "Read the plugins folder again after editing.", Ctl::Button("Reload".into())));
+                v
+            }
             _ => Vec::new(),
         }
     }
@@ -158,6 +188,23 @@ impl App {
                         self.open_overlay(crate::app::OverlayKind::AddRule);
                     } else {
                         self.remove_rule(*i);
+                    }
+                } else if sec == PLUGINS {
+                    let n = self.plugins.len();
+                    if *i < n {
+                        let f = crate::extras::plugins_dir().join(&self.plugins[*i].file).to_string_lossy().into_owned();
+                        let hwnd = self.hwnd;
+                        self.modals.push(crate::app::Modal::Run(Box::new(move |_| {
+                            let _ = rivet_win::shell::open(hwnd, &f);
+                        })));
+                    } else if *i + 1 == rows.len() {
+                        self.load_plugins();
+                        let msg = format!("{} plugin action{} loaded", self.plugins.len(), if self.plugins.len() == 1 { "" } else { "s" });
+                        self.toast(msg, !self.plugin_errors.is_empty());
+                    } else {
+                        let d = crate::extras::plugins_dir().to_string_lossy().into_owned();
+                        self.close_settings_page();
+                        self.navigate(&d);
                     }
                 } else if let Some(r) = rows.get(*i) {
                     let label = r.label.clone();

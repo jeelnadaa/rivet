@@ -150,6 +150,7 @@ impl App {
         }
         e.push(Entry::Separator);
         e.extend(self.label_entries(paths));
+        e.extend(self.plugin_entries(paths));
         e.push(Entry::Separator);
         e.push(Entry::item(cmd_id(Cmd::Properties), "Properties\tAlt+Enter"));
         e
@@ -169,7 +170,7 @@ impl App {
         let writable = self.can_write_here();
         let fs = Self::is_fs_path(&self.cur_path());
         let undo_label = self.journal.peek_undo().map(|o| format!("Undo {}\tCtrl+Z", o.describe())).unwrap_or_else(|| "Undo\tCtrl+Z".into());
-        vec![
+        let mut v = vec![
             Entry::Sub { text: "View".into(), items: views },
             Entry::Sub { text: "Sort by".into(), items: sorts },
             Entry::Sub { text: "Group by".into(), items: groups },
@@ -183,7 +184,9 @@ impl App {
             Entry::with(cmd_id(Cmd::OpenTerminal), "Open in Terminal", fs, false),
             Entry::with(cmd_id(Cmd::PinToQuickAccess), if self.settings.is_pinned(&self.cur_path()) { "Unpin from Quick access" } else { "Pin to Quick access" }, fs, false),
             Entry::item(cmd_id(Cmd::SelectAll), "Select all\tCtrl+A"),
-        ]
+        ];
+        v.extend(self.plugin_entries(&[]));
+        v
     }
 
     pub fn handle_menu_id(&mut self, id: u32) {
@@ -191,7 +194,7 @@ impl App {
             return;
         }
         let key = self.key();
-        if self.label_menu(id) {
+        if self.label_menu(id) || self.plugin_menu(id) {
             return;
         }
         if id == MENU_RESTORE {
@@ -346,7 +349,7 @@ impl App {
 
     pub fn open_overlay(&mut self, kind: OverlayKind) {
         self.end_edit(false);
-        let needs_field = matches!(kind, OverlayKind::Palette | OverlayKind::SelectPattern | OverlayKind::BatchRename | OverlayKind::EditTags | OverlayKind::EditNote | OverlayKind::AddRule);
+        let needs_field = matches!(kind, OverlayKind::Palette | OverlayKind::SelectPattern | OverlayKind::BatchRename | OverlayKind::EditTags | OverlayKind::EditNote | OverlayKind::AddRule | OverlayKind::Download | OverlayKind::Connect);
         let mut o = Overlay { kind, sel: 0, query: String::new(), items: Vec::new() };
         self.overlay_since = std::time::Instant::now();
         self.fill_overlay(&mut o);
@@ -387,6 +390,11 @@ impl App {
                 }
                 if !q.is_empty() {
                     // Settings are searchable too: Enter changes them right here.
+                    for (i, pl) in self.plugins.iter().enumerate() {
+                        if rivet_core::commands::palette_matches(&pl.name, &q) {
+                            o.items.push((format!("Plugin: {}", pl.name), String::new(), PaletteAction::Plugin(i)));
+                        }
+                    }
                     for (i, (label, value)) in self.settings_rows().into_iter().enumerate() {
                         if rivet_core::commands::palette_matches(&label, &q) {
                             o.items.push((format!("Setting: {label}"), value, PaletteAction::Setting(i)));
@@ -566,6 +574,7 @@ impl App {
                     Some(PaletteAction::Cmd(c)) => self.exec(c),
                     Some(PaletteAction::Go(p)) => self.navigate(&p),
                     Some(PaletteAction::Setting(i)) => self.activate_setting(i),
+                    Some(PaletteAction::Plugin(i)) => self.run_plugin(i),
                     None => {}
                 }
             }
@@ -598,6 +607,16 @@ impl App {
                 self.end_edit(false);
                 let q = o.query.clone();
                 self.add_rule(&q);
+            }
+            OverlayKind::Download => {
+                self.end_edit(false);
+                let q = o.query.clone();
+                self.start_download(&q);
+            }
+            OverlayKind::Connect => {
+                self.end_edit(false);
+                let q = o.query.clone();
+                self.connect_location(&q);
             }
             OverlayKind::Help | OverlayKind::About | OverlayKind::QuickLook | OverlayKind::Storage | OverlayKind::Duplicates | OverlayKind::Compare => {}
         }

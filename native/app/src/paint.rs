@@ -1377,13 +1377,17 @@ impl App {
             OverlayKind::About => ("About Rivet", ""),
             OverlayKind::EditTags => ("Edit tags", "Separate tags with commas, then press Enter"),
             OverlayKind::EditNote => ("Edit note", "A short note kept with the item; Enter saves"),
+            OverlayKind::Download => ("Download from URL", "Saves into this folder (or Downloads); progress shows in Transfers"),
+            OverlayKind::Connect => ("Add a network location", "\\\\server\\share, smb://server/share or a WebDAV https:// address"),
             OverlayKind::AddRule => ("Add an automation rule", "For example: *.pdf in Downloads -> move to D:\\Docs\\PDF   (also: copy to, tag, color)"),
             OverlayKind::Compare => ("Compare", ""),
             OverlayKind::QuickLook | OverlayKind::Storage | OverlayKind::Duplicates => ("", ""),
         };
-        let has_field = matches!(o.kind, OverlayKind::Palette | OverlayKind::SelectPattern | OverlayKind::BatchRename);
+        let has_field = matches!(o.kind, OverlayKind::Palette | OverlayKind::SelectPattern | OverlayKind::BatchRename | OverlayKind::EditTags | OverlayKind::EditNote | OverlayKind::AddRule | OverlayKind::Download | OverlayKind::Connect);
+        // Field-only prompts are short cards, not full lists.
+        let prompt = matches!(o.kind, OverlayKind::EditTags | OverlayKind::EditNote | OverlayKind::AddRule | OverlayKind::Download | OverlayKind::Connect);
         let w = 640.0f32.min(self.w - 40.0);
-        let h = (self.h - 140.0).min(560.0);
+        let h = if prompt { (148.0 + o.items.len().min(6) as f32 * 34.0).min(self.h - 140.0) } else { (self.h - 140.0).min(560.0) };
         let r = Rect::new((self.w - w) / 2.0, 90.0, w, h);
         self.gfx.round(Rect::new(r.x + 2.0, r.y + 6.0, r.w, r.h), 18.0, Rgba(0.0, 0.0, 0.0, 0.35));
         self.gfx.round(r, 18.0, p.panel);
@@ -1470,7 +1474,7 @@ impl App {
                     self.hit(rr, hit);
                 }
                 self.gfx.unclip();
-                if items.is_empty() {
+                if items.is_empty() && !prompt {
                     self.gfx.text("No matches", Rect::new(list.x, list.y + 10.0, list.w, 24.0), Font::Ui, p.muted, Align::Center);
                 }
             }
@@ -1482,7 +1486,7 @@ impl App {
         let s = self.gfx.dpi / 96.0;
         // Native fields sit above the drawing, so they hide while an overlay covers them.
         match self.search_rect {
-            Some(r) if self.overlay.is_none() && self.page.is_none() && self.dialogs.is_empty() && !self.popup.as_ref().map(|p| p.rects.iter().any(|m| m.intersects(&r))).unwrap_or(false) => crate::edits::place(self.edits.search, r.x, r.y, r.w, r.h, s),
+            Some(r) if self.overlay.is_none() && self.page.is_none() && !self.jobs_open && self.dialogs.is_empty() && !self.popup.as_ref().map(|p| p.rects.iter().any(|m| m.intersects(&r))).unwrap_or(false) => crate::edits::place(self.edits.search, r.x, r.y, r.w, r.h, s),
             _ => crate::edits::hide(self.edits.search),
         }
         match (self.editing, self.address_rect) {
