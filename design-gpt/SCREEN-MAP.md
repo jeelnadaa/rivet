@@ -166,3 +166,12 @@ Design-only source modules: rivet-ui.js (registry/settings/dialogs), rivet-layou
 | UX-23 command palette | Recent, Go to, Commands; fuzzy match highlight | Ctrl+K |
 | UX-24 notifications | Stack of 3, pause on hover, multi-action completion toast | Operations → download job menu → Show completed state |
 | SR-02 search grammar | Query chips, precedence, units, dates, highlighting, syntax help | Search screen |
+
+## Explorer input and drag parity (SPEC v1.3)
+
+| SPEC | Design behavior | Where to try it |
+|---|---|---|
+| EXP-12 pointer parity | Selection rectangle from any empty space with auto-scroll, slow-click rename, Alt+double-click Properties, middle-click background tab, mouse Back/Forward, infotips, history and column-header menus, item check box toggle | Any file view; View → Item check boxes |
+| EXP-13 keyboard parity | Type to select, Space select-then-preview, Backspace, F6 regions, Ctrl+N/E/D, F3, Ctrl+Shift+C, Tab during rename | File list focus |
+| TR-08 drag everywhere | Pane, tab (hover switches), breadcrumb, tree drive, Quick access and Recycle Bin targets; spring-loading; stacked drag image; right-drag menu; other windows; files and links from other apps | Drag a file; More → Workspace → open a second window |
+| UX-10 surface rule | No reassurance badges; Satoshi for non-path status; aligned note icons | Home, Settings, device-disconnected dialog |

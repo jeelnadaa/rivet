@@ -209,3 +209,27 @@ This pass makes the prototype the final shell for the native app. The code is in
 - **Notifications.** At most three toasts at once. Hover or focus pauses dismissal. A toast can carry several actions: completed downloads offer Open, Show in folder and Copy path.
 - **Tabs.** Middle-click closes a tab. Double-clicking empty tab-strip space opens a new tab. Ctrl+Tab and Ctrl+1–9 switch tabs, and the tab menu has Close other tabs. Opening and closing tabs is animated.
 - **Layout fixes.** The page no longer overflows by a pixel. The breadcrumb no longer grows the nav row. Entrance animation now plays only on route changes, so selection and refresh no longer replay it (UX-16).
+
+## Explorer input and drag parity (SPEC v1.3)
+
+`explorer-input.js` covers the mouse, keyboard and drag habits people bring from File Explorer. SPEC EXP-12, EXP-13 and TR-08 describe them.
+
+- **Selection rectangle.** Starts from any empty space in the file view, not only below the list. It stays attached to the content while the view auto-scrolls near the edges. Shift adds, Ctrl toggles and Escape restores.
+- **Mouse.** Clicking the name of the only selected item a second time renames it. Alt+double-click opens Properties. Middle-click on a folder opens a background tab. Mouse buttons 4 and 5 go Back and Forward. Right-click on empty space clears the selection. Right-click Back or Forward for a history list, or a column header for columns, sort and group.
+- **Keyboard.** Type to select, with a small prefix pill. Space selects first, then opens Quick Look. Backspace goes back, F6 cycles regions, and Ctrl+N, Ctrl+E/F3, Ctrl+D and Ctrl+Shift+C work as in Explorer. Tab and Shift+Tab move an inline rename to the next or previous item.
+- **Hover.** Infotips show type, size and date after a short pause. Item check boxes can be hidden from the View menu.
+- **Drag.**
+  - Drop targets include panes, tabs, breadcrumb segments, tree drives, Quick access and the Recycle Bin.
+  - Hovering a tab switches to it. Hovering a folder or drive opens it after a second, with a fill that shows the timer.
+  - The drag image stacks badges and shows a count.
+  - Right-drag ends in a Copy / Move / Create shortcuts / Cancel menu, with the default in bold.
+  - Drags between Rivet windows carry the source volume, so the Copy or Move cue is right before the drop.
+  - Files dragged in from other apps, and links dragged in from a browser, show their destination and never write or fetch anything.
+- **Settings.** Navigation & panes has switches for slow-click rename and opening folders while dragging.
+
+Surface cleanup:
+- Reassurance badges and footnotes are gone from working screens: Offline by design, Local & private, No account needed, All optional, Read-only scan, Studio selected by owner, and the design-preview notes.
+- Help moved from a lone "?" into the sidebar nav. The offline drive shows a small ring instead of truncated text.
+- Device and other non-path status uses Satoshi in a `.status-box`. Note icons hang so wrapped lines align with the text.
+
+Menu placement (SPEC UX-25): every menu opens next to what opened it. A right-click menu opens at the pointer, a keyboard menu at the focused item, and a toolbar or More menu under its button. A submenu appears level with the item that opened it, and Back returns to the parent's spot. Menus flip or shift to stay on screen and grow from the anchor side. Before this fix, a submenu read its anchor after the parent menu was removed and jumped to the top-left corner. Dialogs stay centered on the window.

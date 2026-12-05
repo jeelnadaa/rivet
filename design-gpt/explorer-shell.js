@@ -160,7 +160,7 @@ function explorerNavMarkup() {
     navLeaf({label:'Search', iconName:'search', routeId:'search', active:route === 'search'})
   ].join('');
   const quick = quickAccess().map(([name, swatch]) => navLeaf({label:name, action:'folder:' + name, swatch, active:here === name, extra:'data-quick-access'})).join('');
-  const pc = SAMPLE_DRIVES.map(([drive, label, used]) => navLeaf({label:used ? label : label + ' · offline', iconName:'storage', action:used ? 'folder:' + drive : 'modal:device-disconnected', active:here === drive || (here && here.startsWith(drive) && here.length > 3 && /^[A-Z]:\\/.test(here) && drive === here.slice(0,3)), extra:`data-tree-drive="${esc(drive)}" ${used ? '' : 'data-offline title="Disconnected"'}`})).join('');
+  const pc = SAMPLE_DRIVES.map(([drive, label, used]) => navLeaf({label, iconName:'storage', count:used ? '' : '<span class="offline-mark" aria-hidden="true"></span>', action:used ? 'folder:' + drive : 'modal:device-disconnected', active:here === drive || (here && here.startsWith(drive) && here.length > 3 && /^[A-Z]:\\/.test(here) && drive === here.slice(0,3)), extra:`data-tree-drive="${esc(drive)}" ${used ? '' : 'data-offline title="Disconnected" aria-description="Disconnected"'}`})).join('');
   const tools = [['operations','Operations','transfer',running || ''],['archives','Archives','archive'],['downloads','Downloads','download',downloads || ''],['storage','Storage analyzer','storage'],['sync','Compare & sync','sync'],['automation','Automation','automation']]
     .map(([id,label,n,count]) => navLeaf({label, iconName:n, routeId:id, count, active:route === id})).join('');
   const connected = [['connections','Connections','connection'],['plugins','Plugins','plugin'],['developer','Developer tools','terminal']]
@@ -572,7 +572,9 @@ function viewMenuItems() {
     ['Inspector pane','toggle-inspector','pane',bindingFor('inspector')],
     ['Split panes','pane-menu','split'],
     ['Columns…','modal:column-editor','list'],
-    [prefs.density === 'Compact' ? 'Comfortable spacing' : 'Compact spacing','density-toggle','list']
+    [prefs.density === 'Compact' ? 'Comfortable spacing' : 'Compact spacing','density-toggle','list'],
+    ['-'],
+    ['Item check boxes','toggle-checkboxes', prefs.hideChecks ? 'list' : 'check', '', !prefs.hideChecks]
   ];
 }
 function sortMenuItems() {
@@ -630,7 +632,20 @@ function startInlineRename(id) {
     event.stopPropagation();
     if (event.key === 'Enter') { event.preventDefault(); commitInlineRename(); }
     else if (event.key === 'Escape') { event.preventDefault(); cancelInlineRename(true); }
-    else if (event.key === 'Tab') { event.preventDefault(); commitInlineRename(); }
+    else if (event.key === 'Tab') {
+      // Explorer: Tab saves and moves the rename box to the next item, Shift+Tab to the previous one.
+      event.preventDefault();
+      const order = explorerItems().map(f => f.id);
+      const next = order[order.indexOf(id) + (event.shiftKey ? -1 : 1)];
+      commitInlineRename();
+      if (!renameSession && next != null) {
+        requestAnimationFrame(() => {
+          selectedIds = new Set([next]); selected = next; selectionAnchor = next; explorerFocus = next;
+          updateExplorerSelection(); saveExplorerSelection(); refreshExplorerInspector();
+          startInlineRename(next);
+        });
+      }
+    }
   });
   input.addEventListener('blur', () => setTimeout(() => { if (renameSession?.input === input && document.activeElement !== input) commitInlineRename({fromBlur:true}); }, 0));
   $('#announcer').textContent = `Renaming ${file.name}. Enter to save, Escape to cancel.`;

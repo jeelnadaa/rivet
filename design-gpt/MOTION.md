@@ -57,3 +57,12 @@ The shell tokens are `--t-fast` 120ms, `--t-normal` 200ms and `--t-slow` 320ms, 
 Entrance animations (M03–M05) play only when the route changes: `initExplorerView` sets `data-page-motion` on `.app-shell`. Selection, refresh, sort and inspector updates on the same page do not replay them. The inspector animates only when it first appears.
 
 Known exception: during a View Transition snapshot (about 280ms) the browser ignores pointer input. Native ports must not block input during layout continuity.
+
+| ID | Element / trigger | Effect | Timing | Reduced motion |
+|---|---|---|---|---|
+| M27 | Spring-loaded drag target | Accent fill grows across the hovered tab/folder until it opens | 550ms tab, 1s folder (linear) | Static highlight |
+| M28 | Type-to-select prefix pill | Fades in and settles 3px; fades out after 1s idle | 120ms in, 160ms out | Immediate |
+| M29 | Infotip | Appears after 900ms hover with the address-in settle | 120ms | Immediate |
+| M30 | Selection rectangle auto-scroll | Scroll speed proportional to pointer distance inside a 36px edge band | Per frame | Same (user-driven) |
+
+| M31 | Menu and submenu entry | Existing M14 settle, now with transform-origin at the anchor corner (top/bottom, left/right) | 180ms | Immediate |

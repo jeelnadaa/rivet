@@ -53,6 +53,16 @@ Then open **http://127.0.0.1:4173**. No install, build step, remote assets, acco
 | Invert selection / Inspector | Ctrl+I / Alt+P |
 | Delete permanently | Shift+Delete (asks first) |
 | Switch tab / Close tab | Ctrl+Tab, Ctrl+1–9 / middle-click |
+| Select by drawing a box | Drag from any empty space (Shift adds, Ctrl toggles) |
+| Jump to a file by name | Type its first letters |
+| Rename by clicking | Click the name of the selected item again |
+| Open folder in background tab | Middle-click it |
+| Back / Forward | Backspace, Alt+Left/Right or mouse buttons 4/5; right-click Back for history |
+| Properties | Alt+Enter or Alt+double-click |
+| Move between regions | F6 / Shift+F6 |
+| New window / Copy as path | Ctrl+N / Ctrl+Shift+C |
+| Choose what a drop does | Drag with the right mouse button |
+| Drop into another tab or folder | Hover over it while dragging until it opens |
 | Recycle / Undo | Delete / Ctrl+Z |
 | Copy / cut / paste | Ctrl+C / X / V |
 | New / close tab | Ctrl+T / Ctrl+W |

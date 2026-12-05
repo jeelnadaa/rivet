@@ -256,41 +256,58 @@ function queueExplorerRefresh() {
   requestAnimationFrame(refreshExplorerViews);
 }
 
+/* Blank space that starts a selection rectangle or clears the selection on click,
+   as in Explorer: below the list, between grid items and around the file view. */
+const EXPLORER_NOT_BLANK = '[data-preview],[data-file],input,textarea,select,button,a,label,summary,thead,.inline-rename,.inspector,.context-menu,.folder-head,.page-heading,.statusbar,.query-chips,.syntax-help,.file-group-head,.tabs-line,.filter-row';
+function explorerBlankSurface(target) {
+  if (!explorerFileRoute() || !target?.closest || target.closest(EXPLORER_NOT_BLANK)) return null;
+  const surface = target.closest('.pane-files,.single-file-pane,.layout-file-surface,[data-explorer-list]');
+  if (surface) return surface;
+  if (target.matches('#main,.main-body') && $('#main [data-explorer-list]')) return $('#main');
+  return null;
+}
+
 function startExplorerMarquee(event) {
-  const blank = event.target.closest('.pane-blank');
-  if (!blank || event.button !== 0 || !explorerFileRoute()) return;
-  const index = explorerTargetPane(blank);
+  if (event.button !== 0 || event.pointerType === 'touch') return;
+  const surface = explorerBlankSurface(event.target);
+  if (!surface) return;
+  const index = explorerTargetPane(surface);
   activateExplorerPane(index);
+  const scroller = explorerScroller(index) || $('#main');
+  const rect = scroller.getBoundingClientRect();
   explorerMarquee = {
-    pointer:event.pointerId, x:event.clientX, y:event.clientY, blank,
+    pointer:event.pointerId, surface, scroller,
+    x:event.clientX - rect.left + scroller.scrollLeft, y:event.clientY - rect.top + scroller.scrollTop,
+    clientX:event.clientX, clientY:event.clientY,
     base:new Set(selectedIds), selected, anchor:selectionAnchor, focus:explorerFocus,
     mode:event.shiftKey?'add':event.ctrlKey||event.metaKey?'toggle':'replace'
   };
-  blank.setPointerCapture(event.pointerId);
+  event.preventDefault();
+  surface.setPointerCapture(event.pointerId);
 }
 
-function moveExplorerMarquee(event) {
+function paintExplorerMarquee() {
   const drag = explorerMarquee;
-  if (!drag || drag.pointer !== event.pointerId) return;
-  const width = Math.abs(event.clientX - drag.x);
-  const height = Math.abs(event.clientY - drag.y);
-  if (!drag.box && Math.max(width,height) < 5) return;
-  if (!drag.box) {
-    drag.box = document.createElement('div');
-    drag.box.className = 'explorer-marquee';
-    drag.box.setAttribute('aria-hidden','true');
-    document.body.append(drag.box);
-    explorerDragActive = true;
-  }
-  const x = Math.min(drag.x,event.clientX);
-  const y = Math.min(drag.y,event.clientY);
-  drag.box.style.cssText = `left:${x}px;top:${y}px;width:${width}px;height:${height}px`;
+  if (!drag?.box) return;
+  const {scroller} = drag;
+  const rect = scroller.getBoundingClientRect();
+  const cx = Math.max(rect.left, Math.min(drag.clientX, rect.right)) - rect.left + scroller.scrollLeft;
+  const cy = Math.max(rect.top, Math.min(drag.clientY, rect.bottom)) - rect.top + scroller.scrollTop;
+  const x = Math.min(drag.x, cx), y = Math.min(drag.y, cy);
+  const w = Math.abs(cx - drag.x), h = Math.abs(cy - drag.y);
+  // Drawn in viewport space and clipped to the scroller, so the rectangle stays attached to the content while it scrolls.
+  const left = Math.max(rect.left, rect.left + x - scroller.scrollLeft);
+  const top = Math.max(rect.top, rect.top + y - scroller.scrollTop);
+  const right = Math.min(rect.right, rect.left + x + w - scroller.scrollLeft);
+  const bottom = Math.min(rect.bottom, rect.top + y + h - scroller.scrollTop);
+  drag.box.style.cssText = `left:${left}px;top:${top}px;width:${Math.max(0, right - left)}px;height:${Math.max(0, bottom - top)}px`;
   const ids = drag.mode === 'replace' ? new Set() : new Set(drag.base);
   $$('.workspace [data-explorer-list] [data-preview]').forEach(button => {
     if (explorerTargetPane(button) !== activePane) return;
     const target = button.closest('[data-file]') || button;
-    const rect = target.getBoundingClientRect();
-    if (rect.bottom <= y || rect.top >= y+height || rect.right <= x || rect.left >= x+width) return;
+    const r = target.getBoundingClientRect();
+    const ix = r.left - rect.left + scroller.scrollLeft, iy = r.top - rect.top + scroller.scrollTop;
+    if (iy + r.height <= y || iy >= y + h || ix + r.width <= x || ix >= x + w) return;
     const id = Number(button.dataset.preview);
     if (drag.mode === 'toggle' && drag.base.has(id)) ids.delete(id);
     else ids.add(id);
@@ -300,13 +317,52 @@ function moveExplorerMarquee(event) {
   updateExplorerSelection();
 }
 
+function explorerMarqueeAutoScroll() {
+  const drag = explorerMarquee;
+  if (!drag?.box) return;
+  const rect = drag.scroller.getBoundingClientRect();
+  const edge = 36;
+  const speed = d => Math.ceil(Math.min(1, d / edge) * 18);
+  let dy = 0;
+  if (drag.clientY < rect.top + edge) dy = -speed(rect.top + edge - drag.clientY);
+  else if (drag.clientY > rect.bottom - edge) dy = speed(drag.clientY - (rect.bottom - edge));
+  if (dy) {
+    const before = drag.scroller.scrollTop;
+    drag.scroller.scrollTop += dy;
+    if (drag.scroller.scrollTop !== before) paintExplorerMarquee();
+  }
+  drag.frame = requestAnimationFrame(explorerMarqueeAutoScroll);
+}
+
+function moveExplorerMarquee(event) {
+  const drag = explorerMarquee;
+  if (!drag || drag.pointer !== event.pointerId) return;
+  drag.clientX = event.clientX;
+  drag.clientY = event.clientY;
+  if (!drag.box) {
+    const rect = drag.scroller.getBoundingClientRect();
+    const sx = rect.left + drag.x - drag.scroller.scrollLeft, sy = rect.top + drag.y - drag.scroller.scrollTop;
+    if (Math.max(Math.abs(event.clientX - sx), Math.abs(event.clientY - sy)) < 5) return;
+    drag.box = document.createElement('div');
+    drag.box.className = 'explorer-marquee';
+    drag.box.setAttribute('aria-hidden','true');
+    document.body.append(drag.box);
+    explorerDragActive = true;
+    document.documentElement.classList.add('is-marquee');
+    drag.frame = requestAnimationFrame(explorerMarqueeAutoScroll);
+  }
+  paintExplorerMarquee();
+}
+
 function endExplorerMarquee(event, cancel = false) {
   const drag = explorerMarquee;
   if (!drag || drag.pointer !== event.pointerId) return;
   explorerMarquee = null;
-  if (drag.blank.hasPointerCapture(drag.pointer)) drag.blank.releasePointerCapture(drag.pointer);
+  cancelAnimationFrame(drag.frame);
+  if (drag.surface.hasPointerCapture?.(drag.pointer)) drag.surface.releasePointerCapture(drag.pointer);
   if (!drag.box) return;
   drag.box.remove();
+  document.documentElement.classList.remove('is-marquee');
   explorerDragActive = false;
   suppressMarqueeClick = true;
   setTimeout(() => suppressMarqueeClick = false,0);
@@ -323,6 +379,7 @@ function endExplorerMarquee(event, cancel = false) {
   updateExplorerSelection();
   saveExplorerSelection();
   refreshExplorerInspector();
+  if (!cancel && selected != null) $$(`.workspace [data-explorer-list] [data-preview="${selected}"]`).find(el => explorerTargetPane(el) === activePane)?.focus({preventScroll:true});
   if (explorerRefreshPending) requestAnimationFrame(refreshExplorerViews);
 }
 
@@ -395,7 +452,7 @@ function bindExplorerSelection() {
   document.addEventListener('pointercancel', event => endExplorerMarquee(event,true));
   document.addEventListener('lostpointercapture', event => endExplorerMarquee(event,true));
   document.addEventListener('click', event => {
-    if (event.target.closest('.pane-blank') && !suppressMarqueeClick && !event.shiftKey && !event.ctrlKey && !event.metaKey) clearExplorerSelection();
+    if (explorerBlankSurface(event.target) && !suppressMarqueeClick && !event.shiftKey && !event.ctrlKey && !event.metaKey) clearExplorerSelection();
     if (explorerRefreshPending && !explorerDragActive) requestAnimationFrame(refreshExplorerViews);
   });
   document.addEventListener('scroll', event => {
