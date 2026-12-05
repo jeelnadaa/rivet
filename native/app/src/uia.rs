@@ -198,7 +198,7 @@ fn rect_of(app: &App, key: &Key) -> Option<crate::gfx::Rect> {
     }
 }
 
-fn hit_name(app: &App, h: &Hit, hwnd: HWND) -> String {
+pub(crate) fn hit_name(app: &App, h: &Hit, hwnd: HWND) -> String {
     use rivet_core::commands::entry;
     match h {
         Hit::Min => "Minimize".into(),
@@ -223,7 +223,22 @@ fn hit_name(app: &App, h: &Hit, hwnd: HWND) -> String {
         Hit::RecycleRestore => "Restore".into(),
         Hit::PaneHeader(i) => app.ws.tab().panes.get(*i).map(|p| format!("Pane {}", app.label_for(p.path()))).unwrap_or_default(),
         Hit::ColHeader(_, c) => c.label().to_string(),
-        Hit::StatusView(m) => format!("{m:?} view"),
+        Hit::StatusView(m) => format!("{} view", m.label()),
+        Hit::OpenSettings => "Settings".into(),
+        Hit::SidebarToggle => "Show or hide the navigation pane".into(),
+        Hit::TermToggle => "Terminal".into(),
+        Hit::TermPanel => "Terminal".into(),
+        Hit::TermClose => "End the terminal session".into(),
+        Hit::TermHide => "Hide the terminal".into(),
+        Hit::TermCd => "Go to the open folder".into(),
+        Hit::TermResize => "Resize the terminal".into(),
+        Hit::PropsClose => "Close".into(),
+        Hit::PropsDone => "Done".into(),
+        Hit::PropsToggle(0) => "Read-only".into(),
+        Hit::PropsToggle(_) => "Hidden".into(),
+        Hit::PropsButton(_) => "Security and more".into(),
+        Hit::PropsCopy(s) => format!("Copy {s}"),
+        Hit::ProgressCard(_) => "Show transfers".into(),
         Hit::Jobs => "Transfers".into(),
         Hit::JobCancel(_) => "Cancel transfer".into(),
         Hit::JobPause(_) => "Pause transfer".into(),

@@ -320,6 +320,7 @@ impl App {
         self.paint_dialog();
         self.paint_toast();
         self.paint_popup();
+        self.paint_tooltip();
         self.place_edits();
     }
 
@@ -1519,5 +1520,71 @@ impl App {
                 crate::edits::show_focus(self.edits.field);
             }
         }
+    }
+}
+
+impl App {
+    /// Rivet's own tooltips: the name (and shortcut) of an icon button after a short hover.
+    fn paint_tooltip(&mut self) {
+        use rivet_core::commands::{shortcut_text, Cmd};
+        let Some(h) = self.hover.clone() else { return };
+        if self.press.is_some() || self.popup.is_some() {
+            return;
+        }
+        let cmd: Option<Cmd> = match &h {
+            Hit::Cmd(c) => Some(*c),
+            Hit::Back => Some(Cmd::Back),
+            Hit::Forward => Some(Cmd::Forward),
+            Hit::Up => Some(Cmd::Up),
+            Hit::Refresh => Some(Cmd::Refresh),
+            Hit::NewTab => Some(Cmd::NewTab),
+            Hit::OpenSettings => Some(Cmd::Settings),
+            Hit::Jobs => Some(Cmd::Jobs),
+            Hit::TermToggle => Some(Cmd::ToggleTerminal),
+            _ => None,
+        };
+        let wanted = cmd.is_some()
+            || matches!(
+                h,
+                Hit::Min | Hit::Max | Hit::Close | Hit::History | Hit::NewMenu | Hit::SortMenu | Hit::ViewMenu | Hit::MoreMenu | Hit::StatusView(_) | Hit::SidebarToggle | Hit::TermClose | Hit::TermHide | Hit::TermCd | Hit::TabClose(_) | Hit::JobCancel(_) | Hit::JobPause(_) | Hit::OverlayClose | Hit::PropsClose | Hit::ToastClose
+            );
+        if !wanted {
+            return;
+        }
+        let since = self.hover_since.elapsed().as_secs_f32();
+        const DELAY: f32 = 0.55;
+        if since < DELAY + 0.12 {
+            self.animating = true;
+        }
+        if since < DELAY {
+            return;
+        }
+        let mut text = crate::uia::hit_name(self, &h, self.hwnd);
+        if let Some(sc) = cmd.and_then(shortcut_text) {
+            if !sc.is_empty() {
+                text = format!("{text}  \u{00B7}  {sc}");
+            }
+        }
+        if text.is_empty() {
+            return;
+        }
+        let p = self.pal;
+        let a = if self.settings.reduce_motion { 1.0 } else { ((since - DELAY) / 0.12).min(1.0) };
+        let w = self.gfx.measure(&text, Font::Small) + 20.0;
+        let (mx, my) = self.mouse;
+        let mut x = (mx - w / 2.0).clamp(6.0, (self.w - w - 6.0).max(6.0));
+        let mut y = my + 22.0;
+        if y + 28.0 > self.h - 4.0 {
+            y = my - 34.0;
+        }
+        x = x.round();
+        y = y.round();
+        let r = Rect::new(x, y, w, 26.0);
+        self.gfx.push_opacity(a);
+        self.gfx.round(Rect::new(r.x + 1.0, r.y + 3.0, r.w, r.h), 7.0, Rgba(0.0, 0.0, 0.0, 0.25));
+        self.gfx.round(r, 7.0, p.raised);
+        self.gfx.round_stroke(r, 7.0, p.border, 1.0);
+        self.gfx.text(&text, r, Font::Small, p.text, Align::Center);
+        self.gfx.pop_opacity();
     }
 }

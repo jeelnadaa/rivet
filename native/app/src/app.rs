@@ -852,6 +852,10 @@ impl App {
         for k in &self.user_folders {
             let mut i = Item::new(k.label, k.path.clone(), ItemKind::Folder);
             i.type_name = Some("Folders".into());
+            i.origin = Some(k.path.clone());
+            if let Some(st) = rivet_win::fs::stat(&k.path) {
+                i.modified = st.modified;
+            }
             out.push(i);
         }
         for d in &self.drives {
