@@ -65,7 +65,7 @@ impl App {
     pub fn mouse_down(&mut self, x: f32, y: f32, button: Button, ctrl: bool, shift: bool, dbl: bool) {
         self.mouse = (x, y);
         // While a menu is open a click outside only closes it (like any menu).
-        if self.popup_mouse_down(x, y) {
+        if self.popup_mouse_down(x, y) || self.dialog_mouse_down(x, y) {
             return;
         }
         self.focus_nav = false;
@@ -102,7 +102,11 @@ impl App {
             return;
         }
         match h {
-            Hit::Caption | Hit::Min | Hit::Max | Hit::Close | Hit::MenuItem(..) | Hit::MenuPanel => {}
+            Hit::Caption | Hit::Min | Hit::Max | Hit::Close | Hit::MenuItem(..) | Hit::MenuPanel | Hit::DialogButton(_) | Hit::DialogPanel | Hit::DialogBackdrop => {}
+            Hit::ProgressCard(_) => {
+                self.jobs_open = true;
+                self.invalidate();
+            }
             Hit::Tab(i) => {
                 if i != self.ws.active {
                     self.ws.active = i;
@@ -425,9 +429,13 @@ impl App {
     }
 
     pub fn mouse_move(&mut self, x: f32, y: f32) {
-        if self.popup.is_some() {
+        if self.popup.is_some() || self.dialog_open() {
             self.mouse = (x, y);
-            self.hover = self.hit_at(x, y).map(|(_, h)| h);
+            let h = self.hit_at(x, y).map(|(_, h)| h);
+            if h != self.hover {
+                self.hover = h;
+                self.invalidate();
+            }
             self.popup_hover(x, y);
             return;
         }
@@ -595,7 +603,7 @@ impl App {
 
     pub fn mouse_up(&mut self, x: f32, y: f32) {
         self.mouse = (x, y);
-        if self.popup.is_some() {
+        if self.popup.is_some() || self.dialog_open() {
             self.press = None;
             self.popup_mouse_up(x, y);
             return;
@@ -634,7 +642,7 @@ impl App {
     }
 
     pub fn wheel(&mut self, x: f32, y: f32, delta: f32, ctrl: bool, shift: bool, horizontal: bool) {
-        if self.popup.is_some() {
+        if self.popup.is_some() || self.dialog_open() {
             return;
         }
         if matches!(self.overlay.as_ref().map(|o| &o.kind), Some(OverlayKind::Duplicates)) {
@@ -691,6 +699,9 @@ impl App {
     pub fn key_down(&mut self, key: u16, ctrl: bool, shift: bool, alt: bool) -> bool {
         if self.popup.is_some() {
             return self.popup_key(key);
+        }
+        if self.dialog_open() {
+            return self.dialog_key(key, shift);
         }
         if self.overlay.is_some() {
             return self.overlay_key(key);
@@ -1161,6 +1172,9 @@ impl App {
     pub fn tick(&mut self) {
         let now = Instant::now();
         self.spring_fire();
+        if self.jobs.iter().any(|j| j.finished.is_none()) {
+            self.invalidate(); // progress cards and the jobs list move on their own
+        }
         if let Some(t) = self.search_due {
             if now >= t {
                 self.search_due = None;

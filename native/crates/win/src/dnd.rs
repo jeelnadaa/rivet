@@ -11,7 +11,7 @@ use crate::shell::{item_for, Pidls};
 use std::cell::RefCell;
 use windows::core::{implement, Interface, Ref, BOOL, HRESULT};
 use windows::Win32::Foundation::{DRAGDROP_S_CANCEL, DRAGDROP_S_DROP, DRAGDROP_S_USEDEFAULTCURSORS, HWND, POINT, POINTL, S_OK};
-use windows::Win32::System::Com::{CoCreateInstance, IDataObject, CLSCTX_INPROC_SERVER};
+use windows::Win32::System::Com::{CoCreateInstance, IDataObject, CLSCTX_INPROC_SERVER, DVASPECT_CONTENT, FORMATETC, TYMED_HGLOBAL};
 use windows::Win32::System::Ole::*;
 use windows::Win32::System::SystemServices::{MK_LBUTTON, MK_RBUTTON, MODIFIERKEYS_FLAGS};
 use windows::Win32::UI::Shell::*;
@@ -55,9 +55,28 @@ pub trait DropHost {
     fn hover(&self, folder: Option<&str>, x: i32, y: i32);
     /// A drop completed into `folder`.
     fn dropped(&self, folder: &str);
+    /// Files dropped on a file-system folder. `effect` is the one the user chose (copy, move or
+    /// link); `ask` is set for a right-button drag. Return true to run the transfer yourself
+    /// (with your own progress and conflict UI) instead of the Shell.
+    fn drop_files(&self, _folder: &str, _paths: Vec<String>, _effect: DROPEFFECT, _ask: bool) -> bool {
+        false
+    }
+}
+
+/// File paths carried by a data object (CF_HDROP), if it has any.
+pub fn data_paths(d: &IDataObject) -> Vec<String> {
+    let fe = FORMATETC { cfFormat: CF_HDROP.0, ptd: std::ptr::null_mut(), dwAspect: DVASPECT_CONTENT.0, lindex: -1, tymed: TYMED_HGLOBAL.0 as u32 };
+    unsafe {
+        let Ok(mut m) = d.GetData(&fe) else { return Vec::new() };
+        let paths = crate::clip::paths_from_hdrop(HDROP(m.u.hGlobal.0));
+        ReleaseStgMedium(&mut m);
+        paths
+    }
 }
 
 struct State {
+    /// The drag started with the right button (ask what to do on drop).
+    right: bool,
     data: Option<IDataObject>,
     folder: Option<String>,
     target: Option<IDropTarget>,
@@ -139,6 +158,7 @@ impl IDropTarget_Impl for Target_Impl {
         {
             let mut st = self.state.borrow_mut();
             st.data = data.cloned();
+            st.right = keys.0 & MK_RBUTTON.0 != 0;
             st.folder = None;
             st.target = None;
         }
@@ -186,12 +206,24 @@ impl IDropTarget_Impl for Target_Impl {
                 let _ = h.Drop(d, &p, *effect);
             }
         }
-        let (target, folder) = {
+        let (target, folder, right) = {
             let mut st = self.state.borrow_mut();
             st.data = None;
-            (st.target.take(), st.folder.take())
+            (st.target.take(), st.folder.take(), st.right)
         };
         self.host.hover(None, 0, 0);
+        if let (Some(t), Some(f), Some(d)) = (&target, &folder, data.as_ref()) {
+            let paths = if crate::fs::is_dir(f) { data_paths(d) } else { Vec::new() };
+            let eff = unsafe { *effect };
+            if !paths.is_empty() && (right || eff.0 & (DROPEFFECT_COPY.0 | DROPEFFECT_MOVE.0) != 0) && self.host.drop_files(f, paths, eff, right) {
+                unsafe {
+                    let _ = t.DragLeave();
+                    // A move is done by Rivet, so the source must not delete anything itself.
+                    *effect = if eff.0 & DROPEFFECT_MOVE.0 != 0 || right { DROPEFFECT_NONE } else { eff };
+                }
+                return Ok(());
+            }
+        }
         match (target, folder, data.as_ref()) {
             (Some(t), Some(f), Some(d)) => unsafe {
                 let r = t.Drop(d, keys, *pt, effect);
@@ -211,7 +243,7 @@ impl IDropTarget_Impl for Target_Impl {
 /// Register `hwnd` as a drop target. Keep the returned interface alive for the window's lifetime.
 pub fn register(hwnd: HWND, host: Box<dyn DropHost>) -> windows::core::Result<IDropTarget> {
     let helper: Option<IDropTargetHelper> = unsafe { CoCreateInstance(&CLSID_DragDropHelper, None, CLSCTX_INPROC_SERVER) }.ok();
-    let t: IDropTarget = Target { hwnd, host, state: RefCell::new(State { data: None, folder: None, target: None }), helper }.into();
+    let t: IDropTarget = Target { hwnd, host, state: RefCell::new(State { right: false, data: None, folder: None, target: None }), helper }.into();
     unsafe { RegisterDragDrop(hwnd, &t)? };
     Ok(t)
 }

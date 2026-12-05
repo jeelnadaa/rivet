@@ -257,10 +257,12 @@ impl App {
         if self.jobs_open {
             self.paint_jobs();
         }
+        self.paint_progress();
         self.paint_toast();
         if self.overlay.is_some() {
             self.paint_overlay();
         }
+        self.paint_dialog();
         self.paint_popup();
         self.place_edits();
     }
@@ -1367,7 +1369,7 @@ impl App {
         let s = self.gfx.dpi / 96.0;
         // Native fields sit above the drawing, so they hide while an overlay covers them.
         match self.search_rect {
-            Some(r) if self.overlay.is_none() => crate::edits::place(self.edits.search, r.x, r.y, r.w, r.h, s),
+            Some(r) if self.overlay.is_none() && self.dialogs.is_empty() && !self.popup.as_ref().map(|p| p.rects.iter().any(|m| m.intersects(&r))).unwrap_or(false) => crate::edits::place(self.edits.search, r.x, r.y, r.w, r.h, s),
             _ => crate::edits::hide(self.edits.search),
         }
         match (self.editing, self.address_rect) {

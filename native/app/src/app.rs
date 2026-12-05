@@ -29,6 +29,10 @@ pub const STATUS_H: f32 = 28.0;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Hit {
+    DialogButton(usize),
+    DialogPanel,
+    DialogBackdrop,
+    ProgressCard(u64),
     MenuItem(usize, usize),
     MenuPanel,
     Caption,
@@ -226,6 +230,7 @@ pub struct App {
     pub journal: Journal,
     pub modals: Vec<Modal>,
     pub popup: Option<crate::popup::Popup>,
+    pub dialogs: Vec<crate::dialog::Dialog>,
     /// Set during paint when something is mid-animation; the window repaints at ~60 Hz.
     pub animating: bool,
     pub overlay: Option<Overlay>,
@@ -345,6 +350,7 @@ impl App {
             journal: Journal::default(),
             modals: Vec::new(),
             popup: None,
+            dialogs: Vec::new(),
             animating: false,
             overlay: None,
             toast: None,
@@ -1234,15 +1240,107 @@ impl App {
         if paths.is_empty() {
             return;
         }
+        self.transfer(paths, dest, cut, true);
+    }
+
+    /// Files dropped on a folder: copy or move them as a Rivet job, or ask (right-button drag)
+    /// in Rivet's own menu. Links are left to the Shell.
+    pub fn drop_transfer(&mut self, dest: String, paths: Vec<String>, effect: u32, ask: bool) -> bool {
+        self.drop_hover = None;
+        self.spring = None;
+        if paths.iter().all(|p| names::parent(p).map(|x| x.eq_ignore_ascii_case(&dest)).unwrap_or(false)) {
+            return true; // dropped back where they came from: nothing to do
+        }
+        if ask {
+            let mut pt = POINT::default();
+            unsafe {
+                let _ = windows::Win32::UI::WindowsAndMessaging::GetCursorPos(&mut pt);
+            }
+            let entries = vec![
+                rivet_win::menu::Entry::item(1, "Copy here"),
+                rivet_win::menu::Entry::item(2, "Move here"),
+                rivet_win::menu::Entry::item(3, "Create shortcuts here"),
+                rivet_win::menu::Entry::Separator,
+                rivet_win::menu::Entry::item(4, "Cancel"),
+            ];
+            let nodes = rivet_win::menu::own_nodes(&entries);
+            self.open_popup(
+                pt,
+                nodes,
+                crate::popup::Then::Own(Box::new(move |app, id| match id {
+                    1 => app.transfer(paths, dest, false, false),
+                    2 => app.transfer(paths, dest, true, false),
+                    3 => {
+                        for p in paths {
+                            let stem = names::leaf(&p).to_string();
+                            let name = names::unique_name(&format!("{stem} - Shortcut.lnk"), false, |n| rivet_win::fs::exists(&names::join(&dest, n)));
+                            if let Err(e) = shell::create_shortcut(&p, &names::join(&dest, &name)) {
+                                app.toast(e.message(), true);
+                            }
+                        }
+                    }
+                    _ => {}
+                })),
+            );
+            return true;
+        }
+        const MOVE: u32 = 2;
+        const COPY: u32 = 1;
+        if effect & MOVE != 0 {
+            self.transfer(paths, dest, true, false);
+        } else if effect & COPY != 0 {
+            self.transfer(paths, dest, false, false);
+        } else {
+            return false;
+        }
+        self.invalidate();
+        true
+    }
+
+    /// Copy or move `paths` into `dest` as a Rivet job. Name clashes are settled first in
+    /// Rivet's own dialog (Replace / Keep both / Skip); pasting into the source folder makes
+    /// copies ("a - Copy.txt").
+    pub fn transfer(&mut self, paths: Vec<String>, dest: String, cut: bool, clipboard: bool) {
         let same = paths.iter().all(|p| names::parent(p).map(|x| x.eq_ignore_ascii_case(&dest)).unwrap_or(false));
         if cut && same {
-            return; // moving into the same folder does nothing, like Explorer
+            return; // moving into the same folder does nothing
         }
-        let n = paths.len();
-        let hwnd = self.hwnd.0 as isize;
-        let kind = if cut { OpKind::Move } else { OpKind::Copy };
-        let label = format!("{} {} to {}", if cut { "Moving" } else { "Copying" }, rivet_core::format::items(n), self.label_for(&dest));
-        self.start_job(label, Request { kind, sources: paths, dest: Some(dest), hwnd, rename_on_collision: same }, true, cut);
+        if paths.iter().any(|p| names::is_within(&dest, p)) {
+            self.toast("A folder can't be copied or moved into itself.", true);
+            return;
+        }
+        let clashes: Vec<String> = if same { Vec::new() } else { paths.iter().filter(|p| rivet_win::fs::exists(&names::join(&dest, names::leaf(p)))).cloned().collect() };
+        let label_dest = self.label_for(&dest);
+        let dest_shown = dest.clone();
+        let go = move |app: &mut App, sources: Vec<String>, keep_both: bool| {
+            if sources.is_empty() {
+                return;
+            }
+            let n = sources.len();
+            let hwnd = app.hwnd.0 as isize;
+            let kind = if cut { OpKind::Move } else { OpKind::Copy };
+            let label = format!("{} {} to {}", if cut { "Moving" } else { "Copying" }, rivet_core::format::items(n), label_dest);
+            app.start_job(label, Request { kind, sources, dest: Some(dest.clone()), hwnd, rename_on_collision: same || keep_both }, true, cut && clipboard);
+        };
+        if clashes.is_empty() {
+            go(self, paths, false);
+            return;
+        }
+        let n = clashes.len();
+        let mut list: Vec<String> = clashes.iter().take(5).map(|p| names::leaf(p).to_string()).collect();
+        if n > 5 {
+            list.push(format!("and {} more", n - 5));
+        }
+        let title = if n == 1 { format!("\u{201C}{}\u{201D} is already there", names::leaf(&clashes[0])) } else { format!("{n} items are already there") };
+        let body = format!("\u{201C}{}\u{201D} already has {} with the same name. Replace overwrites files and merges folders; Keep both adds a number to the new copy.", self.label_for(&dest_shown), if n == 1 { "an item" } else { "items" });
+        let others: Vec<String> = paths.iter().filter(|p| !clashes.contains(p)).cloned().collect();
+        use crate::dialog::Style;
+        self.dialog(title, body, list, vec![("Replace", Style::Primary), ("Keep both", Style::Plain), ("Skip", Style::Plain), ("Cancel", Style::Plain)], 3, move |app, i| match i {
+            0 => go(app, paths, false),
+            1 => go(app, paths, true),
+            2 => go(app, others, false),
+            _ => {}
+        });
     }
 
     pub fn paste_shortcut(&mut self) {

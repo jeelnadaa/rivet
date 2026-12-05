@@ -6,6 +6,7 @@ mod edits;
 mod gfx;
 mod input;
 mod menus;
+mod dialog;
 mod paint;
 mod popup;
 mod preview;
@@ -130,20 +131,6 @@ pub fn set_fullscreen(hwnd: HWND, on: bool) {
     }
 }
 
-fn confirm(hwnd: HWND, title: &str, main: &str, content: &str, danger: bool) -> bool {
-    let t = rivet_win::wide(title);
-    let m = rivet_win::wide(main);
-    let c = rivet_win::wide(content);
-    let mut pressed = 0i32;
-    let icon = if danger { TD_WARNING_ICON } else { TD_INFORMATION_ICON };
-    let r = unsafe { TaskDialog(Some(hwnd), None, PCWSTR(t.as_ptr()), PCWSTR(m.as_ptr()), PCWSTR(c.as_ptr()), TDCBF_YES_BUTTON | TDCBF_NO_BUTTON, icon, Some(&mut pressed)) };
-    match r {
-        Ok(()) => pressed == IDYES.0,
-        // TaskDialog needs comctl32 v6 (from the manifest); fall back to a message box.
-        Err(_) => unsafe { MessageBoxW(Some(hwnd), PCWSTR(c.as_ptr()), PCWSTR(m.as_ptr()), MB_YESNO | if danger { MB_ICONWARNING } else { MB_ICONQUESTION }) == IDYES },
-    }
-}
-
 /// Run queued modal UI (menus, drag, dialogs) outside the App borrow.
 fn run_modals(hwnd: HWND) {
     MODAL_POSTED.with(|m| m.set(false));
@@ -186,8 +173,8 @@ fn run_modals(hwnd: HWND) {
                 });
             }
             Modal::Confirm { title, main, content, danger, then } => {
-                let yes = confirm(hwnd, &title, &main, &content, danger);
-                with_app(|a| then(a, yes));
+                // Rivet's own dialog: the headline is the question, the button says what happens.
+                with_app(|a| a.confirm(main, content, &title, danger, then));
             }
             Modal::Run(f) => f(hwnd),
         }
@@ -224,6 +211,9 @@ impl rivet_win::dnd::DropHost for DropHost {
             }
             a.spring_hover(folder.is_some());
         });
+    }
+    fn drop_files(&self, folder: &str, paths: Vec<String>, effect: windows::Win32::System::Ole::DROPEFFECT, ask: bool) -> bool {
+        with_app(|a| a.drop_transfer(folder.to_string(), paths, effect.0, ask)).unwrap_or(false)
     }
     fn dropped(&self, _folder: &str) {
         with_app(|a| {

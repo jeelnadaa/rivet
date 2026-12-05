@@ -178,9 +178,10 @@ pub fn run(req: &Request, progress: Arc<Progress>) -> Outcome {
             if req.rename_on_collision {
                 flags |= FOF_RENAMEONCOLLISION;
             }
-            if req.hwnd == 0 {
-                flags |= FOF_NO_UI;
-            }
+            // Rivet shows its own progress, conflict and error UI: the copy engine stays silent.
+            // Name collisions were settled before the request (Replace overwrites, Keep both
+            // sets `rename_on_collision`, Skip leaves the item out).
+            flags |= FOF_NO_UI;
             op.SetOperationFlags(flags)?;
             if req.hwnd != 0 {
                 op.SetOwnerWindow(HWND(req.hwnd as *mut _))?;
@@ -242,7 +243,7 @@ pub fn move_one(src: &str, dest_folder: &str, name: &str, hwnd: isize) -> Outcom
     let r = (|| -> windows::core::Result<()> {
         unsafe {
             let op: IFileOperation = CoCreateInstance(&FileOperation, None, CLSCTX_ALL)?;
-            op.SetOperationFlags(FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR | if hwnd == 0 { FOF_NO_UI } else { FILEOPERATION_FLAGS(0) })?;
+            op.SetOperationFlags(FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR | FOF_NO_UI)?;
             if hwnd != 0 {
                 op.SetOwnerWindow(HWND(hwnd as *mut _))?;
             }

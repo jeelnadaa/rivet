@@ -353,6 +353,45 @@ impl Gfx {
         width
     }
 
+    /// Height of `s` wrapped to `width` in a wrapping font.
+    pub fn measure_wrapped(&mut self, s: &str, f: Font, width: f32) -> f32 {
+        let tf = self.format(f, Align::Left);
+        let w: Vec<u16> = s.encode_utf16().collect();
+        unsafe {
+            match self.dw.CreateTextLayout(&w, &tf, width.max(1.0), 10_000.0) {
+                Ok(l) => {
+                    let mut m = DWRITE_TEXT_METRICS::default();
+                    let _ = l.GetMetrics(&mut m);
+                    m.height.ceil()
+                }
+                Err(_) => 20.0,
+            }
+        }
+    }
+
+    /// Wrapped text, top-aligned (a `Font::UiWrap`-style font).
+    pub fn text_wrapped(&mut self, s: &str, r: Rect, f: Font, c: Rgba) {
+        self.text(s, r, f, c, Align::Left);
+    }
+
+    /// Draw what follows at `opacity` until `pop_opacity` (fades whole panels).
+    pub fn push_opacity(&self, opacity: f32) {
+        let params = D2D1_LAYER_PARAMETERS {
+            contentBounds: D2D_RECT_F { left: -1e9, top: -1e9, right: 1e9, bottom: 1e9 },
+            geometricMask: std::mem::ManuallyDrop::new(None),
+            maskAntialiasMode: D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
+            maskTransform: Matrix3x2::identity(),
+            opacity: opacity.clamp(0.0, 1.0),
+            opacityBrush: std::mem::ManuallyDrop::new(None),
+            layerOptions: D2D1_LAYER_OPTIONS_NONE,
+        };
+        unsafe { self.rt().PushLayer(&params, None) };
+    }
+
+    pub fn pop_opacity(&self) {
+        unsafe { self.rt().PopLayer() };
+    }
+
     /// A Segoe Fluent Icons glyph by code point.
     /// Icons stay mirrored in right-to-left layouts, so arrows point the reading way.
     pub fn glyph(&mut self, code: u32, r: Rect, f: Font, c: Rgba) {
