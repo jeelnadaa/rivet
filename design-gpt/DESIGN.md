@@ -194,3 +194,18 @@ Standard split panes have move and collapse controls on their headers. Drag betw
 File views retain selection and focus per tab, pane and location. Ctrl, Shift, Ctrl+Shift, keyboard ranges, checkboxes and blank-area marquee use the same selection state. Refresh patches the affected sample rows in place and defers changes while a file drag or modal is active.
 
 **More → Workspace → File interactions** exposes default drop policy, incoming file updates, a second sample window and recoverable transfer failures. Copy and cut accept multiple selected items. Paste and drag share the same destination and conflict handling. Matching collisions support Replace, Skip, Keep Both and Rename. The recovery dialog reports completed and remaining work and offers Retry, Skip and Cancel. These interactions use sample files and the browser’s internal workspace channel. The native Shell, provider and device acceptance cases are tracked in the root Explorer parity audit.
+
+## Final Explorer shell pass (2026-12-05)
+
+This pass makes the prototype the final shell for the native app. The code is in `explorer-shell.js` and `explorer-shell.css`, and SPEC UX-17 to UX-24 describe the behavior.
+
+- **Navigation pane.** Home, All files, Collections and Search come first. They are followed by collapsible Quick access, This PC (drives with capacity tooltips and an offline state), Recycle Bin with its count, Tools and Connected. Section state persists. Arrow keys move through the tree. Below 760px the pane becomes an icon rail.
+- **Address bar.** Click empty breadcrumb space, or press Alt+D, Ctrl+L or F4, to edit the full path. Environment variables, `shell:` names, UNC paths and tool names resolve as you type, with a keyboard-driven suggestion list. Unknown paths shake the field and leave the location unchanged. Each breadcrumb chevron opens that folder's children.
+- **Status bar.** Shows the item count, selection count and size, and the current view on the left. On the right, a progress ring for running operations and an attention badge open the operation flyout (Ctrl+J). It replaces the old dock.
+- **Views.** Eight view modes: extra large, large, medium, small, list, details, tiles and content. Switch with Ctrl+Shift+1–8 or Ctrl+wheel; each folder remembers its mode. Sort and group menus use radio items. Details headers are sortable buttons with `aria-sort`. Grouping by name, type, size or modified date uses Explorer-style buckets. Thumbnails are drawn in CSS from sample metadata.
+- **Inline rename.** F2 with one item selected edits in place and selects the base name. Changing the extension needs a second Enter. Invalid names show inline errors. Ctrl+Z and Ctrl+Y undo and redo, and the toast offers Undo.
+- **Search.** Supports AND, OR, NOT, `-term`, quoted phrases, wildcards, `/regex/` and size and date terms. Parsed terms appear as removable chips. Matches are highlighted, and invalid terms explain themselves instead of silently matching nothing.
+- **Command palette.** Opens with Recent, Go to and Commands groups. Search is fuzzy with highlighted matches and shows each shortcut.
+- **Notifications.** At most three toasts at once. Hover or focus pauses dismissal. A toast can carry several actions: completed downloads offer Open, Show in folder and Copy path.
+- **Tabs.** Middle-click closes a tab. Double-clicking empty tab-strip space opens a new tab. Ctrl+Tab and Ctrl+1–9 switch tabs, and the tab menu has Close other tabs. Opening and closing tabs is animated.
+- **Layout fixes.** The page no longer overflows by a pixel. The breadcrumb no longer grows the nav row. Entrance animation now plays only on route changes, so selection and refresh no longer replay it (UX-16).

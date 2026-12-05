@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "rivet-design",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["design-gpt/server.cjs"],
+      "port": 4173
+    }
+  ]
+}

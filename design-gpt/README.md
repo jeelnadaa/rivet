@@ -45,7 +45,14 @@ Then open **http://127.0.0.1:4173**. No install, build step, remote assets, acco
 | Select multiple | Checkboxes or Ctrl-click |
 | Select range / all | Shift-click / Ctrl+A |
 | Add a range / toggle focused file | Ctrl+Shift-click / Ctrl+Space |
-| Rename | F2 |
+| Rename in place / Undo, redo rename | F2 / Ctrl+Z, Ctrl+Y |
+| Edit address | Alt+D, F4 or click empty breadcrumb space |
+| New folder / Properties | Ctrl+Shift+N / Alt+Enter |
+| Operations flyout | Ctrl+J or the status-bar progress ring |
+| View modes | Ctrl+Shift+1–8 or Ctrl+mouse wheel |
+| Invert selection / Inspector | Ctrl+I / Alt+P |
+| Delete permanently | Shift+Delete (asks first) |
+| Switch tab / Close tab | Ctrl+Tab, Ctrl+1–9 / middle-click |
 | Recycle / Undo | Delete / Ctrl+Z |
 | Copy / cut / paste | Ctrl+C / X / V |
 | New / close tab | Ctrl+T / Ctrl+W |

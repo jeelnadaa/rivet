@@ -152,3 +152,17 @@ Design-only source modules: rivet-ui.js (registry/settings/dialogs), rivet-layou
 | `column-editor` | Customize columns | Save columns |
 | `folder-template` | New from template | Create sample structure |
 | `history-clear` | Clear local history | Clear selected sample history |
+
+## Final shell coverage (SPEC v1.2)
+
+| SPEC | Design surface | Where to try it |
+|---|---|---|
+| UX-17 status bar and operation center | Item, selection and view summary; progress ring; attention badge; operation flyout with pause, resume and details | Any file view; Ctrl+J |
+| UX-18 navigation pane | Collapsible Quick access, This PC and drives, offline drive, Recycle Bin count, Tools, Connected; rail mode | Sidebar; resize below 760px |
+| UX-19 address bar editing | Edit mode, environment and shell: resolution, suggestions, Tab completion, error shake, chevron menus | Alt+D, F4 or click empty breadcrumb space |
+| UX-20 views, sort and group | 8 view modes, per-folder memory, sortable headers, group buckets, background menu Sort by and Group by | View, Sort and Group toolbar menus; Ctrl+Shift+1–8; Ctrl+wheel |
+| UX-21 inline rename | In-place editor, base-name selection, extension confirmation, validation, undo and redo | F2 on one item |
+| UX-22 motion system | MOTION.md M17–M26 and entrance gating | Appearance → Reduced motion |
+| UX-23 command palette | Recent, Go to, Commands; fuzzy match highlight | Ctrl+K |
+| UX-24 notifications | Stack of 3, pause on hover, multi-action completion toast | Operations → download job menu → Show completed state |
+| SR-02 search grammar | Query chips, precedence, units, dates, highlighting, syntax help | Search screen |

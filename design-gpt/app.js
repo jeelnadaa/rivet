@@ -323,5 +323,6 @@ initExplorerView();
 initFixtureTransfers();
 bindExplorerLayout();
 Object.assign(modalDefinitions,extraModals);
+initExplorerShell();
 render();
 window.RivetDesign={navigate,openModal,modalNames:Object.keys(modalDefinitions),routes:Object.keys(routeTitles),state:s=>{stateMode=s;render()},getFiles:()=>files.map(f=>({...f})),getJobs:()=>jobs.map(j=>({...j}))};
