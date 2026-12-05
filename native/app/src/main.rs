@@ -7,6 +7,7 @@ mod gfx;
 mod input;
 mod menus;
 mod paint;
+mod popup;
 mod preview;
 mod theme;
 mod tools;
@@ -41,6 +42,8 @@ thread_local! {
 }
 
 const TIMER_TICK: usize = 1;
+/// One-shot frame timer while something animates.
+const TIMER_ANIM: usize = 2;
 
 /// Run `f` against the app if it isn't already borrowed (re-entrant messages are ignored).
 fn with_app<R>(f: impl FnOnce(&mut App) -> R) -> Option<R> {
@@ -148,12 +151,30 @@ fn run_modals(hwnd: HWND) {
         let Some(m) = with_app(|a| if a.modals.is_empty() { None } else { Some(a.modals.remove(0)) }).flatten() else { break };
         match m {
             Modal::Menu { pt, entries, then } => {
-                let id = rivet_win::menu::popup(hwnd, pt, &entries);
-                with_app(|a| then(a, id));
+                let nodes = rivet_win::menu::own_nodes(&entries);
+                with_app(|a| a.open_popup(pt, nodes, popup::Then::Own(then)));
             }
             Modal::ShellMenu { pt, paths, folder, own, extended, then } => {
-                let c = rivet_win::menu::shell_popup(hwnd, pt, &paths, folder.as_deref(), &own, extended);
-                with_app(|a| then(a, c));
+                // Rivet's part shows at once; what installed handlers add is read from the
+                // Shell right after the first frame and drawn under "More options".
+                let mut nodes = rivet_win::menu::own_nodes(&own);
+                if !nodes.is_empty() {
+                    nodes.push(rivet_win::menu::Node { separator: true, ..Default::default() });
+                }
+                nodes.push(popup::more_node());
+                let token = with_app(|a| {
+                    a.open_popup(pt, nodes, popup::Then::Shell(None, then));
+                    a.popup.as_ref().map(|p| p.opened)
+                })
+                .flatten();
+                if let Some(token) = token {
+                    unsafe {
+                        let _ = windows::Win32::Graphics::Gdi::UpdateWindow(hwnd);
+                    }
+                    let apps = if paths.len() == 1 && !rivet_win::fs::is_dir(&paths[0]) { rivet_win::shell::assoc_apps(&paths[0]) } else { Vec::new() };
+                    let (prep, extras) = rivet_win::menu::shell_extras(hwnd, &paths, folder.as_deref(), extended);
+                    with_app(|a| a.attach_shell(token, prep, extras, apps));
+                }
             }
             Modal::Drag { paths } => {
                 let _ = rivet_win::dnd::drag_files(&paths);
@@ -238,6 +259,11 @@ fn paint(hwnd: HWND) {
         a.paint();
         if !a.gfx.end() {
             a.invalidate();
+        }
+        if a.animating {
+            unsafe {
+                SetTimer(Some(hwnd), TIMER_ANIM, 15, None);
+            }
         }
     });
     sync_preview(hwnd);
@@ -564,6 +590,13 @@ fn handle(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
         WM_ACTIVATE => {
             with_app(|a| a.invalidate());
             None
+        }
+        WM_TIMER if wp.0 == TIMER_ANIM => {
+            unsafe {
+                let _ = KillTimer(Some(hwnd), TIMER_ANIM);
+            }
+            with_app(|a| a.invalidate());
+            Some(LRESULT(0))
         }
         WM_TIMER if wp.0 == TIMER_TICK => {
             with_app(|a| a.tick());

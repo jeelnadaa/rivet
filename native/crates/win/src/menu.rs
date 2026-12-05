@@ -255,6 +255,216 @@ pub fn shell_popup(hwnd: HWND, pt: POINT, paths: &[String], folder: Option<&str>
     }
 }
 
+/// One entry of a menu read back from an HMENU, for drawing in Rivet's own menu.
+#[derive(Clone, Default)]
+pub struct Node {
+    pub id: u32,
+    pub text: String,
+    pub enabled: bool,
+    pub checked: bool,
+    pub default: bool,
+    pub separator: bool,
+    pub icon: Option<crate::icons::Pixels>,
+    pub children: Vec<Node>,
+}
+
+/// A Shell context menu kept alive while Rivet draws it; `choose` runs the picked command.
+pub struct Prepared {
+    cm: Option<IContextMenu>,
+    hmenu: HMENU,
+    folder: Option<String>,
+}
+
+impl Drop for Prepared {
+    fn drop(&mut self) {
+        ACTIVE.with(|a| *a.borrow_mut() = None);
+        unsafe {
+            let _ = DestroyMenu(self.hmenu);
+        }
+    }
+}
+
+fn clean_text(s: &str) -> String {
+    // Drop mnemonic ampersands ("&&" is a literal "&").
+    let mut out = String::new();
+    let mut it = s.chars().peekable();
+    while let Some(c) = it.next() {
+        if c == '&' {
+            if it.peek() == Some(&'&') {
+                out.push('&');
+                it.next();
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+fn read_menu(m: HMENU, depth: u32) -> Vec<Node> {
+    let mut out: Vec<Node> = Vec::new();
+    let n = unsafe { GetMenuItemCount(Some(m)) }.max(0);
+    for i in 0..n {
+        let mut buf = [0u16; 260];
+        let mut mi = MENUITEMINFOW {
+            cbSize: std::mem::size_of::<MENUITEMINFOW>() as u32,
+            fMask: MIIM_FTYPE | MIIM_STATE | MIIM_ID | MIIM_SUBMENU | MIIM_STRING | MIIM_BITMAP,
+            dwTypeData: windows::core::PWSTR(buf.as_mut_ptr()),
+            cch: buf.len() as u32 - 1,
+            ..Default::default()
+        };
+        if unsafe { GetMenuItemInfoW(m, i as u32, true, &mut mi) }.is_err() {
+            continue;
+        }
+        if mi.fType.0 & MFT_SEPARATOR.0 != 0 {
+            if out.last().map(|l| !l.separator).unwrap_or(false) {
+                out.push(Node { separator: true, ..Default::default() });
+            }
+            continue;
+        }
+        let text = clean_text(&crate::from_wide(&buf[..(mi.cch as usize).min(buf.len())]));
+        if text.is_empty() && mi.hSubMenu.is_invalid() {
+            continue; // owner-drawn without text: nothing to show
+        }
+        let mut children = Vec::new();
+        if !mi.hSubMenu.is_invalid() && depth < 4 {
+            // Handlers fill submenus ("Open with", "Send to", "New") when they are about to open.
+            let _ = forward(WM_INITMENUPOPUP, WPARAM(mi.hSubMenu.0 as usize), LPARAM(i as isize));
+            children = read_menu(mi.hSubMenu, depth + 1);
+            if children.is_empty() {
+                continue;
+            }
+        }
+        let bmp = mi.hbmpItem;
+        let icon = if !bmp.is_invalid() && (bmp.0 as isize) > 11 { crate::icons::hbitmap_pixels(bmp) } else { None };
+        out.push(Node {
+            id: mi.wID,
+            text,
+            enabled: mi.fState.0 & (MFS_DISABLED.0 | MFS_GRAYED.0) == 0,
+            checked: mi.fState.0 & MFS_CHECKED.0 != 0,
+            default: mi.fState.0 & MFS_DEFAULT.0 != 0,
+            separator: false,
+            icon,
+            children,
+        });
+    }
+    while out.last().map(|l| l.separator).unwrap_or(false) {
+        out.pop();
+    }
+    out
+}
+
+/// Build the merged menu (Rivet's `own` entries, then the Shell's) without showing it.
+pub fn prepare(hwnd: HWND, paths: &[String], folder: Option<&str>, own: &[Entry], extended: bool) -> (Prepared, Vec<Node>) {
+    let cm = if !paths.is_empty() { context_menu_for(hwnd, paths).ok() } else if let Some(f) = folder { background_menu_for(hwnd, f).ok() } else { None };
+    unsafe {
+        let m = CreatePopupMenu().unwrap_or_default();
+        build(m, own);
+        if let Some(cm) = &cm {
+            if !own.is_empty() {
+                let _ = AppendMenuW(m, MF_SEPARATOR, 0, PCWSTR::null());
+            }
+            let mut flags = CMF_NORMAL | CMF_CANRENAME;
+            if extended {
+                flags |= CMF_EXTENDEDVERBS;
+            }
+            let n = GetMenuItemCount(Some(m)).max(0) as u32;
+            let _ = cm.QueryContextMenu(m, n, SHELL_FIRST, SHELL_LAST, flags);
+            ACTIVE.with(|a| *a.borrow_mut() = cm.cast::<IContextMenu2>().ok());
+        }
+        let nodes = read_menu(m, 0);
+        (Prepared { cm, hmenu: m, folder: folder.map(|s| s.to_string()) }, nodes)
+    }
+}
+
+/// Verbs whose Shell entries duplicate something Rivet already offers in its own menu.
+const DUP_VERBS: [&str; 20] = [
+    "rename", "delete", "cut", "copy", "paste", "properties", "link", "pastelink", "refresh", "open", "explore", "opennewwindow", "opennewprocess", "opennewtab", "copyaspath", "pintohome", "unpinfromhome", "pintostartscreen", "newfolder", "find",
+];
+
+fn strip_dups(cm: &IContextMenu, nodes: Vec<Node>) -> Vec<Node> {
+    let mut out: Vec<Node> = Vec::new();
+    for mut n in nodes {
+        if n.separator {
+            if out.last().map(|l| !l.separator).unwrap_or(false) {
+                out.push(n);
+            }
+            continue;
+        }
+        if !n.children.is_empty() {
+            n.children = strip_dups(cm, n.children);
+            if n.children.iter().all(|c| c.separator) {
+                continue;
+            }
+        } else if (SHELL_FIRST..=SHELL_LAST).contains(&n.id) && DUP_VERBS.contains(&verb_of(cm, n.id).as_str()) {
+            continue;
+        }
+        out.push(n);
+    }
+    while out.last().map(|l| l.separator).unwrap_or(false) {
+        out.pop();
+    }
+    if out.first().map(|l| l.separator).unwrap_or(false) {
+        out.remove(0);
+    }
+    out
+}
+
+/// Only what installed handlers add (Open with, Send to, 7-Zip, Defender, ...), without the
+/// entries Rivet already has. Rivet draws these under "More options".
+pub fn shell_extras(hwnd: HWND, paths: &[String], folder: Option<&str>, extended: bool) -> (Prepared, Vec<Node>) {
+    let (p, nodes) = prepare(hwnd, paths, folder, &[], extended);
+    let nodes = match &p.cm {
+        Some(cm) => strip_dups(cm, nodes),
+        None => nodes,
+    };
+    (p, nodes)
+}
+
+/// Rivet's own entries as nodes (no Shell part).
+pub fn own_nodes(own: &[Entry]) -> Vec<Node> {
+    own.iter()
+        .map(|e| match e {
+            Entry::Item { id, text, enabled, checked } => Node { id: *id, text: clean_text(text), enabled: *enabled, checked: *checked, ..Default::default() },
+            Entry::Sub { text, items } => Node { text: clean_text(text), enabled: true, children: own_nodes(items), ..Default::default() },
+            Entry::Separator => Node { separator: true, ..Default::default() },
+        })
+        .collect()
+}
+
+impl Prepared {
+    /// Run the chosen id (0 = dismissed).
+    pub fn choose(&self, hwnd: HWND, id: u32, pt: POINT) -> Choice {
+        if id == 0 {
+            return Choice::None;
+        }
+        if id < SHELL_FIRST {
+            return Choice::Own(id);
+        }
+        let Some(cm) = &self.cm else { return Choice::None };
+        let verb = verb_of(cm, id);
+        if OWN_VERBS.contains(&verb.as_str()) {
+            return Choice::Verb(verb);
+        }
+        let dir = self.folder.as_deref().map(wide);
+        let info = CMINVOKECOMMANDINFOEX {
+            cbSize: std::mem::size_of::<CMINVOKECOMMANDINFOEX>() as u32,
+            fMask: CMIC_MASK_UNICODE | CMIC_MASK_PTINVOKE,
+            hwnd,
+            lpVerb: PCSTR((id - SHELL_FIRST) as usize as *const u8),
+            lpVerbW: PCWSTR((id - SHELL_FIRST) as usize as *const u16),
+            lpDirectoryW: dir.as_ref().map(|d| PCWSTR(d.as_ptr())).unwrap_or(PCWSTR::null()),
+            nShow: SW_SHOWNORMAL.0,
+            ptInvoke: pt,
+            ..Default::default()
+        };
+        unsafe {
+            let _ = cm.InvokeCommand(&info as *const _ as *const CMINVOKECOMMANDINFO);
+        }
+        Choice::Invoked
+    }
+}
+
 /// Invoke a canonical Shell verb on items without showing a menu ("undelete", "eject", "openas", ...).
 pub fn invoke_verb(hwnd: HWND, paths: &[String], verb: &str) -> windows::core::Result<()> {
     let cm = context_menu_for(hwnd, paths)?;

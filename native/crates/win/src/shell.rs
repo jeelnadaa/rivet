@@ -325,3 +325,74 @@ mod tests {
         assert!(list_namespace(RECYCLE_BIN).is_ok());
     }
 }
+
+/// An app that can open a file type, for Rivet's own "Open with" menu.
+pub struct AssocApp {
+    pub name: String,
+    pub icon: Option<crate::icons::Pixels>,
+}
+
+fn assoc_handlers(path: &str) -> Vec<IAssocHandler> {
+    let ext = match path.rfind('.') {
+        Some(i) if !path[i..].contains('\\') => path[i..].to_string(),
+        _ => return Vec::new(),
+    };
+    let w = wide(&ext);
+    let mut out = Vec::new();
+    unsafe {
+        let Ok(en) = SHAssocEnumHandlers(PCWSTR(w.as_ptr()), ASSOC_FILTER_RECOMMENDED) else { return out };
+        loop {
+            let mut h = [None];
+            let mut n = 0u32;
+            if en.Next(&mut h, Some(&mut n)).is_err() || n == 0 {
+                break;
+            }
+            if let Some(h) = h[0].take() {
+                out.push(h);
+            }
+            if out.len() >= 16 {
+                break;
+            }
+        }
+    }
+    out
+}
+
+/// Recommended apps for `path`'s type, with their icons.
+pub fn assoc_apps(path: &str) -> Vec<AssocApp> {
+    assoc_handlers(path)
+        .into_iter()
+        .filter_map(|h| unsafe {
+            let name = take_pwstr(h.GetUIName().ok()?);
+            let mut loc = windows::core::PWSTR::null();
+            let mut idx = 0i32;
+            let icon = if h.GetIconLocation(&mut loc, &mut idx).is_ok() {
+                let file = take_pwstr(loc);
+                let fw = wide(&file);
+                let mut small = windows::Win32::UI::WindowsAndMessaging::HICON::default();
+                let got = windows::Win32::UI::Shell::ExtractIconExW(PCWSTR(fw.as_ptr()), idx, None, Some(&mut small), 1);
+                if got > 0 && !small.is_invalid() {
+                    let px = crate::icons::hicon_pixels(small);
+                    let _ = windows::Win32::UI::WindowsAndMessaging::DestroyIcon(small);
+                    px
+                } else {
+                    None
+                }
+            } else {
+                None
+            };
+            Some(AssocApp { name, icon })
+        })
+        .collect()
+}
+
+/// Open `path` with the `index`th app from `assoc_apps`.
+pub fn open_with_app(path: &str, index: usize) -> windows::core::Result<()> {
+    let h = assoc_handlers(path).into_iter().nth(index).ok_or_else(|| windows::core::Error::from(windows::Win32::Foundation::E_INVALIDARG))?;
+    let w = wide(path);
+    unsafe {
+        let item: IShellItem = SHCreateItemFromParsingName(PCWSTR(w.as_ptr()), None)?;
+        let data: IDataObject = item.BindToHandler(None, &BHID_DataObject)?;
+        h.Invoke(&data)
+    }
+}

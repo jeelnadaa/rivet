@@ -207,6 +207,7 @@ impl App {
 
     pub fn paint(&mut self) {
         self.hits.clear();
+        self.animating = false;
         self.handler_target = None;
         crate::gfx::set_mirror(if self.is_rtl() { Some(self.w) } else { None });
         let p = self.pal;
@@ -260,6 +261,7 @@ impl App {
         if self.overlay.is_some() {
             self.paint_overlay();
         }
+        self.paint_popup();
         self.place_edits();
     }
 

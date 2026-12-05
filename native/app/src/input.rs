@@ -64,6 +64,10 @@ impl App {
 
     pub fn mouse_down(&mut self, x: f32, y: f32, button: Button, ctrl: bool, shift: bool, dbl: bool) {
         self.mouse = (x, y);
+        // While a menu is open a click outside only closes it (like any menu).
+        if self.popup_mouse_down(x, y) {
+            return;
+        }
         self.focus_nav = false;
         let hit = self.hit_at(x, y);
         if self.editing.map(|e| e != EditKind::Overlay).unwrap_or(false) {
@@ -98,7 +102,7 @@ impl App {
             return;
         }
         match h {
-            Hit::Caption | Hit::Min | Hit::Max | Hit::Close => {}
+            Hit::Caption | Hit::Min | Hit::Max | Hit::Close | Hit::MenuItem(..) | Hit::MenuPanel => {}
             Hit::Tab(i) => {
                 if i != self.ws.active {
                     self.ws.active = i;
@@ -421,6 +425,12 @@ impl App {
     }
 
     pub fn mouse_move(&mut self, x: f32, y: f32) {
+        if self.popup.is_some() {
+            self.mouse = (x, y);
+            self.hover = self.hit_at(x, y).map(|(_, h)| h);
+            self.popup_hover(x, y);
+            return;
+        }
         let old = self.mouse;
         self.mouse = (x, y);
         self.caption_hover = None;
@@ -585,6 +595,11 @@ impl App {
 
     pub fn mouse_up(&mut self, x: f32, y: f32) {
         self.mouse = (x, y);
+        if self.popup.is_some() {
+            self.press = None;
+            self.popup_mouse_up(x, y);
+            return;
+        }
         match self.press.take() {
             Some(Press::Item { pane, pos, ctrl, shift, was_selected, .. }) => {
                 if was_selected && !ctrl && !shift {
@@ -619,6 +634,9 @@ impl App {
     }
 
     pub fn wheel(&mut self, x: f32, y: f32, delta: f32, ctrl: bool, shift: bool, horizontal: bool) {
+        if self.popup.is_some() {
+            return;
+        }
         if matches!(self.overlay.as_ref().map(|o| &o.kind), Some(OverlayKind::Duplicates)) {
             self.tool_wheel(delta);
             self.invalidate();
@@ -671,6 +689,9 @@ impl App {
 
     /// Returns true when the key was handled.
     pub fn key_down(&mut self, key: u16, ctrl: bool, shift: bool, alt: bool) -> bool {
+        if self.popup.is_some() {
+            return self.popup_key(key);
+        }
         if self.overlay.is_some() {
             return self.overlay_key(key);
         }

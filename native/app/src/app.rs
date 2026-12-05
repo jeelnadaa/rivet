@@ -29,6 +29,8 @@ pub const STATUS_H: f32 = 28.0;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Hit {
+    MenuItem(usize, usize),
+    MenuPanel,
     Caption,
     Min,
     Max,
@@ -223,6 +225,9 @@ pub struct App {
     pub jobs_open: bool,
     pub journal: Journal,
     pub modals: Vec<Modal>,
+    pub popup: Option<crate::popup::Popup>,
+    /// Set during paint when something is mid-animation; the window repaints at ~60 Hz.
+    pub animating: bool,
     pub overlay: Option<Overlay>,
     pub toast: Option<Toast>,
     pub nav_nodes: Vec<NavNode>,
@@ -339,6 +344,8 @@ impl App {
             jobs_open: false,
             journal: Journal::default(),
             modals: Vec::new(),
+            popup: None,
+            animating: false,
             overlay: None,
             toast: None,
             nav_nodes: Vec::new(),

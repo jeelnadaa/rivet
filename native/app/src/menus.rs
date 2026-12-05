@@ -34,6 +34,7 @@ pub const MENU_TAB_CLOSE: u32 = 412;
 pub const MENU_TAB_OTHERS: u32 = 413;
 pub const MENU_TAB_RIGHT: u32 = 414;
 pub const MENU_HISTORY: u32 = 500;
+pub const MENU_OPENWITH: u32 = 700;
 pub const MENU_GO: u32 = 1000;
 pub const MENU_GO_MAX: u32 = 3000;
 
@@ -105,20 +106,40 @@ impl App {
     pub fn own_item_entries(&self, paths: &[String]) -> Vec<Entry> {
         let mut e = Vec::new();
         let one_dir = paths.len() == 1 && rivet_win::fs::is_dir(&paths[0]);
+        let one_file = paths.len() == 1 && !one_dir;
         let any_archive = paths.iter().any(|p| rivet_archive::is_archive(std::path::Path::new(p)));
         if self.cur_path() == RECYCLE_BIN {
             e.push(Entry::item(MENU_RESTORE, "Restore"));
-            e.push(Entry::item(cmd_id(Cmd::DeletePermanently), "Delete permanently"));
+            e.push(Entry::item(cmd_id(Cmd::DeletePermanently), "Delete permanently	Shift+Del"));
+            e.push(Entry::Separator);
+            e.push(Entry::item(cmd_id(Cmd::Properties), "Properties	Alt+Enter"));
             return e;
         }
+        let writable = self.can_write_here();
+        e.push(Entry::item(cmd_id(Cmd::Open), "Open	Enter"));
         if one_dir {
             e.push(Entry::item(cmd_id(Cmd::OpenInNewTab), "Open in new tab"));
             e.push(Entry::item(cmd_id(Cmd::OpenInNewWindow), "Open in new window"));
+        }
+        if one_file {
+            e.push(Entry::item(crate::popup::OPENWITH_ID, "Open with"));
+        }
+        e.push(Entry::Separator);
+        e.push(Entry::item(cmd_id(Cmd::Cut), "Cut	Ctrl+X"));
+        e.push(Entry::item(cmd_id(Cmd::Copy), "Copy	Ctrl+C"));
+        if one_dir {
+            e.push(Entry::with(cmd_id(Cmd::Paste), "Paste into folder	Ctrl+V", rivet_win::clip::has_files(), false));
+        }
+        e.push(Entry::with(cmd_id(Cmd::Rename), "Rename	F2", writable, false));
+        e.push(Entry::with(cmd_id(Cmd::Delete), "Delete	Del", writable, false));
+        e.push(Entry::Separator);
+        e.push(Entry::item(cmd_id(Cmd::CopyPath), "Copy as path	Ctrl+Shift+C"));
+        e.push(Entry::with(cmd_id(Cmd::CreateShortcut), "Create shortcut", writable, false));
+        if one_dir {
             let pinned = self.settings.is_pinned(&paths[0]);
             e.push(Entry::item(cmd_id(Cmd::PinToQuickAccess), if pinned { "Unpin from Quick access" } else { "Pin to Quick access" }));
             e.push(Entry::item(cmd_id(Cmd::OpenTerminal), "Open in Terminal"));
         }
-        e.push(Entry::item(cmd_id(Cmd::CopyPath), "Copy as path\tCtrl+Shift+C"));
         if any_archive {
             e.push(Entry::item(cmd_id(Cmd::ExtractHere), "Extract here"));
             e.push(Entry::item(cmd_id(Cmd::ExtractTo), "Extract to folder"));
@@ -127,6 +148,8 @@ impl App {
         if paths.len() > 1 {
             e.push(Entry::item(cmd_id(Cmd::BatchRename), "Batch rename…"));
         }
+        e.push(Entry::Separator);
+        e.push(Entry::item(cmd_id(Cmd::Properties), "Properties	Alt+Enter"));
         e
     }
 
@@ -168,6 +191,13 @@ impl App {
         let key = self.key();
         if id == MENU_RESTORE {
             self.restore_selected();
+        } else if (MENU_OPENWITH..MENU_OPENWITH + 32).contains(&id) {
+            if let Some(p) = self.selected_paths().into_iter().next() {
+                let i = (id - MENU_OPENWITH) as usize;
+                self.modals.push(Modal::Run(Box::new(move |_| {
+                    let _ = rivet_win::shell::open_with_app(&p, i);
+                })));
+            }
         } else if id == MENU_ASC || id == MENU_DESC {
             if let Some(v) = self.views.get_mut(&key) {
                 v.fv.sort.ascending = id == MENU_ASC;
