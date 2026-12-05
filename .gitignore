@@ -9,3 +9,10 @@ __pycache__/
 .DS_Store
 Thumbs.db
 node_modules/
+
+# Rivet site: same font policy, plus local build output
+site/public/assets/fonts/*.woff2
+site/film-src/fonts/*.woff2
+site/film-src/out/
+site/node_modules/
+site/.wrangler/

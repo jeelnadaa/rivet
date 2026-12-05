@@ -7,6 +7,7 @@ Windows file management suite specification and interactive design.
 - [Interactive design and setup](design-gpt/README.md)
 - [Design handoff](design-gpt/DESIGN.md)
 - [Screen and dialog map](design-gpt/SCREEN-MAP.md)
+- [Website and launch film (Cloudflare Pages)](site/README.md)
 
 Open `design-gpt/index.html` in a browser. This repository currently contains a design prototype and specification, with sample file data and no native backend implementation.
 

@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="graphite">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rivet: every file, fastened in one place</title>
+<meta name="description" content="Rivet is a native, offline file manager for Windows: tabs, up to four panes, archives, downloads, search, transfers, preview and storage in one window, with the Explorer habits you already have.">
+<meta name="theme-color" content="#151715">
+<meta property="og:title" content="Rivet: every file, fastened in one place">
+<meta property="og:description" content="A native, offline file manager for Windows. Explorer habits kept. Everything else fastened in.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/Satoshi-Variable.woff2" as="font" type="font/woff2" crossorigin>
+<script>try{const t=localStorage.getItem('rivet-launch-theme');if(t)document.documentElement.dataset.theme=t}catch{}</script>
+<link rel="stylesheet" href="launch.css">
+<script src="launch.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top" id="top">
+  <a class="brand" href="#hero" aria-label="Rivet, back to top">
+    <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="20" fill="var(--lime)"/><path d="M19 16h14c10 0 16 5 16 13 0 6-3 10-8 12l10 12H38L27 39v14h-8zm8 9v7h7c4 0 6-1 6-4s-2-4-6-4h-7z" fill="var(--on-lime)"/></svg>
+    <span>Rivet</span>
+  </a>
+  <nav aria-label="Sections">
+    <a href="#habits">Habits</a>
+    <a href="#story">Workspace</a>
+    <a href="#suite">Suite</a>
+    <a href="#refusals">Principles</a>
+    <a href="#film">Film</a>
+  </nav>
+  <div class="top-actions">
+    <button class="theme-btn" type="button" aria-label="Change theme" popovertarget="themes">
+      <span class="swatch" aria-hidden="true"></span><span class="theme-name">Graphite</span>
+    </button>
+    <div id="themes" popover class="theme-pop" aria-label="Theme">
+      <button data-set-theme="graphite" aria-pressed="true">Graphite</button>
+      <button data-set-theme="daylight" aria-pressed="false">Daylight</button>
+      <button data-set-theme="oled" aria-pressed="false">OLED</button>
+      <button data-set-theme="contrast" aria-pressed="false">High contrast</button>
+    </div>
+    <a class="btn small primary magnetic" href="https://github.com/jeelnadaa/rivet/releases/latest" data-download><svg class="dl-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 20h16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Download</a>
+  </div>
+  <div class="progress" aria-hidden="true"><i></i></div>
+</header>
+
+<main id="main">
+
+<!-- 1 · HERO ------------------------------------------------------------ -->
+<section class="hero" id="hero" aria-labelledby="hero-title">
+  <div class="hero-field" aria-hidden="true"></div>
+  <p class="kicker">File manager for Windows 11 and 10</p>
+  <h1 id="hero-title" class="sr-only">Rivet</h1>
+  <svg class="wordmark" viewBox="-20 -20 540 190" aria-hidden="true">
+    <g class="plates">
+      <path class="pl" pathLength="1" d="M13 140V13h47a33 33 0 0 1 0 66H13"/>
+      <path class="pl" pathLength="1" d="M52 79l44 61"/>
+      <path class="pl" pathLength="1" d="M133 0v140"/>
+      <path class="pl" pathLength="1" d="M168 0l45 140 45-140"/>
+      <path class="pl" pathLength="1" d="M360 13h-67v114h67"/>
+      <path class="pl" pathLength="1" d="M293 70h53"/>
+      <path class="pl" pathLength="1" d="M388 13h104"/>
+      <path class="pl" pathLength="1" d="M440 13v127"/>
+    </g>
+    <g class="rivets"></g>
+  </svg>
+  <p class="hero-line" data-weightfield>Every file. Fastened in one&nbsp;place.</p>
+  <p class="hero-sub">Tabs, up to four panes, archives, downloads, search, transfers, preview and storage: one native window that keeps every Explorer habit you already have.</p>
+  <div class="hero-cta">
+    <a class="btn primary big magnetic" href="https://github.com/jeelnadaa/rivet/releases/latest" data-download><svg class="dl-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 20h16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Download for Windows</a>
+    <a class="btn ghost big magnetic" href="#film">Watch the film</a>
+  </div>
+  <p class="hero-note">Downloads the latest release from GitHub. <a href="https://github.com/jeelnadaa/rivet/releases">All releases and notes</a></p>
+  <div class="scroll-cue" aria-hidden="true"><span></span></div>
+</section>
+
+<!-- 2 · SHORTCUT BELTS -------------------------------------------------- -->
+<section class="belts" aria-label="Keyboard shortcuts Rivet keeps">
+  <div class="belt" data-dir="1"><div class="belt-track">
+    <span><kbd>Ctrl</kbd><kbd>C</kbd></span><b>Copy</b><span><kbd>F2</kbd></span><b>Rename</b><span><kbd>Alt</kbd><kbd>↑</kbd></span><b>Up a level</b><span><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>N</kbd></span><b>New folder</b><span><kbd>Ctrl</kbd><kbd>L</kbd></span><b>Address</b><span><kbd>F5</kbd></span><b>Refresh</b><span><kbd>Ctrl</kbd><kbd>T</kbd></span><b>New tab</b><span><kbd>Alt</kbd><kbd>Enter</kbd></span><b>Properties</b>
+  </div></div>
+  <div class="belt" data-dir="-1"><div class="belt-track">
+    <b>Paste</b><span><kbd>Ctrl</kbd><kbd>V</kbd></span><b>Select all</b><span><kbd>Ctrl</kbd><kbd>A</kbd></span><b>Undo</b><span><kbd>Ctrl</kbd><kbd>Z</kbd></span><b>Back</b><span><kbd>Alt</kbd><kbd>←</kbd></span><b>Recycle</b><span><kbd>Del</kbd></span><b>Close tab</b><span><kbd>Ctrl</kbd><kbd>W</kbd></span><b>Reopen tab</b><span><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>T</kbd></span><b>Search</b><span><kbd>Ctrl</kbd><kbd>E</kbd></span>
+  </div></div>
+</section>
+
+<!-- 3 · HABITS ---------------------------------------------------------- -->
+<section class="habits" id="habits" aria-labelledby="habits-title">
+  <p class="eyebrow">01 · Habits kept</p>
+  <h2 id="habits-title" class="mega" data-scrollweight>
+    <span>Your</span> <span>hands</span> <span>already</span> <span>know</span> <span>Rivet.</span>
+  </h2>
+  <div class="habit-grid">
+    <article class="habit reveal">
+      <div class="habit-art art-marquee" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><b></b></div>
+      <h3>Drag a rectangle from empty space</h3>
+      <p>It scrolls at the edges and keeps what slid out of view. Shift adds, Ctrl toggles, Escape puts it back.</p>
+    </article>
+    <article class="habit reveal">
+      <div class="habit-art art-rename" aria-hidden="true"><span>Moodboard</span><em>_final</em><i></i></div>
+      <h3>Click a name twice, slowly</h3>
+      <p>Inline rename, as in Explorer. Tab moves to the next name. Turn it off in Settings if you never use it.</p>
+    </article>
+    <article class="habit reveal">
+      <div class="habit-art art-spring" aria-hidden="true"><div class="tabbar"><i></i><i class="hot"></i><i></i></div><b></b></div>
+      <h3>Hover a tab mid-drag</h3>
+      <p>It springs open, so you can drop into another tab, another pane or another Rivet window.</p>
+    </article>
+    <article class="habit reveal">
+      <div class="habit-art art-menu" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <h3>Right-click anywhere</h3>
+      <p>Menus open at the pointer and slide only as far as they must to stay on screen. Never cut off.</p>
+    </article>
+  </div>
+</section>
+
+<!-- 4 · PINNED STORY ---------------------------------------------------- -->
+<section class="story" id="story" aria-labelledby="story-title">
+  <div class="story-pin">
+    <div class="story-copy">
+      <p class="eyebrow">02 · One window</p>
+      <h2 id="story-title" class="story-h">
+        <span class="sh" data-step="0">One window.</span>
+        <span class="sh" data-step="1">Split it in two.</span>
+        <span class="sh" data-step="2">Then in four.</span>
+        <span class="sh" data-step="3">Select like Explorer.</span>
+        <span class="sh" data-step="4">Drag across panes.</span>
+        <span class="sh" data-step="5">Watch it land.</span>
+      </h2>
+      <ol class="story-steps" aria-label="What the scene shows">
+        <li>A Rivet window opens on Design projects.</li>
+        <li>A second pane opens beside it with its own path.</li>
+        <li>Four panes, each with its own folder and selection.</li>
+        <li>A selection rectangle picks three files.</li>
+        <li>The files are dragged from one pane to another.</li>
+        <li>The transfer shows in the queue with its own progress.</li>
+      </ol>
+    </div>
+    <div class="win" aria-hidden="true">
+      <div class="win-title"><span class="dot"></span><span class="dot"></span><span class="dot"></span><div class="win-tabs"><i class="on">Design projects</i><i>Downloads</i><i>Client work</i></div></div>
+      <div class="win-body">
+        <div class="win-side"><b></b><i></i><i class="on"></i><i></i><i></i><i></i><hr><i></i><i></i></div>
+        <div class="panes">
+          <div class="pane p1"><div class="pane-path">Design projects</div><div class="cards">
+            <div class="fold" style="--f:#cfb5e8"><span></span></div><div class="fold" style="--f:#a9c7d6"><span></span></div><div class="fold" style="--f:#c3d5a0"><span></span></div><div class="fold" style="--f:#e7bd89"><span></span></div></div>
+            <div class="rows"><i class="r sel-t"></i><i class="r sel-t"></i><i class="r sel-t"></i><i class="r"></i><i class="r"></i></div>
+            <div class="marq"></div>
+          </div>
+          <div class="pane p2"><div class="pane-path">Client work</div><div class="rows"><i class="r"></i><i class="r"></i><i class="r"></i><i class="r land"></i><i class="r land"></i><i class="r land"></i></div></div>
+          <div class="pane p3"><div class="pane-path">Exports</div><div class="cards small"><div class="fold" style="--f:#a9c7d6"><span></span></div><div class="fold" style="--f:#cfb5e8"><span></span></div></div></div>
+          <div class="pane p4"><div class="pane-path">Archive.zip</div><div class="rows"><i class="r z"></i><i class="r z"></i><i class="r z"></i></div></div>
+          <div class="ghost-stack"><i></i><i></i><i></i><b>3</b></div>
+        </div>
+      </div>
+      <div class="win-job"><span>Copying 3 items to Client work</span><div class="bar"><i></i></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 5 · SUITE ----------------------------------------------------------- -->
+<section class="suite" id="suite" aria-labelledby="suite-title">
+  <p class="eyebrow">03 · Fastened in</p>
+  <h2 id="suite-title" class="mega split-in" data-split>Eight tools. One&nbsp;rivet.</h2>
+  <p class="lede">The jobs you used to open separate apps for live inside the same window, with the same keys and the same queue.</p>
+  <div class="suite-grid">
+    <article class="mod tilt" style="--c:#cfb5e8"><div class="mg mg-files" aria-hidden="true"><i></i><i></i><i></i><i></i></div><h3>Files</h3><p>Tabs, up to four panes, eight view modes, Quick access.</p></article>
+    <article class="mod tilt" style="--c:#e7bd89"><div class="mg mg-zip" aria-hidden="true"><i></i><b></b></div><h3>Archives</h3><p>Browse, extract and create archives with traversal and size checks.</p></article>
+    <article class="mod tilt" style="--c:#a9c7d6"><div class="mg mg-down" aria-hidden="true"><i></i><b></b></div><h3>Downloads</h3><p>A queue you can pause, resume and retry. Nothing runs by itself.</p></article>
+    <article class="mod tilt" style="--c:#c3d5a0"><div class="mg mg-search" aria-hidden="true"><i></i><b></b></div><h3>Search</h3><p>A local index of names and content. No cloud, no guessing.</p></article>
+    <article class="mod tilt" style="--c:#d5f28a"><div class="mg mg-queue" aria-hidden="true"><i></i><i></i><i></i></div><h3>Transfers</h3><p>Every copy and move in one queue, with conflicts asked once.</p></article>
+    <article class="mod tilt" style="--c:#e7b4c5"><div class="mg mg-eye" aria-hidden="true"><i></i></div><h3>Preview</h3><p>Space opens a quick look. Nothing is executed to show it.</p></article>
+    <article class="mod tilt" style="--c:#a0d7dc"><div class="mg mg-tree" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><h3>Storage</h3><p>A treemap of what fills a drive, with exact cleanup paths.</p></article>
+    <article class="mod tilt" style="--c:#c6b9ec"><div class="mg mg-sync" aria-hidden="true"><i></i></div><h3>Sync</h3><p>Folder pairs you set up yourself, previewed before they run.</p></article>
+  </div>
+</section>
+
+<!-- 6 · PLAYGROUND ------------------------------------------------------ -->
+<section class="play" aria-labelledby="play-title">
+  <div class="play-copy">
+    <p class="eyebrow">04 · Try it</p>
+    <h2 id="play-title" class="big">Drop a file on a folder.</h2>
+    <p>Drag a file chip onto any folder. Hold it there and the folder springs open, the way Rivet does it. Keyboard: focus a chip, press Space to pick it up, Tab to a folder, Space to drop.</p>
+    <p class="play-log" role="status" aria-live="polite">Nothing moved yet.</p>
+    <button class="btn ghost small" type="button" data-play-reset>Put everything back</button>
+  </div>
+  <div class="play-board">
+    <div class="play-folders">
+      <button class="pf" type="button" style="--f:#cfb5e8" data-name="Design projects"><span class="pf-art"><i></i><b></b></span><span class="pf-name">Design projects</span><span class="pf-count">0 dropped</span></button>
+      <button class="pf" type="button" style="--f:#a9c7d6" data-name="Client work"><span class="pf-art"><i></i><b></b></span><span class="pf-name">Client work</span><span class="pf-count">0 dropped</span></button>
+      <button class="pf" type="button" style="--f:#c3d5a0" data-name="Exports"><span class="pf-art"><i></i><b></b></span><span class="pf-name">Exports</span><span class="pf-count">0 dropped</span></button>
+    </div>
+    <div class="play-files">
+      <button class="chip-file" type="button" data-file="Moodboard.fig"><span class="badge fig">FIG</span>Moodboard.fig</button>
+      <button class="chip-file" type="button" data-file="Hero.svg"><span class="badge svg">SVG</span>Hero.svg</button>
+      <button class="chip-file" type="button" data-file="Brief.pdf"><span class="badge pdf">PDF</span>Brief.pdf</button>
+      <button class="chip-file" type="button" data-file="Assets.zip"><span class="badge zip">ZIP</span>Assets.zip</button>
+      <button class="chip-file" type="button" data-file="Teaser.mp4"><span class="badge mp4">MP4</span>Teaser.mp4</button>
+    </div>
+  </div>
+</section>
+
+<!-- 7 · REFUSALS -------------------------------------------------------- -->
+<section class="refusals" id="refusals" aria-labelledby="ref-title">
+  <p class="eyebrow">05 · What it will never do</p>
+  <h2 id="ref-title" class="sr-only">What Rivet will never do</h2>
+  <ul class="no-list">
+    <li><span class="no">No</span> <span class="what">AI.</span><small>No models, no embeddings, no cloud inference.</small></li>
+    <li><span class="no">No</span> <span class="what">telemetry.</span><small>No tracking SDKs, no analytics beacons.</small></li>
+    <li><span class="no">No</span> <span class="what">accounts.</span><small>Every core feature works signed out and offline.</small></li>
+    <li><span class="no">No</span> <span class="what">ads.</span><small>Not in the app, not in a menu, not later.</small></li>
+    <li><span class="no">No</span> <span class="what">surprises.</span><small>Nothing installs, runs or deletes without your review.</small></li>
+  </ul>
+</section>
+
+<!-- 8 · THEMES ---------------------------------------------------------- -->
+<section class="themes" aria-labelledby="themes-title">
+  <h2 id="themes-title" class="big">Four looks. Same muscle memory.</h2>
+  <div class="theme-row" role="group" aria-label="Choose a theme for this page">
+    <button class="th" data-set-theme="graphite" style="--a:#1d1f1d;--b:#d5f28a"><i></i>Graphite</button>
+    <button class="th" data-set-theme="daylight" style="--a:#f5f5ef;--b:#465e20"><i></i>Daylight</button>
+    <button class="th" data-set-theme="oled" style="--a:#000;--b:#d5f28a"><i></i>OLED</button>
+    <button class="th" data-set-theme="contrast" style="--a:#000;--b:#ffff00"><i></i>High contrast</button>
+  </div>
+</section>
+
+<!-- 9 · FILM ------------------------------------------------------------ -->
+<section class="film" id="film" aria-labelledby="film-title">
+  <p class="eyebrow">06 · The film</p>
+  <h2 id="film-title" class="big">Forty seconds. Fastened.</h2>
+  <div class="film-frame">
+    <video id="launch-film" playsinline preload="metadata" poster="film/poster.jpg" controls>
+      <source src="film/rivet-launch-16x9.mp4" type="video/mp4">
+      <track kind="captions" src="film/rivet-launch.vtt" srclang="en" label="English" default>
+    </video>
+  </div>
+  <p class="film-note">Nothing plays until you press play. Captions describe every on-screen line.</p>
+</section>
+
+<!-- 10 · FINALE --------------------------------------------------------- -->
+<section class="finale" aria-labelledby="fin-title">
+  <h2 id="fin-title" class="finale-word" data-weightfield>Fasten everything.</h2>
+  <div class="hero-cta">
+    <a class="btn primary big magnetic" href="https://github.com/jeelnadaa/rivet/releases/latest" data-download><svg class="dl-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 20h16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Download for Windows</a>
+    <a class="btn ghost big magnetic" href="https://github.com/jeelnadaa/rivet">View on GitHub</a>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div><strong>Rivet</strong> · a file manager for Windows 11 and Windows 10 22H2. <a href="https://github.com/jeelnadaa/rivet">Source on GitHub</a> · <a href="https://github.com/jeelnadaa/rivet/releases/latest">Latest release</a></div>
+  <div>Satoshi by Indian Type Foundry (ITF FFL). Folder art, lettering, film and score are original to this project. Sample files are fictional.</div>
+  <a href="#hero">Back to top ↑</a>
+</footer>
+
+<div class="cursor" aria-hidden="true"><i></i></div>
+</body>
+</html>

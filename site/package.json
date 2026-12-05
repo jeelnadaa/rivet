@@ -1,0 +1,16 @@
+{
+  "name": "rivet-site",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Rivet landing page, deployed as a static Cloudflare Pages site",
+  "scripts": {
+    "fonts": "python tools/copy_font.py",
+    "predev": "python tools/copy_font.py",
+    "dev": "wrangler pages dev",
+    "predeploy": "python tools/copy_font.py",
+    "deploy": "wrangler pages deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}

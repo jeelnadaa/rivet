@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rivet launch film: Fastened</title>
+<style>
+@font-face{font-family:"Satoshi";src:url("fonts/Satoshi-Variable.woff2") format("woff2");font-weight:300 900;font-display:block}
+:root{--g:#151715;--g2:#1d1f1d;--panel:#242624;--line:#3a3d37;--text:#f2f3ed;--muted:#afb3a8;--faint:#7d8477;--lime:#d5f28a;--on:#23291a;--lav:#c6b9ec;
+  --f1:#cfb5e8;--f2:#a9c7d6;--f3:#c3d5a0;--f4:#e7bd89}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#000;overflow:hidden}
+#stage{position:relative;overflow:hidden;background:var(--g);color:var(--text);font-family:"Satoshi",sans-serif}
+#cam{position:absolute;inset:0;transform-origin:50% 50%}
+.scene{position:absolute;inset:0;visibility:hidden;overflow:hidden;background:var(--g)}
+.a{position:absolute}
+.ctr{left:0;right:0;text-align:center}
+.w{display:inline-block;white-space:pre;will-change:transform}
+.lt{display:inline-block;white-space:pre}
+.grid-bg{position:absolute;inset:-20%;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);opacity:.35}
+.dot{color:var(--lime)}
+.fold{position:absolute;width:var(--s);height:calc(var(--s) * .76)}
+.fold i{position:absolute;border-radius:calc(var(--s) * .06)}
+.fold .b{inset:0;background:color-mix(in srgb,var(--c) 60%,#222)}
+.fold .b::before{content:"";position:absolute;top:-10%;left:0;width:46%;height:16%;border-radius:8px 12px 0 0;background:inherit}
+.fold .p{left:12%;right:12%;top:4%;bottom:22%;background:#eeede3;transform:rotate(5deg)}
+.fold .f{inset:16% -2% -2%;background:linear-gradient(155deg,color-mix(in srgb,var(--c) 85%,#fff),var(--c));transform:skewX(-7deg);box-shadow:inset 0 2px 2px #fff8,0 18px 40px #0007}
+svg.mark{overflow:visible}
+svg.mark path{fill:none;stroke:var(--text);stroke-width:26;stroke-linejoin:miter}
+svg.mark .rv{fill:var(--lime)}
+svg.mark .hole{fill:var(--g)}
+svg.mark .ring{fill:none;stroke:var(--lime);stroke-width:2}
+.win{position:absolute;border-radius:22px;overflow:hidden;background:#111;box-shadow:0 60px 140px #000c,0 0 0 1px #3a3d37;transform-origin:50% 50%}
+.win img{display:block;width:100%;height:100%;object-fit:cover;object-position:0 0}
+.key{position:absolute;display:flex;gap:.25em;font-weight:800}
+.key b{display:inline-grid;place-items:center;min-width:1.5em;height:1.5em;padding:0 .35em;border-radius:.22em;background:var(--lime);color:var(--on);border:1px solid #9fb35e;box-shadow:0 .16em 0 #7d8f42,0 .5em 1em #0008;font-family:Consolas,"Courier New",monospace;font-weight:700}
+.marq{position:absolute;border:3px solid var(--lime);background:rgba(213,242,138,.16);border-radius:4px}
+.tag{font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--lime)}
+.split-line{position:absolute;background:var(--lime)}
+.ghost{position:absolute;display:grid;gap:8px}
+.ghost i{display:block;height:34px;border-radius:8px;background:#343e29;border:2px solid var(--lime);box-shadow:0 20px 40px #0009}
+.ghost b{position:absolute;right:-18px;top:-20px;width:44px;height:44px;border-radius:50%;background:var(--lime);color:var(--on);display:grid;place-items:center;font-size:24px}
+.no-row{position:absolute;left:0;right:0;display:flex;align-items:baseline;justify-content:center;gap:.28em;font-weight:860;letter-spacing:-.055em;line-height:1}
+.no-row .n{color:var(--lime);display:inline-block}
+.no-row .x{position:relative;display:inline-block}
+.no-row .x i{position:absolute;left:-3%;right:-3%;top:52%;height:.09em;background:var(--lime);transform-origin:0 50%}
+#rivet{position:absolute;border-radius:50%;background:var(--lime);box-shadow:0 0 0 0 transparent}
+#rivet::after{content:"";position:absolute;inset:34%;border-radius:50%;background:var(--g)}
+#ring,#ring2{position:absolute;border-radius:50%;border:solid var(--lime)}
+#grain{position:absolute;inset:-50%;opacity:.05;pointer-events:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/></filter><rect width='200' height='200' filter='url(%23n)'/></svg>")}
+#vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 80% 75% at 50% 50%,transparent 55%,#0008)}
+</style>
+</head>
+<body>
+<div id="stage"><div id="cam"></div><div id="rivet"></div><div id="ring"></div><div id="ring2"></div><div id="vig"></div><div id="grain"></div></div>
+<script src="techniques.js"></script>
+<script>
+/* ===================================================== engine */
+const Q = new URLSearchParams(location.search), W = +Q.get('w') || 1920, H = +Q.get('h') || 1080, PORT = H > W;
+const stage = document.getElementById('stage'), cam = document.getElementById('cam');
+stage.style.width = W + 'px'; stage.style.height = H + 'px';
+const U = Math.min(W, H) / 1080;
+const { clamp, P, eOut, eIO, rand } = DENTFX;
+let TL;
+const eIn = x => Math.pow(clamp(x), 3);
+const spring = (dt, f = 2.2, z = .35) => dt <= 0 ? 0 : 1 - Math.exp(-z * f * 2 * Math.PI * dt) * Math.cos(f * Math.sqrt(1 - z * z) * 2 * Math.PI * dt);
+const fall = (dt, g = 5200) => dt <= 0 ? 0 : .5 * g * dt * dt;
+const lerp = (a, b, k) => a + (b - a) * k;
+const tf = (el, s) => { el.style.transform = s; };
+const op = (el, o) => { el.style.opacity = o; };
+const $ = h => { const d = document.createElement('div'); d.innerHTML = h.trim(); return d.firstElementChild; };
+// layout per ratio (portrait is its own composition, inside the 9:16 safe zone)
+const L = PORT
+  ? { hook: 210, hookY: H * .34, step: 330, mark: W * .86, markY: H * .40, tag: 104, win: { w: W * 1.55, x: -W * .05, y: H * .40 }, key: 74, keyY: H * .62, giant: 300, no: 128, noGap: 150, noY: H * .17, fin: 150, sub: 44 }
+  : { hook: 230, hookY: H * .34, step: 250, mark: W * .66, markY: H * .30, tag: 104, win: { w: W * .8, x: W * .1, y: H * .2 }, key: 84, keyY: H * .74, giant: 420, no: 150, noGap: 172, noY: H * .1, fin: 230, sub: 46 };
+const px = v => (v * U).toFixed(1) + 'px';
+
+/* ===================================================== shared pieces */
+const NS = 'http://www.w3.org/2000/svg';
+const PLATES = ['M13 140V13h47a33 33 0 0 1 0 66H13', 'M52 79l44 61', 'M133 0v140', 'M168 0l45 140 45-140', 'M360 13h-67v114h67', 'M293 70h53', 'M388 13h104', 'M440 13v127'];
+const RIVETS = [[13,13],[60,13],[13,79],[13,134],[90,134],[133,8],[133,132],[172,10],[213,132],[254,10],[293,13],[354,13],[340,70],[293,127],[354,127],[394,13],[486,13],[440,132]];
+function markSVG(width) {
+  const s = document.createElementNS(NS, 'svg');
+  s.setAttribute('class', 'mark'); s.setAttribute('viewBox', '-20 -20 540 190');
+  s.style.width = width + 'px'; s.style.height = (width * 190 / 540) + 'px';
+  s.innerHTML = PLATES.map(d => `<path pathLength="1" d="${d}" stroke-dasharray="1 1"/>`).join('') +
+    RIVETS.map(([x, y]) => `<g><circle class="ring" cx="${x}" cy="${y}" r="6"/><circle class="rv" cx="${x}" cy="${y}" r="8"/><circle class="hole" cx="${x}" cy="${y}" r="2.6"/></g>`).join('');
+  return s;
+}
+function drawMark(svg, t, start, { plate = .11, draw = .55, rivetAt = null, rstep = .045 } = {}) {
+  [...svg.querySelectorAll('path')].forEach((p, i) => p.style.strokeDashoffset = 1 - eOut(P(t, start + i * plate, draw)));
+  const r0 = rivetAt ?? start + PLATES.length * plate + .2;
+  [...svg.querySelectorAll('g')].forEach((g, i) => {
+    const dt = t - (r0 + i * rstep), k = spring(dt, 3.2, .42);
+    const [x, y] = RIVETS[i];
+    g.querySelector('.rv').setAttribute('r', (8 * (dt <= 0 ? 0 : lerp(2.4, 1, k))).toFixed(2));
+    g.querySelector('.hole').setAttribute('r', (2.6 * (dt <= 0 ? 0 : 1)).toFixed(2));
+    const rk = P(t, r0 + i * rstep, .7), ring = g.querySelector('.ring');
+    ring.setAttribute('r', (6 + 34 * eOut(rk)).toFixed(1)); ring.style.opacity = rk > 0 && rk < 1 ? 1 - rk : 0;
+  });
+}
+function folderEl(c, size) {
+  const f = $(`<div class="fold" style="--c:${c};--s:${size}px"><i class="b"></i><i class="p"></i><i class="f"></i></div>`);
+  return f;
+}
+function splitWords(el) { // wraps each letter for physics
+  const words = [...el.querySelectorAll('.w')];
+  words.forEach(w => { const txt = w.textContent; w.textContent = ''; [...txt].forEach(c => { const s = document.createElement('span'); s.className = 'lt'; s.textContent = c; w.append(s); }); });
+}
+const scenes = [];
+function scene(html = '') { const el = $(`<div class="scene">${html}</div>`); cam.append(el); scenes.push(el); return el; }
+const SHOTS = {};
+function shot(name) { const i = new Image(); i.src = `shots/${name}.png`; SHOTS[name] = i; return i; }
+
+/* ===================================================== S1 hook (0–4): Every file / folder / drive, then scatter */
+const s1 = scene(`<div class="grid-bg"></div>`);
+const PAIRS = [['Every', 'file'], ['Every', 'folder'], ['Every', 'drive']];
+const s1pairs = PAIRS.map(([a, b], k) => {
+  const el = $(`<div class="a ctr" data-overlap-ok style="top:0;font-size:${px(L.hook)};line-height:.9;letter-spacing:-.055em">
+     <span class="w" style="font-weight:300;color:var(--muted)">${a}</span>${PORT ? '<br>' : ''}<span class="w" style="font-weight:900;margin-left:${PORT ? 0 : .22}em">${b}<span class="dot">.</span></span></div>`);
+  s1.append(el); return el;
+});
+s1pairs.forEach(splitWords);
+
+/* ===================================================== S2 (4–8): folders rain, rivet pins them, wordmark */
+const s2 = scene(`<div class="grid-bg"></div>`);
+const COLS = ['var(--f1)', 'var(--f2)', 'var(--f3)', 'var(--f4)'];
+const R2 = rand(11);
+const FCOUNT = 28, gCols = PORT ? 4 : 7, gRows = Math.ceil(FCOUNT / gCols);
+const s2folds = Array.from({ length: FCOUNT }, (_, i) => {
+  const size = (PORT ? 150 : 170) * U * (.75 + R2() * .5);
+  const el = folderEl(COLS[i % 4], size); s2.append(el);
+  const gx = i % gCols, gy = Math.floor(i / gCols);
+  const cell = { w: W / gCols, h: H / gRows };
+  return { el, size, x: R2() * (W - size), floor: H * (.45 + R2() * .5) - size * .76, drop: 4.0 + R2() * 1.3, r0: (R2() - .5) * 120, r1: (R2() - .5) * 50,
+    gx: gx * cell.w + cell.w / 2 - size * .3, gy: gy * cell.h + cell.h / 2 - size * .23, delay: (Math.abs(gx - gCols / 2) + Math.abs(gy - gRows / 2)) * .035 };
+});
+const s2word = $(`<div class="a ctr" style="top:${(PORT ? H * .2 : H * .12)}px;font-size:${px(L.giant * .62)};font-weight:900;letter-spacing:-.06em;color:transparent;-webkit-text-stroke:${2 * U}px var(--faint)">Scattered.</div>`);
+s2.prepend(s2word);
+const s2dim = $(`<div class="a" style="inset:0;background:var(--g)"></div>`); s2.append(s2dim);
+const s2mark = markSVG(L.mark); s2mark.classList.add('a'); s2mark.style.left = (W - L.mark) / 2 + 'px'; s2mark.style.top = L.markY + 'px'; s2.append(s2mark);
+const s2tag = $(`<div class="a ctr tag" style="top:${L.markY + L.mark * .42}px;font-size:${px(30)}">File manager for Windows</div>`); s2.append(s2tag);
+
+/* ===================================================== S3 (8–10): tagline, weight wave */
+const s3 = scene(`<div class="grid-bg"></div>`);
+const s3a = $(`<div class="a ctr" style="top:${PORT ? H * .3 : H * .26}px;font-size:${px(L.tag * 1.25)};letter-spacing:-.05em;line-height:.95"><span class="w">Every file.</span></div>`);
+const s3b = $(`<div class="a ctr" data-overlap-ok style="top:${PORT ? H * .44 : H * .46}px;font-size:${px(L.tag * (PORT ? .92 : 1.25))};letter-spacing:-.05em;line-height:.95"><span class="w" style="color:var(--lime)">Fastened</span>${PORT ? '<br>' : ' '}<span class="w">in one place.</span></div>`);
+s3.append(s3a, s3b);
+
+/* ===================================================== S4 (10–16): real UI, keys, selection */
+const s4 = scene(`<div class="grid-bg"></div>`);
+const winW = L.win.w, winH = winW * 1200 / 1920;
+const s4win = $(`<div class="win" style="width:${winW}px;height:${winH}px;left:${L.win.x}px;top:${L.win.y}px"></div>`);
+s4win.append(shot('files-dark'));
+const s4marq = $(`<div class="marq"></div>`); s4win.append(s4marq);
+s4.append(s4win);
+const s4h = $(`<div class="a" data-overlap-ok style="left:${PORT ? W * .08 : W * .07}px;top:${PORT ? H * .16 : H * .06}px;font-size:${px(PORT ? 104 : 96)};font-weight:860;letter-spacing:-.05em;line-height:.95"><span class="w">Explorer habits,</span><br><span class="w" style="color:var(--lime)">kept.</span></div>`);
+s4.append(s4h);
+const KEYS = [[['Ctrl', 'C'], 'Copy'], [['F2'], 'Rename'], [['Alt', '↑'], 'Up a level'], [['Ctrl', 'Shift', 'N'], 'New folder']];
+const s4keys = KEYS.map(([ks, label], i) => {
+  const el = $(`<div class="a ctr" style="top:${L.keyY}px;font-size:${px(L.key)}"><div class="key" style="position:relative;display:inline-flex">${ks.map(k => `<b>${k}</b>`).join('')}</div><div style="font-size:.5em;font-weight:700;margin-top:.5em;color:var(--text)">${label}</div></div>`);
+  s4.append(el); return el;
+});
+const s4sel = $(`<div class="a" data-overlap-ok style="${PORT ? `left:${W * .08}px` : `right:${W * .07}px`};top:${PORT ? H * .14 : H * .06}px;text-align:${PORT ? 'left' : 'right'};font-size:${px(PORT ? 96 : 88)};font-weight:860;letter-spacing:-.05em;line-height:.95"><span class="w">Select like</span><br><span class="w" style="color:var(--lime)">Explorer.</span></div>`);
+s4.append(s4sel);
+
+/* ===================================================== S5 (16–20): one, two, four panes */
+const s5 = scene(`<div class="grid-bg"></div>`);
+const s5win = $(`<div class="win" style="width:${winW}px;height:${winH}px;left:${L.win.x}px;top:${L.win.y}px"></div>`);
+const s5imgs = ['files-dark', 'panes2-dark', 'panes4-dark'].map(n => { const i = shot(n); i.style.position = 'absolute'; i.style.inset = 0; s5win.append(i); return i; });
+const s5line = $(`<div class="split-line"></div>`); s5win.append(s5line);
+const s5ghost = $(`<div class="ghost" style="width:${winW * .2}px"><i></i><i></i><i></i><b>3</b></div>`); s5win.append(s5ghost);
+s5.append(s5win);
+const s5words = [['One window.', 16.0], ['Two panes.', 16.5], ['Four.', 17.5], ['Drag across all of them.', 18.5]].map(([txt, at]) => {
+  const el = $(`<div class="a" style="left:${PORT ? W * .08 : W * .07}px;top:${PORT ? H * .14 : H * .06}px;font-size:${px(txt === 'Four.' ? (PORT ? 200 : 170) : (PORT ? 92 : 100))};font-weight:880;letter-spacing:-.055em;line-height:.95;max-width:${PORT ? W * .84 : W * .8}px"><span class="w">${txt}</span></div>`);
+  s5.append(el); return { el, at };
+});
+
+/* ===================================================== S6 (20–28): the suite, one second each */
+const SUITE = [['ARCHIVES', 'archives-dark', 'var(--f4)'], ['DOWNLOADS', 'downloads-dark', 'var(--f2)'], ['SEARCH', 'search-dark', 'var(--f3)'], ['TRANSFERS', 'operations-dark', 'var(--lime)'],
+  ['STORAGE', 'storage-dark', '#a0d7dc'], ['SYNC', 'sync-dark', 'var(--lav)'], ['SETTINGS', 'settings-dark', '#e7b4c5'], ['ONE WINDOW', 'grid-dark', 'var(--lime)']];
+const s6 = scene();
+const s6items = SUITE.map(([word, img, c], i) => {
+  const wrap = $(`<div class="a" style="inset:0;background:${c}"></div>`);
+  const giant = $(`<div class="a" style="top:${PORT ? H * .14 : H * .02}px;left:0;white-space:nowrap;font-size:${px(L.giant)};font-weight:900;letter-spacing:-.065em;line-height:.8;color:#151715" data-crop>${word} ${word} ${word}</div>`);
+  const ww = PORT ? W * .9 : W * .56, wh = ww * 1200 / 1920;
+  const win = $(`<div class="win" style="width:${ww}px;height:${wh}px;left:${(W - ww) / 2}px;top:${PORT ? H * .38 : H * .3}px"></div>`); win.append(shot(img));
+  const lab = $(`<div class="a" style="left:${PORT ? W * .08 : W * .05}px;top:${PORT ? H * .73 : H * .86}px;font-size:${px(34)};font-weight:800;color:#151715;letter-spacing:.02em">${String(i + 1).padStart(2, '0')} / 08</div>`);
+  wrap.append(giant, win, lab); s6.append(wrap);
+  return { wrap, giant, win, lab };
+});
+
+/* ===================================================== S7 (28–33): what it will never do */
+const s7 = scene();
+const s7bg = $(`<div class="a" style="inset:0"></div>`); s7.append(s7bg);
+const NOS = [['No', 'AI.'], ['No', 'telemetry.'], ['No', 'accounts.'], ['No', 'ads.']];
+const s7rows = NOS.map(([n, x], i) => {
+  const el = $(`<div class="no-row" data-overlap-ok style="top:${L.noY + i * L.noGap * U * (PORT ? 1.25 : 1)}px;font-size:${px(L.no)}"><span class="n">${n}</span><span class="x">${x}<i></i></span></div>`);
+  s7.append(el); return el;
+});
+const s7off = $(`<div class="a ctr" style="top:${L.noY + 4 * L.noGap * U * (PORT ? 1.25 : 1) + 10 * U}px;font-size:${px(L.no * .62)};font-weight:860;letter-spacing:-.05em"><span class="w">Works offline.</span></div>`); s7.append(s7off);
+
+/* ===================================================== S8 (33–35): Fasten everything. */
+const s8 = scene(`<div class="grid-bg"></div>`);
+const s8w = $(`<div class="a ctr" data-overlap-ok style="top:${PORT ? H * .3 : H * .28}px;font-size:${px(L.fin)};letter-spacing:-.06em;line-height:.88"><span class="w">Fasten</span><br><span class="w">everything<span class="dot">.</span></span></div>`);
+s8.append(s8w);
+
+/* ===================================================== S9 (35–40): end card */
+const s9 = scene(`<div class="grid-bg"></div>`);
+const s9mark = markSVG(L.mark); s9mark.classList.add('a'); s9mark.style.left = (W - L.mark) / 2 + 'px'; s9mark.style.top = (PORT ? H * .3 : H * .22) + 'px'; s9.append(s9mark);
+const s9a = $(`<div class="a ctr" style="top:${(PORT ? H * .3 : H * .22) + L.mark * .41}px;font-size:${px(L.sub * 1.3)};font-weight:700;letter-spacing:-.02em">A file manager for Windows.</div>`);
+const s9b = $(`<div class="a ctr tag" style="line-height:1.6;top:${(PORT ? H * .3 : H * .22) + L.mark * .41 + 92 * U}px;font-size:${px(28)}">Download${PORT ? '<br>' : ' · '}github.com/jeelnadaa/rivet</div>`);
+s9.append(s9a, s9b);
+const s9folds = [0, 1, 2, 3].map(i => { const f = folderEl(COLS[i], 120 * U); s9.append(f); return f; });
+
+/* ===================================================== transitions: the rivet punch */
+const rivetEl = document.getElementById('rivet'), ringEl = document.getElementById('ring'), ring2El = document.getElementById('ring2');
+const R = Math.hypot(W, H);
+function punch(t) {
+  rivetEl.style.opacity = 0; ringEl.style.opacity = 0; ring2El.style.opacity = 0;
+  TL.scenes.forEach((c, i) => {
+    const [ox, oy] = i === 0 ? [.5, PORT ? .62 : .72] : TL.origins[i], x = ox * W, y = oy * H;
+    if (t < c - .2 || t > c + .9) return;
+    // the rivet drops in, lands on the cut, then the head sinks
+    const dk = t < c ? eIn(P(t, c - .2, .2)) : 1;
+    const sink = t >= c ? 1 - eOut(P(t, c + .12, .3)) : 1;
+    const size = 120 * U * (t < c ? lerp(3.5, 1, dk) : 1 + .25 * Math.exp(-(t - c) * 14)) * sink;
+    rivetEl.style.width = rivetEl.style.height = size + 'px';
+    rivetEl.style.left = x - size / 2 + 'px'; rivetEl.style.top = y - size / 2 + 'px';
+    rivetEl.style.opacity = sink > .02 ? clamp(dk * 3) : 0;
+    [[ringEl, 0, 1], [ring2El, .08, .7]].forEach(([el, d, g]) => {
+      const k = P(t, c + d, .75); if (k <= 0 || k >= 1) return;
+      const r = (60 + R * (i === 0 ? .32 : .6) * g * eOut(k)) * U;
+      el.style.width = el.style.height = 2 * r + 'px'; el.style.left = x - r + 'px'; el.style.top = y - r + 'px';
+      el.style.borderWidth = (22 * (1 - k) * U + 1) + 'px'; el.style.opacity = 1 - k;
+    });
+  });
+}
+
+/* ===================================================== render(t) */
+function render(t) {
+  const cut = TL.scenes, end = TL.duration;
+  const idx = cut.findLastIndex(s => t >= s);
+  scenes.forEach((el, i) => {
+    const start = cut[i], next = cut[i + 1] ?? end;
+    const revealing = i === idx, outgoing = i === idx - 1 && t < cut[idx] + .55;
+    el.style.visibility = revealing || outgoing ? 'visible' : 'hidden';
+    el.style.zIndex = revealing ? 2 : 1;
+    if (revealing && i > 0) {
+      const [ox, oy] = TL.origins[i], k = eOut(P(t, start, .55));
+      el.style.clipPath = k < 1 ? `circle(${(k * R).toFixed(1)}px at ${ox * W}px ${oy * H}px)` : 'none';
+    } else el.style.clipPath = 'none';
+  });
+  DENTFX.livingFrame(cam, t, { push: .01, drift: 5 * U, rot: .12, period: 13 });
+  document.querySelectorAll('.grid-bg').forEach(g => g.style.transform = `translate(${(-t * 18 * U) % (120 * U)}px,${(-t * 9 * U) % (120 * U)}px)`);
+  document.querySelectorAll('.grid-bg').forEach(g => g.style.backgroundSize = `${120 * U}px ${120 * U}px`);
+  const vis = i => scenes[i].style.visibility === 'visible';
+
+  /* S1 */
+  if (vis(0)) {
+    s1pairs.forEach((el, k) => {
+      const sk = k === 0 ? -.12 : k;
+      const [a, b] = el.querySelectorAll('.w');
+      const ka = spring(t - sk, 2.8, .42), kb = spring(t - (sk + .5), 3, .4);
+      let push = 0; for (let j = k + 1; j < 3; j++) push += spring(t - j, 2.4, .55);
+      const y = L.hookY - push * L.step * U;
+      tf(el, `translate(0,${y}px) scale(${Math.max(.2, 1 - (PORT ? .5 : .38) * push)})`); el.style.top = 0; op(el, t < sk ? 0 : clamp(1 - (PORT ? .45 : .32) * push));
+      tf(a, `scale(${lerp(2.2, 1, ka)}) translateY(${(1 - ka) * -40 * U}px)`); op(a, t < sk ? 0 : clamp(ka * 3));
+      tf(b, `scale(${lerp(.2, 1, kb)},${lerp(2.4, 1, kb)})`); op(b, t < sk + .5 ? 0 : 1);
+      b.style.fontVariationSettings = `"wght" ${Math.round(lerp(300, 900, eOut(P(t, sk + .5, .35))))}`;
+      // scatter: every letter falls with its own spin
+      const r = rand(40 + k);
+      el.querySelectorAll('.lt').forEach(s => {
+        const dx = (r() - .5) * 900 * U, rot = (r() - .5) * 720, d = r() * .25, dt = t - 3.0 - d;
+        s.style.transform = dt > 0 ? `translate(${dx * dt}px,${fall(dt, 3600 * U) - 300 * U * dt}px) rotate(${rot * dt}deg)` : '';
+      });
+    });
+  }
+  /* S2 */
+  if (vis(1)) {
+    const st = cut[1];
+    s2word.style.transform = `scaleX(${lerp(.6, 1.15, eOut(P(t, st, 2)))})`; op(s2word, t < 6 ? eOut(P(t, st + .3, .6)) : 1 - eOut(P(t, 6, .3)));
+    s2folds.forEach(f => {
+      const dt = t - f.drop, y0 = -f.size * 1.5;
+      let y = Math.min(f.floor, y0 + fall(dt, 5600 * U));
+      const tLand = Math.sqrt(2 * (f.floor - y0) / (5600 * U));
+      if (dt > tLand) { const b = dt - tLand, v = .5 * 5600 * U * tLand * .32; y = f.floor - Math.max(0, v * b - .5 * 5600 * U * b * b); }
+      let x = f.x, r = dt > 0 ? lerp(f.r0, f.r1, eOut(dt / tLand)) : f.r0, s = 1;
+      const k = spring(t - 6 - f.delay, 1.8, .55); // the rivet pins them into order
+      x = lerp(x, f.gx, k); y = lerp(y, f.gy, k); r = lerp(r, 0, k); s = lerp(1, .6, k);
+      tf(f.el, `translate(${x}px,${y}px) rotate(${r}deg) scale(${s})`); op(f.el, dt > 0 ? 1 : 0);
+    });
+    op(s2dim, .78 * eOut(P(t, 6.05, .5)));
+    drawMark(s2mark, t, 6.05, { plate: .1, draw: .45, rivetAt: 7.0, rstep: .036 });
+    tf(s2mark, `translateY(${t >= 7 ? Math.sin(Math.min(1, (t - 7) * 3) * Math.PI * 3) * 8 * U * Math.exp(-(t - 7) * 4) : 0}px) scale(${lerp(1.08, 1, eOut(P(t, 6.05, 1.6)))})`);
+    op(s2tag, eOut(P(t, 7.5, .4))); tf(s2tag, `translateY(${(1 - eOut(P(t, 7.5, .4))) * 30 * U}px)`);
+    s2tag.style.letterSpacing = lerp(.6, .18, eOut(P(t, 7.5, .6))) + 'em';
+  }
+  /* S3 */
+  if (vis(2)) {
+    const st = cut[2];
+    const ka = spring(t - st - .05, 2.4, .45), kb = spring(t - st - .5, 2.4, .45);
+    tf(s3a, `translateY(${(1 - ka) * 120 * U}px)`); op(s3a, clamp(ka * 2));
+    s3a.querySelector('.w').style.fontVariationSettings = `"wght" ${Math.round(lerp(900, 380, eIO(P(t, st + .2, 1.2))))}`;
+    s3b.querySelectorAll('.w').forEach((w, i) => {
+      const k = spring(t - st - .5 - i * .25, 2.6, .4);
+      tf(w, `translateY(${(1 - k) * 160 * U}px) scaleY(${lerp(1.8, 1, k)})`); op(w, t < st + .5 + i * .25 ? 0 : 1);
+      w.style.fontVariationSettings = `"wght" ${Math.round(lerp(300, 880, eOut(P(t, st + .55 + i * .25, .5))))}`;
+    });
+    tf(s3, `scale(${lerp(1, .92, eIn(P(t, 9.4, .6)))})`);
+  }
+  /* S4 */
+  if (vis(3)) {
+    const st = cut[3], k = spring(t - st, 1.3, .62);
+    tf(s4win, `perspective(${2400 * U}px) rotateX(${lerp(42, 6, k)}deg) rotateY(${lerp(-26, -8, k)}deg) rotateZ(${lerp(8, 0, k)}deg) scale(${lerp(.55, 1, k) * (1 + (t - st) * .012)}) translateY(${(1 - k) * 300 * U}px)`);
+    op(s4win, clamp((t - st) * 5));
+    s4h.querySelectorAll('.w').forEach((w, i) => { const kk = spring(t - st - .45 - i * .2, 2.6, .45); tf(w, `translateX(${(1 - kk) * -260 * U}px) skewX(${(1 - kk) * -18}deg)`); op(w, t < st + .45 + i * .2 ? 0 : 1); });
+    op(s4h, 1 - eOut(P(t, 13.85, .3)));
+    s4keys.forEach((el, i) => {
+      const at = 12 + i * .5, kk = spring(t - at, 3, .42), out = eIn(P(t, at + .45, .12));
+      const press = Math.exp(-Math.max(0, t - at - .05) * 18) * (t > at + .05 ? 1 : 0);
+      tf(el, `translateY(${(1 - kk) * -220 * U + press * 10 * U - out * 40 * U}px) scale(${lerp(1.7, 1, kk) * (1 - press * .06)}) rotate(${(1 - kk) * (i % 2 ? 10 : -10)}deg)`);
+      op(el, t < at || t > at + .57 ? 0 : 1 - out);
+    });
+    // marquee selection over the real rows (image coords: rows 400..720 of 1200)
+    const mk = eIO(P(t, 14.05, .8));
+    const sx = .2 * winW, sy = 380 / 1200 * winH;
+    s4marq.style.left = sx + 'px'; s4marq.style.top = sy + 'px';
+    s4marq.style.width = mk * .42 * winW + 'px'; s4marq.style.height = mk * (330 / 1200) * winH + 'px';
+    op(s4marq, t > 14.05 && t < 15.9 ? 1 : 0);
+    s4sel.querySelectorAll('.w').forEach((w, i) => { const kk = spring(t - 14.3 - i * .2, 2.6, .45); tf(w, `translateX(${(1 - kk) * 260 * U}px) skewX(${(1 - kk) * 18}deg)`); op(w, t < 14.3 + i * .2 ? 0 : 1); });
+  }
+  /* S5 */
+  if (vis(4)) {
+    const st = cut[4];
+    tf(s5win, `perspective(${2400 * U}px) rotateX(6deg) rotateY(-8deg) scale(${1 + (t - st) * .02 + (t > 18.5 ? eIO(P(t, 18.5, 1)) * .25 : 0)}) translateX(${t > 18.5 ? -eIO(P(t, 18.5, 1)) * winW * .08 : 0}px)`);
+    const k2 = eOut(P(t, 16.5, .35)), k4 = eOut(P(t, 17.5, .35));
+    op(s5imgs[1], k2); s5imgs[1].style.clipPath = `inset(0 0 0 ${(1 - k2) * 100}%)`;
+    op(s5imgs[2], k4); s5imgs[2].style.clipPath = `inset(${(1 - k4) * 100}% 0 0 0)`;
+    // the lime split line slams down the middle, then across
+    const lv = P(t, 16.4, .14), lh = P(t, 17.4, .14);
+    s5line.style.left = (t < 17.4 ? winW * .58 : winW * .135) + 'px';
+    s5line.style.top = (t < 17.4 ? 0 : winH * .82) + 'px';
+    s5line.style.width = (t < 17.4 ? 6 * U : winW * .69 * eOut(lh)) + 'px';
+    s5line.style.height = (t < 17.4 ? winH * eOut(lv) : 6 * U) + 'px';
+    op(s5line, (t > 16.4 && t < 16.9) || (t > 17.4 && t < 17.9) ? 1 : 0);
+    // a 3-item drag travels from one pane to another
+    const g = eIO(P(t, 18.7, 1.0));
+    s5ghost.style.left = lerp(winW * .2, winW * .58, g) + 'px';
+    s5ghost.style.top = lerp(winH * .4, winH * .5, g) - Math.sin(g * Math.PI) * winH * .12 + 'px';
+    tf(s5ghost, `rotate(${Math.sin(g * Math.PI) * 6}deg)`); op(s5ghost, t > 18.6 && t < 19.85 ? 1 : 0);
+    s5words.forEach(({ el, at }, i) => {
+      const next = s5words[i + 1]?.at ?? 20.2, kk = spring(t - at, 3, .42), out = eIn(P(t, next - .08, .08));
+      tf(el, `scale(${lerp(2.4, 1, kk)}) translateY(${-out * 60 * U}px)`); el.style.transformOrigin = '0 0';
+      op(el, t < at || t >= next ? 0 : 1 - out);
+      el.querySelector('.w').style.fontVariationSettings = `"wght" ${Math.round(lerp(300, 880, eOut(P(t, at, .3))))}`;
+    });
+  }
+  /* S6 */
+  if (vis(5)) {
+    s6items.forEach((it, i) => {
+      const at = 20 + i, on = t >= at && t < at + 1;
+      it.wrap.style.visibility = on || (i === 0 && t < 20) ? 'visible' : 'hidden';
+      if (!on) return;
+      const k = spring(t - at, 2.6, .5), dir = i % 2 ? 1 : -1;
+      tf(it.win, `perspective(${2000 * U}px) rotateY(${(1 - k) * 70 * dir}deg) rotateZ(${(1 - k) * -6 * dir}deg) translateX(${(1 - k) * 500 * U * dir}px) scale(${lerp(.8, 1, k) * (1 + (t - at) * .05)})`);
+      it.giant.style.transform = `translateX(${-(t - at) * 520 * U - (i % 2 ? 300 * U : 0)}px)`;
+      it.giant.style.fontVariationSettings = `"wght" ${Math.round(lerp(900, 380, eIO(P(t, at, 1))))}`;
+      tf(it.lab, `translateY(${(1 - eOut(P(t, at + .1, .3))) * 30 * U}px)`);
+    });
+  }
+  /* S7 */
+  if (vis(6)) {
+    const st = cut[6], n = clamp(Math.floor(t - st), 0, 4);
+    const inv = n % 2 === 1 && n < 4; // alternate graphite / lime every second (well under 3 flashes per second)
+    s7bg.style.background = inv ? 'var(--lime)' : 'var(--g)';
+    s7rows.forEach((el, i) => {
+      const at = st + i, kk = spring(t - at, 3.2, .38), stamp = spring(t - at, 3.6, .3);
+      const nEl = el.querySelector('.n'), x = el.querySelector('.x'), strike = el.querySelector('i');
+      op(el, t < at ? 0 : 1);
+      tf(nEl, `scale(${lerp(3, 1, stamp)}) rotate(${(1 - stamp) * -16}deg)`);
+      tf(x, `translateX(${(1 - kk) * 240 * U}px)`);
+      tf(strike, `scaleX(${eOut(P(t, at + .25, .3))})`);
+      const cur = i === n;
+      el.style.color = inv ? 'var(--on)' : 'var(--text)';
+      nEl.style.color = inv ? 'var(--on)' : 'var(--lime)'; strike.style.background = inv ? 'var(--on)' : 'var(--lime)';
+      el.style.opacity = t < at ? 0 : (cur || n === 4 ? 1 : .38);
+    });
+    const ko = spring(t - (st + 4), 2.8, .45);
+    tf(s7off, `scale(${lerp(.4, 1, ko)})`); op(s7off, t < st + 4 ? 0 : 1);
+    s7off.querySelector('.w').style.fontVariationSettings = `"wght" ${Math.round(lerp(300, 860, eOut(P(t, st + 4, .4))))}`;
+  }
+  /* S8 */
+  if (vis(7)) {
+    const st = cut[7];
+    s8w.querySelectorAll('.w').forEach((w, i) => {
+      const k = spring(t - st - i * .3, 2.4, .45);
+      tf(w, `translateY(${(1 - k) * 200 * U}px) scale(${lerp(.6, 1, k)})`); op(w, t < st + i * .3 ? 0 : 1);
+    });
+    DENTFX.axisWave(s8w.querySelectorAll('.w')[1], t, { start: st + .4, speed: 1.1, wMin: 320, wMax: 900, dMin: 100, dMax: 100, spread: .09 });
+    DENTFX.axisWave(s8w.querySelectorAll('.w')[0], t, { start: st + .1, speed: 1.1, wMin: 320, wMax: 900, dMin: 100, dMax: 100, spread: .12 });
+    tf(s8w, `scale(${1 + (t - st) * .04})`);
+  }
+  /* S9 */
+  if (vis(8)) {
+    const st = cut[8];
+    drawMark(s9mark, t, st + .02, { plate: .07, draw: .35, rivetAt: st + .8, rstep: .028 });
+    tf(s9mark, `scale(${lerp(1.12, 1, eOut(P(t, st, 2)))})`);
+    op(s9a, eOut(P(t, st + 1.2, .5))); tf(s9a, `translateY(${(1 - eOut(P(t, st + 1.2, .5))) * 30 * U}px)`);
+    op(s9b, eOut(P(t, st + 1.5, .5))); s9b.style.letterSpacing = lerp(.5, .18, eOut(P(t, st + 1.5, .8))) + 'em';
+    const pos = PORT ? [[.08, .14], [.74, .16], [.06, .7], [.76, .68]] : [[.06, .12], [.84, .1], [.08, .72], [.85, .7]];
+    s9folds.forEach((f, i) => {
+      const k = spring(t - st - .3 - i * .08, 1.8, .5), [fx, fy] = pos[i];
+      tf(f, `translate(${fx * W}px,${fy * H + Math.sin(t * 1.4 + i) * 10 * U}px) rotate(${(1 - k) * 90 + (i % 2 ? 8 : -8)}deg) scale(${k})`);
+    });
+  }
+  punch(t);
+}
+
+(async () => {
+  TL = await (await fetch('timeline.json')).json();
+  const miss = await DENTFX.loadFonts(['300 1em "Satoshi"', '900 1em "Satoshi"']);
+  if (miss.length) console.warn('fonts missing', miss);
+  await Promise.all(Object.values(SHOTS).map(i => i.decode().catch(() => {})));
+  window.render = render; render(+Q.get('t') || 0); window.READY = true;
+})();
+</script>
+</body>
+</html>
