@@ -156,7 +156,7 @@ impl View {
     }
 
     /// Compute item rectangles (content coordinates) for the given viewport size.
-    pub fn relayout(&mut self, w: f32, h: f32, compact: bool, group_label: &dyn Fn(&Item) -> String) {
+    pub fn relayout(&mut self, w: f32, h: f32, density: i8, group_label: &dyn Fn(&Item) -> String) {
         self.layout_w = w;
         self.layout_h = h;
         self.dirty = false;
@@ -165,7 +165,7 @@ impl View {
         let mode = self.fv.mode;
         let grouped = self.fv.group != GroupBy::None || self.virtual_page;
         self.horizontal = mode == ViewMode::List && !grouped;
-        let (cw, ch) = cell_size(mode, compact, w, self.details_width());
+        let (cw, ch) = cell_size(mode, density, w, self.details_width());
         let n = self.order.len();
         self.positions.reserve(n);
         if self.horizontal {
@@ -343,11 +343,18 @@ impl View {
     }
 }
 
-pub fn cell_size(mode: ViewMode, compact: bool, w: f32, details_w: f32) -> (f32, f32) {
+/// Cell size for a view mode. `density` is -1 compact, 0 standard, 1 touch (44 px rows, the
+/// minimum comfortable touch target).
+pub fn cell_size(mode: ViewMode, density: i8, w: f32, details_w: f32) -> (f32, f32) {
+    let row = |c: f32, n: f32, t: f32| match density {
+        d if d < 0 => c,
+        0 => n,
+        _ => t,
+    };
     match mode {
-        ViewMode::Details => (details_w, if compact { 26.0 } else { 32.0 }),
-        ViewMode::List => (260.0, if compact { 24.0 } else { 28.0 }),
-        ViewMode::SmallIcons => (230.0, if compact { 24.0 } else { 28.0 }),
+        ViewMode::Details => (details_w, row(26.0, 32.0, 44.0)),
+        ViewMode::List => (260.0, row(24.0, 28.0, 40.0)),
+        ViewMode::SmallIcons => (230.0, row(24.0, 28.0, 40.0)),
         ViewMode::Content => ((w - 2.0 * PAD).max(300.0), 68.0),
         ViewMode::Tiles => (300.0, 76.0),
         ViewMode::MediumIcons => (108.0, 124.0),

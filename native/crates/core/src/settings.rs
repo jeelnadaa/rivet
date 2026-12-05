@@ -194,6 +194,11 @@ pub struct Settings {
     pub ui_scale: f32,
     pub radius: f32,
     pub search_subfolders: bool,
+    pub use_search_index: bool,
+    /// 0 follows the Windows display language, 1 left to right, 2 right to left.
+    pub layout_direction: u8,
+    /// Larger rows and targets for touch screens.
+    pub touch_mode: bool,
     pub max_parallel_jobs: u32,
 }
 
@@ -212,7 +217,7 @@ impl Default for Settings {
             show_status_bar: true,
             show_command_bar: true,
             compact_rows: false,
-            expand_to_current: false,
+            expand_to_current: true,
             folders_first: true,
             confirm_recycle: false,
             single_click_open: false,
@@ -239,6 +244,9 @@ impl Default for Settings {
             ui_scale: 1.0,
             radius: 12.0,
             search_subfolders: true,
+            use_search_index: true,
+            layout_direction: 0,
+            touch_mode: false,
             max_parallel_jobs: 2,
         }
     }

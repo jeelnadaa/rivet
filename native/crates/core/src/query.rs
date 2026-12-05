@@ -157,6 +157,25 @@ impl Query {
         self.terms.is_empty()
     }
 
+    /// Plain words (no wildcards), for handing to a full-text index.
+    pub fn words(&self) -> Vec<String> {
+        self.terms.iter().filter_map(|t| match t {
+            Term::Word(w) if !w.contains('*') && !w.contains('?') => Some(w.clone()),
+            _ => None,
+        }).collect()
+    }
+
+    /// True when the query has wildcard words an index can't take.
+    pub fn has_wildcards(&self) -> bool {
+        self.terms.iter().any(|t| matches!(t, Term::Word(w) if w.contains('*') || w.contains('?')))
+    }
+
+    /// Every term except plain words: an index match on contents is still a match.
+    pub fn matches_filters(&self, item: &Item, now: u64) -> bool {
+        let words: Vec<&Term> = self.terms.iter().filter(|t| !matches!(t, Term::Word(w) if !w.contains('*') && !w.contains('?'))).collect();
+        Query { terms: words.into_iter().cloned().collect(), errors: Vec::new() }.matches(item, now)
+    }
+
     pub fn matches(&self, item: &Item, now: u64) -> bool {
         let name = item.name.to_lowercase();
         self.terms.iter().all(|t| match t {

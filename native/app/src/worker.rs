@@ -69,14 +69,6 @@ pub enum IconKey {
     Thumb(String, u32),
 }
 
-impl IconKey {
-    pub fn size(&self) -> u32 {
-        match self {
-            IconKey::Ext(_, s) | IconKey::Own(_, s) | IconKey::Thumb(_, s) => *s,
-        }
-    }
-}
-
 struct Queue {
     stack: Mutex<Vec<IconKey>>,
     cv: Condvar,

@@ -9,6 +9,7 @@ pub mod dnd;
 pub mod fileop;
 pub mod fs;
 pub mod icons;
+pub mod index;
 pub mod menu;
 pub mod search;
 pub mod shell;

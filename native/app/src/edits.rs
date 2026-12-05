@@ -163,6 +163,7 @@ pub fn select(h: HWND, start: i32, end: i32) {
 
 /// Place the control at a DIP rect and show it (the caller passes the DPI scale).
 pub fn place(h: HWND, x: f32, y: f32, w: f32, hgt: f32, scale: f32) {
+    let x = crate::gfx::mirror_rect(crate::gfx::Rect::new(x, y, w, hgt)).x;
     unsafe {
         let mut r = windows::Win32::Foundation::RECT::default();
         let _ = GetWindowRect(h, &mut r);

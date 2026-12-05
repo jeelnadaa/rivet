@@ -6,6 +6,7 @@
 //! resolved against the live `App` on each call. Calls arrive on the UI thread
 //! (`ProviderOptions_UseComThreading`). Anything that changes state is posted back to the window
 //! as `WM_APP_UIA`, so it never runs inside a UIA callback.
+#![allow(non_upper_case_globals)] // UIA_* ids are matched as patterns
 
 use crate::app::{App, Hit};
 use crate::input::Button;
@@ -93,7 +94,6 @@ fn is_control(h: &Hit) -> bool {
             | Hit::Group(..)
             | Hit::Overlay
             | Hit::Checkbox(..)
-            | Hit::OverlayButton(_)
     )
 }
 
@@ -234,7 +234,6 @@ fn hit_name(app: &App, h: &Hit, hwnd: HWND) -> String {
         Hit::ToastClose => "Dismiss".into(),
         Hit::OverlayItem(k) => app.overlay.as_ref().and_then(|o| o.items.get(*k)).map(|i| i.0.clone()).unwrap_or_default(),
         Hit::OverlayClose => "Close".into(),
-        Hit::InspectorTab(b) => if *b { "Preview" } else { "Details" }.into(),
         Hit::Retry => "Try again".into(),
         Hit::OpenInExplorer => "Open in File Explorer".into(),
         other => format!("{other:?}"),
@@ -499,7 +498,8 @@ impl IRawElementProviderFragment_Impl for Node_Impl {
             }
             let p0 = a.to_screen(r.x, r.y);
             let p1 = a.to_screen(r.x + r.w, r.y + r.h);
-            Some(UiaRect { left: p0.x as f64, top: p0.y as f64, width: (p1.x - p0.x) as f64, height: (p1.y - p0.y) as f64 })
+            // Right-to-left layouts swap the corners.
+            Some(UiaRect { left: p0.x.min(p1.x) as f64, top: p0.y as f64, width: (p1.x - p0.x).abs() as f64, height: (p1.y - p0.y) as f64 })
         })
     }
 
@@ -538,7 +538,7 @@ impl IRawElementProviderFragmentRoot_Impl for Node_Impl {
                 let _ = ScreenToClient(hwnd, &mut pt);
             }
             let s = a.gfx.dpi / 96.0;
-            let (cx, cy) = (pt.x as f32 / s, pt.y as f32 / s);
+            let (cx, cy) = (crate::gfx::unmirror_x(pt.x as f32 / s), pt.y as f32 / s);
             for (p, pr) in a.pane_rects.iter().enumerate() {
                 if pr.contains(cx, cy) {
                     let v = a.views.get(&a.key_for_pane(p))?;

@@ -27,7 +27,6 @@ pub mod g {
     pub const MIN: u32 = 0xE921;
     pub const MAX: u32 = 0xE922;
     pub const RESTORE: u32 = 0xE923;
-    pub const NEW_FOLDER: u32 = 0xE8F4;
     pub const CUT: u32 = 0xE8C6;
     pub const COPY: u32 = 0xE8C8;
     pub const PASTE: u32 = 0xE77F;
@@ -208,6 +207,7 @@ impl App {
 
     pub fn paint(&mut self) {
         self.hits.clear();
+        crate::gfx::set_mirror(if self.is_rtl() { Some(self.w) } else { None });
         let p = self.pal;
         self.gfx.clear(p.workspace);
         let (w, h) = (self.w, self.h);
@@ -600,7 +600,7 @@ impl App {
     fn paint_view(&mut self, pane: usize, r: Rect) {
         let key = self.key_for_pane(pane);
         let p = self.pal;
-        let compact = self.settings.compact_rows;
+        let compact = self.density();
         let Some(v) = self.views.get_mut(&key) else { return };
         if v.dirty || (v.layout_w - r.w).abs() > 0.5 || (v.layout_h - r.h).abs() > 0.5 {
             let (vp, gb) = (v.virtual_page, v.fv.group);
@@ -923,27 +923,36 @@ impl App {
         let Some(v) = self.view() else { return };
         let n = v.order.len();
         let sel = v.sel.count();
-        let mut t = format::items(n);
+        // Separate segments, laid out one after another, so each keeps its own reading order.
+        let mut parts = vec![format::items(n)];
         if sel > 0 {
             let items = v.selected_items();
             let files: Vec<&&Item> = items.iter().filter(|i| !i.is_container()).collect();
             let bytes: u64 = files.iter().filter_map(|i| i.size).sum();
-            t.push_str(&format!("    {} selected", format::items(sel)));
+            parts.push(format!("{} selected", format::items(sel)));
             if !files.is_empty() {
-                t.push_str(&format!("  {}", format::size_short(bytes)));
+                parts.push(format::size_short(bytes));
             }
         }
         if let Some(s) = &v.search {
             if s.running {
-                t.push_str(&format!("    Searching {} folders…", s.folders));
+                parts.push(format!("Searching {} folders…", s.folders));
             }
         }
         let busy = self.jobs.iter().filter(|j| j.finished.is_none()).count();
         if busy > 0 {
-            t.push_str(&format!("    {} running", if busy == 1 { "1 job".to_string() } else { format!("{busy} jobs") }));
+            parts.push(format!("{} running", if busy == 1 { "1 job".to_string() } else { format!("{busy} jobs") }));
         }
         let mode = v.fv.mode;
-        self.gfx.text(&t, Rect::new(r.x + 14.0, r.y, r.w - 110.0, r.h), Font::Small, p.text2, Align::Left);
+        let mut x = r.x + 14.0;
+        for t in parts {
+            let w = self.gfx.measure(&t, Font::Small) + 2.0;
+            if x + w > r.r() - 110.0 {
+                break;
+            }
+            self.gfx.text(&t, Rect::new(x, r.y, w, r.h), Font::Small, p.text2, Align::Left);
+            x += w + 22.0;
+        }
         for (i, (m, gl)) in [(ViewMode::Details, g::LIST), (ViewMode::LargeIcons, g::TILES)].iter().enumerate() {
             let br = Rect::new(r.r() - 70.0 + i as f32 * 32.0, r.y + 2.0, 28.0, r.h - 4.0);
             if mode == *m {
@@ -1151,10 +1160,10 @@ impl App {
             OverlayKind::Settings => ("Settings", "Click a row or press Enter to change it"),
             OverlayKind::Help => ("Keyboard shortcuts", "Explorer's shortcuts work in Rivet"),
             OverlayKind::SelectPattern => ("Select by pattern", "Wildcards: *.jpg; IMG_??.png  (separate with ;)"),
-            OverlayKind::BatchRename { .. } => ("Batch rename", "Template: Holiday ### or * edited, or find => replace"),
+            OverlayKind::BatchRename => ("Batch rename", "Template: Holiday ### or * edited, or find => replace"),
             OverlayKind::About => ("About Rivet", ""),
         };
-        let has_field = matches!(o.kind, OverlayKind::Palette | OverlayKind::SelectPattern | OverlayKind::BatchRename { .. });
+        let has_field = matches!(o.kind, OverlayKind::Palette | OverlayKind::SelectPattern | OverlayKind::BatchRename);
         let w = 640.0f32.min(self.w - 40.0);
         let h = (self.h - 140.0).min(560.0);
         let r = Rect::new((self.w - w) / 2.0, 90.0, w, h);
@@ -1179,7 +1188,7 @@ impl App {
         let o = self.overlay.as_ref().unwrap();
         let list = Rect::new(r.x + 10.0, y, r.w - 20.0, r.b() - y - 12.0);
         match &o.kind {
-            OverlayKind::BatchRename { .. } => {
+            OverlayKind::BatchRename => {
                 let q = o.query.clone();
                 let rows = self.batch_preview(&q);
                 let mut yy = list.y;

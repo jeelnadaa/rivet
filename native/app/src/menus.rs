@@ -270,6 +270,7 @@ impl App {
 
     pub fn to_screen(&self, x: f32, y: f32) -> POINT {
         let s = self.gfx.dpi / 96.0;
+        let x = crate::gfx::unmirror_x(x);
         let mut p = POINT { x: (x * s) as i32, y: (y * s) as i32 };
         unsafe {
             let _ = windows::Win32::Graphics::Gdi::ClientToScreen(self.hwnd, &mut p);
@@ -310,8 +311,8 @@ impl App {
 
     pub fn open_overlay(&mut self, kind: OverlayKind) {
         self.end_edit(false);
-        let needs_field = matches!(kind, OverlayKind::Palette | OverlayKind::SelectPattern | OverlayKind::BatchRename { .. });
-        let mut o = Overlay { kind, sel: 0, scroll: 0.0, query: String::new(), items: Vec::new() };
+        let needs_field = matches!(kind, OverlayKind::Palette | OverlayKind::SelectPattern | OverlayKind::BatchRename);
+        let mut o = Overlay { kind, sel: 0, query: String::new(), items: Vec::new() };
         self.fill_overlay(&mut o);
         self.overlay = Some(o);
         if needs_field {
@@ -393,12 +394,15 @@ impl App {
             ("Status bar".into(), b(s.show_status_bar)),
             ("Command bar".into(), b(s.show_command_bar)),
             ("Compact rows".into(), b(s.compact_rows)),
+            ("Touch mode (larger rows and targets)".into(), b(s.touch_mode)),
+            ("Layout direction".into(), ["Automatic", "Left to right", "Right to left"][s.layout_direction.min(2) as usize].to_string()),
             ("Open items with a single click".into(), b(s.single_click_open)),
             ("Confirm before moving to the Recycle Bin".into(), b(s.confirm_recycle)),
             ("Expand navigation pane to the open folder".into(), b(s.expand_to_current)),
             ("Show recent folders in Home".into(), b(s.show_recent_in_home)),
             ("Show frequent folders in Home".into(), b(s.show_frequent_in_home)),
             ("Search includes subfolders".into(), b(s.search_subfolders)),
+            ("Use the Windows Search index (searches file contents)".into(), b(s.use_search_index)),
             ("Install updates automatically".into(), b(s.auto_update)),
             ("Include pre-release updates".into(), b(s.update_prerelease)),
             ("Reduce motion".into(), b(s.reduce_motion)),
@@ -410,8 +414,9 @@ impl App {
 
     pub fn activate_setting(&mut self, i: usize) {
         use rivet_core::settings::Theme;
-        match i {
-            0 => {
+        let label = self.settings_rows().get(i).map(|r| r.0.clone()).unwrap_or_default();
+        match label.as_str() {
+            "Theme" => {
                 self.settings.theme = match self.settings.theme {
                     Theme::System => Theme::Graphite,
                     Theme::Graphite => Theme::Daylight,
@@ -421,7 +426,7 @@ impl App {
                 };
                 self.apply_theme();
             }
-            1 => {
+            "Open Rivet to" => {
                 self.settings.start = match self.settings.start {
                     StartLocation::Home => StartLocation::ThisPc,
                     StartLocation::ThisPc => StartLocation::Downloads,
@@ -429,40 +434,48 @@ impl App {
                     StartLocation::LastSession => StartLocation::Home,
                 }
             }
-            2 => self.exec(Cmd::ToggleHidden),
-            3 => self.exec(Cmd::ToggleExtensions),
-            4 => self.exec(Cmd::ToggleProtected),
-            5 => self.settings.show_checkboxes ^= true,
-            6 => self.settings.show_nav_pane ^= true,
-            7 => self.exec(Cmd::ToggleInspector),
-            8 => self.exec(Cmd::TogglePreview),
-            9 => self.settings.show_status_bar ^= true,
-            10 => self.settings.show_command_bar ^= true,
-            11 => {
+            "Show hidden items" => self.exec(Cmd::ToggleHidden),
+            "Show file name extensions" => self.exec(Cmd::ToggleExtensions),
+            "Show protected operating system files" => self.exec(Cmd::ToggleProtected),
+            "Item check boxes" => self.settings.show_checkboxes ^= true,
+            "Navigation pane" => self.settings.show_nav_pane ^= true,
+            "Details pane" => self.exec(Cmd::ToggleInspector),
+            "Preview pane" => self.exec(Cmd::TogglePreview),
+            "Status bar" => self.settings.show_status_bar ^= true,
+            "Command bar" => self.settings.show_command_bar ^= true,
+            "Touch mode (larger rows and targets)" => {
+                self.settings.touch_mode ^= true;
+                for v in self.views.values_mut() {
+                    v.dirty = true;
+                }
+            }
+            "Layout direction" => self.settings.layout_direction = (self.settings.layout_direction + 1) % 3,
+            "Compact rows" => {
                 self.settings.compact_rows ^= true;
                 for v in self.views.values_mut() {
                     v.dirty = true;
                 }
             }
-            12 => self.settings.single_click_open ^= true,
-            13 => self.settings.confirm_recycle ^= true,
-            14 => self.settings.expand_to_current ^= true,
-            15 => self.settings.show_recent_in_home ^= true,
-            16 => self.settings.show_frequent_in_home ^= true,
-            17 => self.settings.search_subfolders ^= true,
-            18 => self.settings.auto_update ^= true,
-            19 => self.settings.update_prerelease ^= true,
-            20 => self.settings.reduce_motion ^= true,
-            21 => {
+            "Open items with a single click" => self.settings.single_click_open ^= true,
+            "Confirm before moving to the Recycle Bin" => self.settings.confirm_recycle ^= true,
+            "Expand navigation pane to the open folder" => self.settings.expand_to_current ^= true,
+            "Show recent folders in Home" => self.settings.show_recent_in_home ^= true,
+            "Show frequent folders in Home" => self.settings.show_frequent_in_home ^= true,
+            "Search includes subfolders" => self.settings.search_subfolders ^= true,
+            "Use the Windows Search index (searches file contents)" => self.settings.use_search_index ^= true,
+            "Install updates automatically" => self.settings.auto_update ^= true,
+            "Include pre-release updates" => self.settings.update_prerelease ^= true,
+            "Reduce motion" => self.settings.reduce_motion ^= true,
+            "Clear recent and frequent folders" => {
                 self.settings.recent_folders.clear();
                 self.settings.frequent.clear();
                 self.toast("Cleared recent and frequent folders", false);
             }
-            22 => {
+            "Reset all folder views" => {
                 self.settings.folder_views.clear();
                 self.toast("Folder views reset", false);
             }
-            23 => self.exec(Cmd::CheckForUpdates),
+            "Check for updates" => self.exec(Cmd::CheckForUpdates),
             _ => {}
         }
         self.settings_dirty = true;
@@ -492,7 +505,8 @@ impl App {
                 match o.items.get(o.sel).map(|i| i.2.clone()) {
                     Some(PaletteAction::Cmd(c)) => self.exec(c),
                     Some(PaletteAction::Go(p)) => self.navigate(&p),
-                    _ => {}
+                    Some(PaletteAction::Setting(i)) => self.activate_setting(i),
+                    None => {}
                 }
             }
             OverlayKind::SelectPattern => {
@@ -512,7 +526,7 @@ impl App {
                 }
                 self.inspector_changed();
             }
-            OverlayKind::BatchRename { .. } => {
+            OverlayKind::BatchRename => {
                 self.end_edit(false);
                 self.apply_batch_rename(&o.query);
             }

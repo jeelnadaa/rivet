@@ -241,7 +241,7 @@ pub fn list_namespace(path: &str) -> windows::core::Result<Vec<Item>> {
     Ok(out)
 }
 
-fn fill_from_props(it: &IShellItem, i: &mut Item) {
+pub(crate) fn fill_from_props(it: &IShellItem, i: &mut Item) {
     // Size, dates and the Recycle Bin's original location through the property system.
     let Ok(i2) = it.cast::<IShellItem2>() else { return };
     unsafe {

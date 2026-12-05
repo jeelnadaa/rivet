@@ -74,8 +74,6 @@ pub enum Hit {
     Overlay,
     OverlayItem(usize),
     OverlayClose,
-    OverlayButton(usize),
-    InspectorTab(bool),
     Retry,
     OpenInExplorer,
     Checkbox(usize, usize),
@@ -96,7 +94,10 @@ pub enum Press {
     ColResize { pane: usize, col: Column, x0: f32, w0: f32 },
     NavResize { x0: f32, w0: f32 },
     InspectorResize { x0: f32, w0: f32 },
-    Tab { index: usize, x0: f32, moved: bool },
+    Tab { index: usize, x0: f32, moved: bool, torn: bool },
+    ColDrag { pane: usize, col: Column, x0: f32, moved: bool },
+    /// A finger on the list: a drag pans, a tap acts as a click.
+    Pan { pane: usize, x0: f32, y0: f32, s0: f32, moved: bool, ctrl: bool, shift: bool },
     Scroll { pane: usize, y0: f32, s0: f32 },
 }
 
@@ -139,14 +140,13 @@ pub enum OverlayKind {
     Settings,
     Help,
     SelectPattern,
-    BatchRename { find: String, replace: String, numbering: bool },
+    BatchRename,
     About,
 }
 
 pub struct Overlay {
     pub kind: OverlayKind,
     pub sel: usize,
-    pub scroll: f32,
     pub query: String,
     pub items: Vec<(String, String, PaletteAction)>,
 }
@@ -248,6 +248,10 @@ pub struct App {
     pub address_rect: Option<Rect>,
     pub rename_rect: Option<Rect>,
     pub field_rect: Option<Rect>,
+    /// Spring-loading while dragging: what the pointer rests on and since when.
+    pub spring: Option<(String, std::time::Instant, bool)>,
+    /// Scroll the tree to the current folder once its node exists.
+    pub nav_reveal: bool,
 }
 
 /// Group heading for an item (virtual pages such as This PC group by their Shell type).
@@ -352,6 +356,8 @@ impl App {
             address_rect: None,
             rename_rect: None,
             field_rect: None,
+            spring: None,
+            nav_reveal: false,
         };
         app.nav_expanded.insert(THIS_PC.to_string());
         app.refresh_drives();
@@ -454,16 +460,37 @@ impl App {
         }
     }
 
-    pub fn group_label(&self, v: &View, i: &Item) -> String {
-        if v.virtual_page {
-            return i.type_name.clone().unwrap_or_default();
+    /// Right-to-left layout: by setting, or following the Windows display language.
+    pub fn is_rtl(&self) -> bool {
+        match self.settings.layout_direction {
+            1 => false,
+            2 => true,
+            _ => {
+                let lang = unsafe { windows::Win32::Globalization::GetUserDefaultUILanguage() } & 0x3FF;
+                matches!(lang, 0x01 | 0x0D | 0x20 | 0x29 | 0x5A | 0x63 | 0x65 | 0x80 | 0x8C | 0x92)
+            }
         }
-        let now = rivet_win::now_filetime();
-        rivet_core::sort::group_label(i, v.fv.group, now, &|x| shell::type_name(x))
+    }
+
+    /// Row density: -1 compact, 0 standard, 1 touch.
+    pub fn density(&self) -> i8 {
+        if self.settings.touch_mode {
+            1
+        } else if self.settings.compact_rows {
+            -1
+        } else {
+            0
+        }
     }
 
     pub fn refresh_drives(&mut self) {
         self.drives = rivet_win::fs::drives();
+    }
+
+    /// Re-list drives on a worker (a dead network mapping can block for seconds), then update
+    /// the tree and This PC.
+    pub fn refresh_drives_later(&self) {
+        worker::spawn("rivet-drives", || post(Msg::Drives(rivet_win::fs::drives())));
     }
 
     // ---------- navigation and loading ----------
@@ -572,10 +599,18 @@ impl App {
         self.set_search_text("");
         if self.settings.expand_to_current {
             let p = self.cur_path();
-            let mut cur = names::parent(&p);
-            while let Some(c) = cur {
-                self.nav_expanded.insert(vk(&c));
-                cur = names::parent(&c);
+            if Self::is_fs_path(&p) {
+                let mut cur = names::parent(&p);
+                while let Some(c) = cur {
+                    self.nav_expanded.insert(vk(&c));
+                    cur = names::parent(&c);
+                }
+                // Drive roots live under This PC unless the folder sits under a pinned folder.
+                let pinned = self.settings.pins.iter().any(|pin| names::is_within(&p, &pin.path));
+                if !pinned {
+                    self.nav_expanded.insert(THIS_PC.to_string());
+                }
+                self.nav_reveal = true;
             }
         }
         self.rebuild_nav();
@@ -855,6 +890,7 @@ impl App {
         let key = self.key();
         let q = q.trim().to_string();
         let recursive = self.settings.search_subfolders;
+        let use_index = self.settings.use_search_index;
         let filter = self.filter();
         let Some(v) = self.views.get_mut(&key) else { return };
         if let Some(s) = &v.search {
@@ -895,7 +931,17 @@ impl App {
         worker::spawn("rivet-search", move || {
             let (tx, rx) = std::sync::mpsc::channel();
             let c2 = cancel.clone();
-            std::thread::spawn(move || rivet_win::search::run(&root, &query, recursive, filter, c2, tx));
+            std::thread::spawn(move || {
+                // Indexed locations answer from the Windows Search index (names and contents),
+                // like Explorer; everything else is walked.
+                if use_index {
+                    let _ = unsafe { windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_MULTITHREADED) };
+                }
+                let done = use_index && rivet_win::index::run(&root, &query, recursive, filter, c2.clone(), tx.clone());
+                if !done {
+                    rivet_win::search::run(&root, &query, recursive, filter, c2, tx);
+                }
+            });
             for ev in rx {
                 post(Msg::Search { token, ev });
             }
@@ -948,11 +994,6 @@ impl App {
     pub fn can_write_here(&self) -> bool {
         let p = self.cur_path();
         Self::is_fs_path(&p) && self.view().map(|v| v.search.is_none() && v.error.is_none()).unwrap_or(false) && !p.to_lowercase().contains(".zip")
-    }
-
-    pub fn exists_in_view(&self, name: &str) -> bool {
-        let p = names::join(&self.cur_path(), name);
-        rivet_win::fs::exists(&p)
     }
 
     // ---------- open ----------
@@ -1478,6 +1519,18 @@ impl App {
         out.push(NavNode { path: shell::NETWORK.into(), label: "Network".into(), depth: 0, expandable: false, expanded: false, icon: NavIcon::Network, section: false });
         out.push(NavNode { path: RECYCLE_BIN.into(), label: "Recycle Bin".into(), depth: 0, expandable: false, expanded: false, icon: NavIcon::Bin, section: false });
         self.nav_nodes = out;
+        if self.nav_reveal {
+            let cur = self.cur_path();
+            if let Some(i) = self.nav_nodes.iter().position(|n| !n.section && n.path.eq_ignore_ascii_case(&cur)) {
+                self.nav_reveal = false;
+                self.nav_focus = i;
+                let y = i as f32 * 30.0;
+                let h = (self.sidebar_rect.h - 16.0).max(60.0);
+                if y < self.nav_scroll || y + 30.0 > self.nav_scroll + h {
+                    self.nav_scroll = (y - h / 3.0).max(0.0);
+                }
+            }
+        }
     }
 
     fn push_tree(&mut self, out: &mut Vec<NavNode>, path: &str, label: String, depth: u32, icon: NavIcon) {
@@ -1753,7 +1806,7 @@ impl App {
                 }
             }
             Rename => self.begin_rename(),
-            BatchRename => self.open_overlay(OverlayKind::BatchRename { find: String::new(), replace: String::new(), numbering: false }),
+            BatchRename => self.open_overlay(OverlayKind::BatchRename),
             Delete => self.delete(false),
             DeletePermanently => self.delete(true),
             Properties => {

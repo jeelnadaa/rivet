@@ -86,12 +86,23 @@ fn build(menu: HMENU, items: &[Entry]) {
 }
 
 /// Show Rivet's own menu at screen point `pt`; returns the chosen id or 0.
+/// Set while the app is laid out right to left: menus open mirrored.
+pub static RTL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn track_flags() -> u32 {
+    let mut f = (TPM_RETURNCMD | TPM_RIGHTBUTTON).0;
+    if RTL.load(std::sync::atomic::Ordering::Relaxed) {
+        f |= TPM_LAYOUTRTL.0 | TPM_RIGHTALIGN.0;
+    }
+    f
+}
+
 pub fn popup(hwnd: HWND, pt: POINT, items: &[Entry]) -> u32 {
     unsafe {
         let Ok(m) = CreatePopupMenu() else { return 0 };
         build(m, items);
         let _ = SetForegroundWindow(hwnd);
-        let id = TrackPopupMenuEx(m, (TPM_RETURNCMD | TPM_RIGHTBUTTON).0, pt.x, pt.y, hwnd, None).0 as u32;
+        let id = TrackPopupMenuEx(m, track_flags(), pt.x, pt.y, hwnd, None).0 as u32;
         let _ = DestroyMenu(m);
         id
     }
@@ -210,7 +221,7 @@ pub fn shell_popup(hwnd: HWND, pt: POINT, paths: &[String], folder: Option<&str>
             ACTIVE.with(|a| *a.borrow_mut() = cm.cast::<IContextMenu2>().ok());
         }
         let _ = SetForegroundWindow(hwnd);
-        let id = TrackPopupMenuEx(m, (TPM_RETURNCMD | TPM_RIGHTBUTTON).0, pt.x, pt.y, hwnd, None).0 as u32;
+        let id = TrackPopupMenuEx(m, track_flags(), pt.x, pt.y, hwnd, None).0 as u32;
         ACTIVE.with(|a| *a.borrow_mut() = None);
         let choice = if id == 0 {
             Choice::None

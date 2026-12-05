@@ -91,7 +91,7 @@ pub fn apply_window_theme(hwnd: HWND, dark: bool) {
             }
             if let Some(f) = GetProcAddress(ux, PCSTR(133 as *const u8)) {
                 let f: AllowDarkModeForWindow = std::mem::transmute(f);
-                f(hwnd, dark.into());
+                let _ = f(hwnd, dark.into());
             }
             if let Some(f) = GetProcAddress(ux, PCSTR(136 as *const u8)) {
                 let f: FlushMenuThemes = std::mem::transmute(f);
@@ -188,22 +188,24 @@ struct DropHost {
 impl rivet_win::dnd::DropHost for DropHost {
     fn folder_at(&self, x: i32, y: i32) -> Option<String> {
         let s = scale(self.hwnd);
-        with_app(|a| a.drop_folder_at(x as f32 / s, y as f32 / s)).flatten()
+        with_app(|a| a.drop_folder_at(gfx::unmirror_x(x as f32 / s), y as f32 / s)).flatten()
     }
     fn hover(&self, folder: Option<&str>, x: i32, y: i32) {
         let s = scale(self.hwnd);
         with_app(|a| {
-            a.mouse = (x as f32 / s, y as f32 / s);
+            a.mouse = (gfx::unmirror_x(x as f32 / s), y as f32 / s);
             let f = folder.map(|f| f.to_string());
             if a.drop_hover != f {
                 a.drop_hover = f;
                 a.invalidate();
             }
+            a.spring_hover(folder.is_some());
         });
     }
     fn dropped(&self, _folder: &str) {
         with_app(|a| {
             a.drop_hover = None;
+            a.spring = None;
             if !App::is_fs_path(&a.cur_path()) {
                 a.refresh();
             }
@@ -255,7 +257,7 @@ fn nc_hit(hwnd: HWND, lp: LPARAM) -> Option<LRESULT> {
         let corner = (16.0 * s) as i32;
         return Some(LRESULT(if p.x < corner { HTTOPLEFT } else if p.x > rc.right - corner { HTTOPRIGHT } else { HTTOP } as isize));
     }
-    let hit = with_app(|a| a.caption_hit(p.x as f32 / s, p.y as f32 / s)).flatten();
+    let hit = with_app(|a| a.caption_hit(gfx::unmirror_x(p.x as f32 / s), p.y as f32 / s)).flatten();
     match hit {
         Some(Hit::Caption) => Some(LRESULT(HTCAPTION as isize)),
         Some(Hit::Max) => Some(LRESULT(HTMAXBUTTON as isize)),
@@ -322,7 +324,7 @@ fn handle(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
     let shift = || key_state(VK_SHIFT);
     let client = |lp: LPARAM| {
         let (x, y) = lp_xy(lp);
-        (x as f32 / s, y as f32 / s)
+        (gfx::unmirror_x(x as f32 / s), y as f32 / s)
     };
     match msg {
         WM_NCCALCSIZE if wp.0 != 0 => unsafe {
@@ -441,6 +443,9 @@ fn handle(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
             }
             let (x, y) = client(lp);
             let (c, sh) = (ctrl(), shift());
+            // Promoted touch input carries the MI_WP_SIGNATURE with the touch bit.
+            let extra = unsafe { GetMessageExtraInfo().0 as u32 };
+            input::TOUCH.store(extra & 0xFFFF_FF80 == 0xFF51_5780, std::sync::atomic::Ordering::Relaxed);
             with_app(|a| a.mouse_down(x, y, Button::Left, c, sh, msg == WM_LBUTTONDBLCLK));
             Some(LRESULT(0))
         }
@@ -486,7 +491,7 @@ fn handle(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
             let delta = ((wp.0 >> 16) & 0xFFFF) as i16 as f32;
             let keys = (wp.0 & 0xFFFF) as u32;
             let (c, sh) = (keys & 0x0008 != 0, keys & 0x0004 != 0);
-            with_app(|a| a.wheel(p.x as f32 / s, p.y as f32 / s, delta, c, sh, msg == WM_MOUSEHWHEEL));
+            with_app(|a| a.wheel(gfx::unmirror_x(p.x as f32 / s), p.y as f32 / s, delta, c, sh, msg == WM_MOUSEHWHEEL));
             Some(LRESULT(0))
         }
         WM_KEYDOWN | WM_SYSKEYDOWN => {
@@ -545,7 +550,7 @@ fn handle(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
             None
         }
         WM_DEVICECHANGE => {
-            with_app(|a| a.refresh_drives());
+            with_app(|a| a.refresh_drives_later());
             None
         }
         WM_CLOSE => {
@@ -659,6 +664,11 @@ fn main() {
             let dpi = GetDpiForSystem() as f32 / 96.0;
             w = (1280.0 * dpi) as i32;
             h = (820.0 * dpi) as i32;
+        }
+        // A torn-out tab opens under the pointer.
+        if let Some((px, py)) = args.iter().find_map(|a| a.strip_prefix("--pos=")).and_then(|v| v.split_once(',')).and_then(|(a, b)| Some((a.parse::<i32>().ok()?, b.parse::<i32>().ok()?))) {
+            (x, y) = (px - w / 5, py - 20);
+            maximize = false;
         }
         let hwnd = CreateWindowExW(WINDOW_EX_STYLE(0), class, w!("Rivet"), WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, x, y, w, h, None, None, Some(hinst.into()), None).expect("window");
         let dpi = GetDpiForWindow(hwnd) as f32;

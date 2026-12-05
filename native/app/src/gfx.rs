@@ -11,6 +11,48 @@ use windows::Win32::Graphics::DirectWrite::*;
 use windows::Win32::Graphics::Dxgi::Common::*;
 use windows_numerics::{Matrix3x2, Vector2};
 
+/// Right-to-left layout: the window width in DIPs when the UI is mirrored, else 0. Drawing is
+/// mirrored with a transform; text and images are drawn un-mirrored at the mirrored position so
+/// they read correctly. Input coordinates are mirrored back with `unmirror_x`.
+static MIRROR_W: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+pub fn set_mirror(w: Option<f32>) {
+    MIRROR_W.store(w.map(f32::to_bits).unwrap_or(0), std::sync::atomic::Ordering::Relaxed);
+    rivet_win::menu::RTL.store(w.is_some(), std::sync::atomic::Ordering::Relaxed);
+}
+
+pub fn mirror_w() -> Option<f32> {
+    match MIRROR_W.load(std::sync::atomic::Ordering::Relaxed) {
+        0 => None,
+        b => Some(f32::from_bits(b)),
+    }
+}
+
+/// Window x (DIPs) -> layout x.
+pub fn unmirror_x(x: f32) -> f32 {
+    match mirror_w() {
+        Some(w) => w - x,
+        None => x,
+    }
+}
+
+/// Layout rectangle -> window rectangle.
+pub fn mirror_rect(r: Rect) -> Rect {
+    match mirror_w() {
+        Some(w) => Rect::new(w - r.x - r.w, r.y, r.w, r.h),
+        None => r,
+    }
+}
+
+const IDENTITY: Matrix3x2 = Matrix3x2 { M11: 1.0, M12: 0.0, M21: 0.0, M22: 1.0, M31: 0.0, M32: 0.0 };
+
+fn base_transform() -> Matrix3x2 {
+    match mirror_w() {
+        Some(w) => Matrix3x2 { M11: -1.0, M12: 0.0, M21: 0.0, M22: 1.0, M31: w, M32: 0.0 },
+        None => IDENTITY,
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Rect {
     pub x: f32,
@@ -181,7 +223,8 @@ impl Gfx {
     }
 
     pub fn format(&mut self, f: Font, align: Align) -> IDWriteTextFormat {
-        let key = (f, align as u8);
+        let rtl = mirror_w().is_some();
+        let key = (f, align as u8 | if rtl { 0x80 } else { 0 });
         if let Some(x) = self.formats.get(&key) {
             return x.clone();
         }
@@ -216,6 +259,9 @@ impl Gfx {
             if let Ok(sign) = self.dw.CreateEllipsisTrimmingSign(&tf) {
                 let t = DWRITE_TRIMMING { granularity: DWRITE_TRIMMING_GRANULARITY_CHARACTER, delimiter: 0, delimiterCount: 0 };
                 let _ = tf.SetTrimming(&t, &sign);
+            }
+            if rtl {
+                let _ = tf.SetReadingDirection(DWRITE_READING_DIRECTION_RIGHT_TO_LEFT);
             }
             self.formats.insert(key, tf.clone());
             tf
@@ -265,8 +311,18 @@ impl Gfx {
         if s.is_empty() || r.w <= 0.0 {
             return;
         }
-        let tf = self.format(f, align);
         let w: Vec<u16> = s.encode_utf16().collect();
+        if mirror_w().is_some() {
+            // Readable text at the mirrored spot; leading/trailing flip with the reading direction.
+            let tf = self.format(f, align);
+            unsafe {
+                self.rt().SetTransform(&IDENTITY);
+                self.rt().DrawText(&w, &tf, &mirror_rect(r).d2d(), self.brush(c), D2D1_DRAW_TEXT_OPTIONS_CLIP, DWRITE_MEASURING_MODE_NATURAL);
+                self.rt().SetTransform(&base_transform());
+            }
+            return;
+        }
+        let tf = self.format(f, align);
         unsafe {
             self.rt().DrawText(&w, &tf, &r.d2d(), self.brush(c), D2D1_DRAW_TEXT_OPTIONS_CLIP, DWRITE_MEASURING_MODE_NATURAL);
         }
@@ -298,9 +354,19 @@ impl Gfx {
     }
 
     /// A Segoe Fluent Icons glyph by code point.
+    /// Icons stay mirrored in right-to-left layouts, so arrows point the reading way.
     pub fn glyph(&mut self, code: u32, r: Rect, f: Font, c: Rgba) {
         let s = char::from_u32(code).map(|c| c.to_string()).unwrap_or_default();
-        self.text(&s, r, f, c, Align::Center);
+        if mirror_w().is_none() {
+            return self.text(&s, r, f, c, Align::Center);
+        }
+        let tf = self.format(f, Align::Center);
+        let w: Vec<u16> = s.encode_utf16().collect();
+        unsafe {
+            let _ = tf.SetReadingDirection(DWRITE_READING_DIRECTION_LEFT_TO_RIGHT);
+            self.rt().DrawText(&w, &tf, &r.d2d(), self.brush(c), D2D1_DRAW_TEXT_OPTIONS_CLIP, DWRITE_MEASURING_MODE_NATURAL);
+            let _ = tf.SetReadingDirection(DWRITE_READING_DIRECTION_RIGHT_TO_LEFT);
+        }
     }
 
     pub fn clip(&self, r: Rect) {
@@ -312,7 +378,15 @@ impl Gfx {
     }
 
     pub fn bitmap(&self, b: &ID2D1Bitmap, r: Rect, opacity: f32) {
-        unsafe { self.rt().DrawBitmap(b, Some(&r.d2d()), opacity, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, None) };
+        unsafe {
+            if mirror_w().is_some() {
+                self.rt().SetTransform(&IDENTITY);
+                self.rt().DrawBitmap(b, Some(&mirror_rect(r).d2d()), opacity, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, None);
+                self.rt().SetTransform(&base_transform());
+            } else {
+                self.rt().DrawBitmap(b, Some(&r.d2d()), opacity, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, None);
+            }
+        }
     }
 
     pub fn upload(&self, p: &rivet_win::icons::Pixels) -> Option<ID2D1Bitmap> {
@@ -338,13 +412,11 @@ impl Gfx {
         self.round(Rect::new(x, y + s * 0.36, s, s * 0.52), rad, front);
     }
 
-    pub fn set_transform(&self, m: Option<Matrix3x2>) {
-        let m = m.unwrap_or(Matrix3x2 { M11: 1.0, M12: 0.0, M21: 0.0, M22: 1.0, M31: 0.0, M32: 0.0 });
-        unsafe { self.rt().SetTransform(&m) };
-    }
-
     pub fn begin(&self) {
-        unsafe { self.rt().BeginDraw() };
+        unsafe {
+            self.rt().BeginDraw();
+            self.rt().SetTransform(&base_transform());
+        }
     }
 
     /// Returns false when the target must be recreated.

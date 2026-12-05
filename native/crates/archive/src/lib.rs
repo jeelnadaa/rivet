@@ -56,7 +56,13 @@ pub enum Kind {
     Zip,
     Tar,
     TarGz,
+    /// 7z, RAR, XZ/BZ2/Zstandard tarballs, CAB, ISO and friends, read through the libarchive
+    /// `tar.exe` that ships with Windows 10 1803+ and Windows 11.
+    External,
 }
+
+/// Extensions handled by Windows' libarchive (`tar.exe`), longest first.
+const EXTERNAL: &[&str] = &[".tar.xz", ".tar.bz2", ".tar.zst", ".tar.lz", ".tar.lzma", ".txz", ".tbz2", ".tbz", ".tzst", ".7z", ".rar", ".cab", ".iso", ".xz", ".bz2", ".zst", ".lzh", ".lha", ".cpio", ".xar", ".pkg", ".deb", ".rpm"];
 
 pub fn kind_of(path: &Path) -> Option<Kind> {
     let n = path.file_name()?.to_string_lossy().to_lowercase();
@@ -66,6 +72,8 @@ pub fn kind_of(path: &Path) -> Option<Kind> {
         Some(Kind::Tar)
     } else if n.ends_with(".zip") || n.ends_with(".jar") || n.ends_with(".nupkg") || n.ends_with(".vsix") || n.ends_with(".epub") {
         Some(Kind::Zip)
+    } else if EXTERNAL.iter().any(|e| n.ends_with(e)) && system_tar().is_some() {
+        Some(Kind::External)
     } else {
         None
     }
@@ -154,8 +162,136 @@ pub fn list(path: &Path) -> Result<Vec<Entry>> {
             })?;
             Ok(v)
         }
+        Some(Kind::External) => external_list(path),
         None => Err(Error::Unsupported("This file type is not an archive Rivet can open.".into())),
     }
+}
+
+/// Windows' own bsdtar (libarchive), never a `tar` found on PATH.
+pub fn system_tar() -> Option<PathBuf> {
+    let root = std::env::var_os("SystemRoot")?;
+    let p = Path::new(&root).join("System32").join("tar.exe");
+    p.exists().then_some(p)
+}
+
+fn tar_command() -> Result<std::process::Command> {
+    let exe = system_tar().ok_or_else(|| Error::Unsupported("This Windows has no tar.exe, so 7z and RAR archives can't be opened.".into()))?;
+    let mut c = std::process::Command::new(exe);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    c.stdin(std::process::Stdio::null());
+    Ok(c)
+}
+
+fn external_list(path: &Path) -> Result<Vec<Entry>> {
+    let out = tar_command()?.arg("-tf").arg(path).output()?;
+    if !out.status.success() {
+        let msg = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        return Err(if msg.to_lowercase().contains("passphrase") || msg.to_lowercase().contains("encrypt") {
+            Error::Unsupported("This archive is password-protected.".into())
+        } else {
+            Error::Format(msg)
+        });
+    }
+    Ok(String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .filter(|l| !l.is_empty())
+        .map(|l| Entry { name: l.trim_end_matches('/').to_string(), size: 0, compressed: 0, is_dir: l.ends_with('/'), encrypted: false })
+        .collect())
+}
+
+/// Extract through libarchive into a private staging folder, then move the results into `dest`
+/// with Rivet's naming rules, so a failed or cancelled extraction leaves nothing half-written.
+fn extract_external(path: &Path, dest: &Path, overwrite: bool, limits: Limits, progress: Progress) -> Result<usize> {
+    let entries = external_list(path)?;
+    if entries.len() > limits.max_entries {
+        return Err(Error::TooLarge(format!("the archive has more than {} entries", limits.max_entries)));
+    }
+    for e in &entries {
+        safe_relative(&e.name)?;
+    }
+    let total_files = entries.iter().filter(|e| !e.is_dir).count().max(1) as u64;
+    let stage = dest.join(format!(".rivet-extract-{}", std::process::id()));
+    fs::create_dir_all(&stage)?;
+    let cleanup = |e: Error| {
+        let _ = fs::remove_dir_all(&stage);
+        Err(e)
+    };
+    let mut child = match tar_command()?.arg("-xvf").arg(path).arg("-C").arg(&stage).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::piped()).spawn() {
+        Ok(c) => c,
+        Err(e) => return cleanup(e.into()),
+    };
+    let stderr = child.stderr.take().unwrap();
+    let mut done = 0u64;
+    let mut errors = String::new();
+    for line in io::BufRead::lines(io::BufReader::new(stderr)).map_while(|l| l.ok()) {
+        if let Some(name) = line.strip_prefix("x ") {
+            done += 1;
+            if !progress(done.min(total_files), total_files, name) {
+                let _ = child.kill();
+                let _ = child.wait();
+                return cleanup(Error::Cancelled);
+            }
+            // Bomb guard: the staged size can't exceed the limit.
+            if done % 64 == 0 && dir_size(&stage) > limits.max_total {
+                let _ = child.kill();
+                let _ = child.wait();
+                return cleanup(Error::TooLarge("the extracted size passed the safety limit".into()));
+            }
+        } else {
+            errors.push_str(&line);
+            errors.push('\n');
+        }
+    }
+    let status = child.wait()?;
+    if !status.success() {
+        let low = errors.to_lowercase();
+        return cleanup(if low.contains("passphrase") || low.contains("encrypt") {
+            Error::Unsupported("This archive is password-protected.".into())
+        } else {
+            Error::Format(errors.trim().to_string())
+        });
+    }
+    if dir_size(&stage) > limits.max_total {
+        return cleanup(Error::TooLarge("the extracted size passed the safety limit".into()));
+    }
+    let mut written = 0usize;
+    for e in fs::read_dir(&stage)? {
+        let e = e?;
+        let rel = PathBuf::from(e.file_name());
+        let to = target_for(dest, &rel, overwrite);
+        if overwrite && to.exists() {
+            if to.is_dir() {
+                let _ = fs::remove_dir_all(&to);
+            } else {
+                let _ = fs::remove_file(&to);
+            }
+        }
+        fs::rename(e.path(), &to)?;
+        written += 1;
+    }
+    let _ = fs::remove_dir_all(&stage);
+    Ok(written.max(done as usize))
+}
+
+fn dir_size(p: &Path) -> u64 {
+    let mut total = 0;
+    let mut stack = vec![p.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        if let Ok(rd) = fs::read_dir(&d) {
+            for e in rd.flatten() {
+                match e.metadata() {
+                    Ok(m) if m.is_dir() => stack.push(e.path()),
+                    Ok(m) => total += m.len(),
+                    _ => {}
+                }
+            }
+        }
+    }
+    total
 }
 
 fn with_tar<T>(path: &Path, k: Kind, f: impl FnOnce(&mut tar::Archive<Box<dyn Read>>) -> io::Result<T>) -> Result<T> {
@@ -172,6 +308,7 @@ pub fn default_destination(archive: &Path) -> PathBuf {
     let lower = name.to_lowercase();
     let stem = [".tar.gz", ".tgz", ".tar", ".zip", ".jar", ".nupkg", ".vsix", ".epub"]
         .iter()
+        .chain(EXTERNAL.iter())
         .find_map(|e| lower.ends_with(e).then(|| &name[..name.len() - e.len()]))
         .unwrap_or(&name)
         .to_string();
@@ -190,6 +327,7 @@ pub fn extract(path: &Path, dest: &Path, overwrite: bool, limits: Limits, progre
     fs::create_dir_all(dest)?;
     match kind_of(path) {
         Some(Kind::Zip) => extract_zip(path, dest, overwrite, limits, progress),
+        Some(Kind::External) => extract_external(path, dest, overwrite, limits, progress),
         Some(k) => extract_tar(path, k, dest, overwrite, limits, progress),
         None => Err(Error::Unsupported("This file type is not an archive Rivet can extract.".into())),
     }
@@ -415,6 +553,30 @@ mod tests {
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    #[test]
+    fn seven_zip_through_libarchive() {
+        if system_tar().is_none() {
+            return;
+        }
+        let d = tmp("7z");
+        fs::create_dir_all(d.join("src").join("inner")).unwrap();
+        fs::write(d.join("src").join("inner").join("a.txt"), b"hello 7z").unwrap();
+        let ar = d.join("pack.7z");
+        let st = tar_command().unwrap().arg("-a").arg("-cf").arg(&ar).arg("-C").arg(d.join("src")).arg("inner").status().unwrap();
+        assert!(st.success());
+        assert_eq!(kind_of(&ar), Some(Kind::External));
+        let names: Vec<String> = list(&ar).unwrap().into_iter().map(|e| e.name).collect();
+        assert!(names.iter().any(|n| n.ends_with("a.txt")), "{names:?}");
+        let out = d.join("out");
+        extract(&ar, &out, false, Limits::default(), &mut |_, _, _| true).unwrap();
+        assert_eq!(fs::read(out.join("inner").join("a.txt")).unwrap(), b"hello 7z");
+        // A second extraction into the same folder gets Explorer-style " (2)" naming.
+        extract(&ar, &out, false, Limits::default(), &mut |_, _, _| true).unwrap();
+        assert!(out.join("inner (2)").join("a.txt").exists());
+        assert!(fs::read_dir(&out).unwrap().flatten().all(|e| !e.file_name().to_string_lossy().starts_with(".rivet-extract")));
+        let _ = fs::remove_dir_all(&d);
     }
 
     #[test]

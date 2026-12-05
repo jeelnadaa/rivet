@@ -21,6 +21,9 @@ pub enum Button {
     Middle,
 }
 
+/// Set by the window procedure when the button-down came from a finger rather than a mouse.
+pub static TOUCH: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 pub fn double_click_ms() -> u64 {
     unsafe { windows::Win32::UI::Input::KeyboardAndMouse::GetDoubleClickTime() as u64 }
 }
@@ -101,7 +104,7 @@ impl App {
                     self.ws.active = i;
                     self.after_tab_switch();
                 }
-                self.press = Some(Press::Tab { index: i, x0: x, moved: false });
+                self.press = Some(Press::Tab { index: i, x0: x, moved: false, torn: false });
             }
             Hit::TabClose(i) => self.close_tab(i),
             Hit::NewTab => self.new_tab(None),
@@ -166,7 +169,8 @@ impl App {
             Hit::PaneHeader(p) => self.activate_pane(p),
             Hit::ColHeader(p, c) => {
                 self.activate_pane(p);
-                self.set_sort(c);
+                // Sorts on release unless the header is dragged to a new position.
+                self.press = Some(Press::ColDrag { pane: p, col: c, x0: x, moved: false });
             }
             Hit::ColResize(p, c) => {
                 self.activate_pane(p);
@@ -178,7 +182,7 @@ impl App {
                 }
             }
             Hit::VScroll(p) => {
-                let s0 = self.views.get(&self.key_for_pane(p)).map(|v| v.scroll).unwrap_or(0.0);
+                let s0 = self.views.get(&self.key_for_pane(p)).map(|v| if v.horizontal { v.scroll_x } else { v.scroll }).unwrap_or(0.0);
                 self.press = Some(Press::Scroll { pane: p, y0: y, s0 });
             }
             Hit::Group(p, i) => {
@@ -226,7 +230,6 @@ impl App {
                 self.overlay_accept();
             }
             Hit::OverlayClose => self.close_overlay(),
-            Hit::OverlayButton(_) | Hit::InspectorTab(_) => {}
             Hit::Retry => self.refresh(),
             Hit::OpenInExplorer => {
                 let _ = rivet_win::shell::reveal_in_explorer(&self.cur_path());
@@ -244,13 +247,15 @@ impl App {
 
     fn pane_down(&mut self, p: usize, x: f32, y: f32, ctrl: bool, shift: bool, dbl: bool) {
         self.activate_pane(p);
+        if !dbl && TOUCH.swap(false, std::sync::atomic::Ordering::Relaxed) {
+            let s0 = self.views.get(&self.key_for_pane(p)).map(|v| if v.horizontal { v.scroll_x } else { v.scroll }).unwrap_or(0.0);
+            self.press = Some(Press::Pan { pane: p, x0: x, y0: y, s0, moved: false, ctrl, shift });
+            return;
+        }
         let Some((lx, ly)) = self.pane_local(p, x, y) else { return };
         let key = self.key_for_pane(p);
         let now = Instant::now();
         let v = self.views.get_mut(&key).unwrap();
-        if std::env::var_os("RIVET_DEBUG").is_some() {
-            eprintln!("pane_down x={x} y={y} lx={lx} ly={ly} hit={:?} pos0={:?}", v.hit(lx, ly), v.positions.first());
-        }
         if let Some(gi) = v.group_at(lx, ly) {
             // Clicking a group header selects the group (Explorer); the chevron toggles it.
             let label = v.headers[gi].label.clone();
@@ -475,10 +480,57 @@ impl App {
                 self.invalidate();
                 Press::InspectorResize { x0, w0 }
             }
-            Press::Tab { index, x0, moved } => {
+            Press::Pan { pane, x0, y0, s0, moved, ctrl, shift } => {
+                let moved = moved || (y - y0).abs() > 8.0 || (x - x0).abs() > 8.0;
+                if moved {
+                    let key = self.key_for_pane(pane);
+                    let pr = self.pane_rects.get(pane).copied().unwrap_or_default();
+                    if let Some(v) = self.views.get_mut(&key) {
+                        if v.horizontal {
+                            v.scroll_x = s0 - (x - x0);
+                        } else {
+                            v.scroll = s0 - (y - y0);
+                        }
+                        v.clamp_scroll(pr.w, pr.h);
+                    }
+                    self.invalidate();
+                }
+                Press::Pan { pane, x0, y0, s0, moved, ctrl, shift }
+            }
+            Press::ColDrag { pane, col, x0, moved } => {
+                let moved = moved || (x - x0).abs() > DRAG_THRESHOLD;
+                if moved {
+                    if let Some((r, Hit::ColHeader(p2, over) | Hit::ColResize(p2, over))) = self.hit_at(x, y) {
+                        if p2 == pane && over != col {
+                            let key = self.key_for_pane(pane);
+                            if let Some(v) = self.views.get_mut(&key) {
+                                let cols = &mut v.fv.columns;
+                                if let (Some(from), Some(to)) = (cols.iter().position(|c| c.column == col), cols.iter().position(|c| c.column == over)) {
+                                    // Only swap once the pointer passes the middle of the neighbour.
+                                    let past = if to > from { x > r.x + r.w / 2.0 } else { x < r.x + r.w / 2.0 };
+                                    if past {
+                                        let c = cols.remove(from);
+                                        cols.insert(to, c);
+                                        v.dirty = true;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    self.invalidate();
+                }
+                Press::ColDrag { pane, col, x0, moved }
+            }
+            Press::Tab { index, x0, moved, torn: _ } => {
                 let n = self.ws.tabs.len();
                 let mut index = index;
                 let moved = moved || (x - x0).abs() > DRAG_THRESHOLD;
+                // Pull a tab well clear of the strip to tear it out into its own window.
+                let torn = n > 1 && (y > TITLE_H + 48.0 || y < -24.0 || x < -24.0 || x > self.w + 24.0);
+                if torn {
+                    self.invalidate();
+                    return self.press = Some(Press::Tab { index, x0, moved: true, torn });
+                }
                 if moved {
                     // Find the tab under the pointer and move there.
                     if let Some((_, Hit::Tab(j) | Hit::TabClose(j))) = self.hit_at(x, (TITLE_H / 2.0).min(y.max(10.0))) {
@@ -489,7 +541,7 @@ impl App {
                         }
                     }
                 }
-                Press::Tab { index, x0, moved }
+                Press::Tab { index, x0, moved, torn }
             }
             Press::Scroll { pane, y0, s0 } => {
                 let key = self.key_for_pane(pane);
@@ -541,6 +593,21 @@ impl App {
                 }
             }
             Some(Press::Marquee { .. }) => {}
+            Some(Press::Pan { pane, x0, y0, moved: false, ctrl, shift, .. }) => {
+                // A tap: replay it as a click.
+                self.pane_down(pane, x0, y0, ctrl, shift, false);
+                return self.mouse_up(x, y);
+            }
+            Some(Press::Pan { .. }) => {}
+            Some(Press::ColDrag { pane, col, moved, .. }) => {
+                if moved {
+                    self.remember_view();
+                } else {
+                    self.activate_pane(pane);
+                    self.set_sort(col);
+                }
+            }
+            Some(Press::Tab { index, torn: true, .. }) => self.tear_out(index),
             Some(Press::ColResize { .. }) => self.remember_view(),
             Some(Press::NavResize { .. }) | Some(Press::InspectorResize { .. }) => self.settings_dirty = true,
             _ => {}
@@ -966,8 +1033,76 @@ impl App {
     // ---------- timers ----------
 
     /// Called every 100 ms. Returns whether anything needs a repaint.
+    /// Move a tab into a new window at the pointer.
+    pub fn tear_out(&mut self, index: usize) {
+        let Some(path) = self.ws.tabs.get(index).map(|t| t.path().to_string()) else { return };
+        let mut pt = windows::Win32::Foundation::POINT::default();
+        unsafe {
+            let _ = windows::Win32::UI::WindowsAndMessaging::GetCursorPos(&mut pt);
+        }
+        if let Ok(exe) = std::env::current_exe() {
+            let _ = std::process::Command::new(exe).arg(format!("--pos={},{}", pt.x, pt.y)).arg(&path).spawn();
+        }
+        self.close_tab(index);
+    }
+
+    /// Explorer's spring-loading: rest on a tab, a breadcrumb, a collapsed tree node or a folder
+    /// while dragging and it opens, so a drop can go deeper without letting go.
+    pub fn spring_hover(&mut self, over: bool) {
+        let target = if over { self.spring_target() } else { None };
+        match (&target, &self.spring) {
+            (Some(t), Some((cur, _, _))) if t == cur => {}
+            (Some(t), _) => self.spring = Some((t.clone(), Instant::now(), false)),
+            (None, _) => self.spring = None,
+        }
+    }
+
+    fn spring_target(&self) -> Option<String> {
+        let (x, y) = self.mouse;
+        match self.hit_at(x, y)?.1 {
+            Hit::Tab(i) if i != self.ws.active => Some(format!("tab:{i}")),
+            Hit::Crumb(p) if !p.eq_ignore_ascii_case(&self.cur_path()) => Some(format!("go:{p}")),
+            Hit::Nav(p) | Hit::NavToggle(p) => {
+                let n = self.nav_nodes.iter().find(|n| n.path == p)?;
+                if n.expandable && !n.expanded {
+                    Some(format!("expand:{p}"))
+                } else {
+                    None
+                }
+            }
+            Hit::Pane(pane) => {
+                let v = self.views.get(&self.key_for_pane(pane))?;
+                let (lx, ly) = self.pane_local(pane, x, y)?;
+                let it = v.hit(lx, ly).and_then(|i| v.item_at(i))?;
+                (it.is_container() && it.kind != ItemKind::Virtual && pane == self.ws.tab().active_pane).then(|| format!("go:{}", it.path))
+            }
+            _ => None,
+        }
+    }
+
+    fn spring_fire(&mut self) {
+        let Some((t, at, false)) = self.spring.clone() else { return };
+        let delay = if t.starts_with("tab:") { 500 } else if t.starts_with("expand:") { 700 } else { 1100 };
+        if at.elapsed().as_millis() < delay {
+            return;
+        }
+        self.spring = Some((t.clone(), at, true));
+        if let Some(i) = t.strip_prefix("tab:").and_then(|i| i.parse::<usize>().ok()) {
+            if i < self.ws.tabs.len() {
+                self.ws.active = i;
+                self.after_tab_switch();
+            }
+        } else if let Some(p) = t.strip_prefix("expand:") {
+            self.toggle_nav(p);
+        } else if let Some(p) = t.strip_prefix("go:") {
+            self.navigate(p);
+        }
+        self.invalidate();
+    }
+
     pub fn tick(&mut self) {
         let now = Instant::now();
+        self.spring_fire();
         if let Some(t) = self.search_due {
             if now >= t {
                 self.search_due = None;

@@ -114,6 +114,13 @@ pub fn parent(path: &str) -> Option<String> {
     Some(up.to_string())
 }
 
+/// True when `path` is `root` or inside it (case-insensitive, component-wise).
+pub fn is_within(path: &str, root: &str) -> bool {
+    let p = path.trim_end_matches('\\').to_lowercase();
+    let r = root.trim_end_matches('\\').to_lowercase();
+    !r.is_empty() && (p == r || (p.starts_with(&r) && p[r.len()..].starts_with('\\')))
+}
+
 /// Last component of a path for display (`C:\` -> `C:`).
 pub fn leaf(path: &str) -> &str {
     let p = path.trim_end_matches('\\');
@@ -174,6 +181,14 @@ pub fn wildcard(pattern: &str, name: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn within() {
+        assert!(is_within(r"C:\Users\Ana\Docs", r"C:\Users\ana"));
+        assert!(is_within(r"C:\Users", r"C:\Users\"));
+        assert!(!is_within(r"C:\Users2", r"C:\Users"));
+        assert!(is_within(r"C:\x", r"C:\"));
+    }
 
     #[test]
     fn validation() {
