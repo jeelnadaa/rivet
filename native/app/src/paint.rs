@@ -838,6 +838,8 @@ impl App {
                     if renaming.as_deref() != Some(it.path.as_str()) {
                         let name = display_name(&it, show_ext);
                         self.gfx.text(&name, Rect::new(icon.r() + 10.0, rr.y, cell.r() - icon.r() - 18.0, rr.h), Font::Ui, p.text.alpha(alpha), Align::Left);
+                        let nw = self.gfx.measure(&name, Font::Ui);
+                        self.paint_label_marks(&it.path, icon.r() + 18.0 + nw, rr.y + rr.h / 2.0, cell.r() - 8.0);
                     } else {
                         self.rename_rect = Some(Rect::new(icon.r() + 6.0, rr.y + 4.0, (cell.r() - icon.r() - 12.0).max(120.0), rr.h - 8.0));
                     }
@@ -1058,6 +1060,8 @@ impl App {
             y += 26.0;
             self.gfx.text(&it.type_name.clone().unwrap_or_default(), Rect::new(inner.x, y, inner.w, 20.0), Font::Small, p.muted, Align::Left);
             y += 30.0;
+            let used = self.paint_label_details(&it.path, Rect::new(inner.x, y, inner.w, 200.0));
+            y += used;
             let handled = preview_mode && !it.is_container() && self.overlay.is_none() && self.inspector.preview.is_none() && category(&it) != Category::Image && crate::preview::has_handler(&it.path);
             if handled {
                 let box_r = Rect::new(inner.x, y, inner.w, (inner.b() - y).max(0.0));
@@ -1318,6 +1322,7 @@ impl App {
             Some(OverlayKind::QuickLook) => return self.paint_quicklook(),
             Some(OverlayKind::Storage) => return self.paint_storage(),
             Some(OverlayKind::Duplicates) => return self.paint_duplicates(),
+            Some(OverlayKind::Compare) => return self.paint_compare(),
             _ => {}
         }
         let e = self.anim(self.overlay_since, 0.16);
@@ -1337,6 +1342,10 @@ impl App {
             OverlayKind::SelectPattern => ("Select by pattern", "Wildcards: *.jpg; IMG_??.png  (separate with ;)"),
             OverlayKind::BatchRename => ("Batch rename", "Template: Holiday ### or * edited, or find => replace"),
             OverlayKind::About => ("About Rivet", ""),
+            OverlayKind::EditTags => ("Edit tags", "Separate tags with commas, then press Enter"),
+            OverlayKind::EditNote => ("Edit note", "A short note kept with the item; Enter saves"),
+            OverlayKind::AddRule => ("Add an automation rule", "For example: *.pdf in Downloads -> move to D:\\Docs\\PDF   (also: copy to, tag, color)"),
+            OverlayKind::Compare => ("Compare", ""),
             OverlayKind::QuickLook | OverlayKind::Storage | OverlayKind::Duplicates => ("", ""),
         };
         let has_field = matches!(o.kind, OverlayKind::Palette | OverlayKind::SelectPattern | OverlayKind::BatchRename);

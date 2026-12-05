@@ -7,6 +7,7 @@ mod gfx;
 mod input;
 mod menus;
 mod dialog;
+mod organize;
 mod paint;
 mod settings_page;
 mod popup;
@@ -740,6 +741,7 @@ fn main() {
             edits::apply_font(h);
         }
         app.apply_theme();
+        app.start_rules();
         if updated {
             app.toast(format!("Updated to Rivet {}", updater::VERSION), false);
         }

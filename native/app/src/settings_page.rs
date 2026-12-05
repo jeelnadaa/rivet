@@ -23,15 +23,18 @@ pub enum Ctl {
 }
 
 pub struct Row {
-    pub label: &'static str,
-    pub desc: &'static str,
+    pub label: String,
+    pub desc: String,
     pub ctl: Ctl,
 }
 
-const SECTIONS: [(&str, u32); 7] = [("Appearance", 0xE790), ("Layout", 0xE8A1), ("Files and folders", 0xE8B7), ("Home and search", 0xE721), ("Updates", 0xE895), ("Privacy and data", 0xE72E), ("About", 0xE946)];
+/// Index of the automation rules section.
+pub const RULES: usize = 4;
 
-fn row(label: &'static str, desc: &'static str, ctl: Ctl) -> Row {
-    Row { label, desc, ctl }
+const SECTIONS: [(&str, u32); 8] = [("Appearance", 0xE790), ("Layout", 0xE8A1), ("Files and folders", 0xE8B7), ("Home and search", 0xE721), ("Automation rules", 0xE945), ("Updates", 0xE895), ("Privacy and data", 0xE72E), ("About", 0xE946)];
+
+fn row(label: &str, desc: &str, ctl: Ctl) -> Row {
+    Row { label: label.to_string(), desc: desc.to_string(), ctl }
 }
 
 impl App {
@@ -94,12 +97,24 @@ impl App {
                 row("Search includes subfolders", "Search the whole tree below the open folder.", Ctl::Toggle(s.search_subfolders)),
                 row("Use the Windows Search index (searches file contents)", "Faster results and text inside documents, where Windows has indexed them.", Ctl::Toggle(s.use_search_index)),
             ],
-            4 => vec![
+            RULES => {
+                let mut v: Vec<Row> = s
+                    .rules
+                    .iter()
+                    .map(|r| {
+                        let watched = crate::organize::resolve_folder(&r.folder).unwrap_or_else(|| "folder not found".into());
+                        Row { label: r.text(), desc: format!("Watching {watched}"), ctl: Ctl::Button("Remove".into()) }
+                    })
+                    .collect();
+                v.push(row("Add a rule", "Example: *.pdf in Downloads -> move to D:\\Docs. Actions: move to, copy to, tag, color.", Ctl::Button("Add rule\u{2026}".into())));
+                v
+            }
+            5 => vec![
                 row("Install updates automatically", "Download signed updates in the background and install on restart.", Ctl::Toggle(s.auto_update)),
                 row("Include pre-release updates", "Get new features earlier.", Ctl::Toggle(s.update_prerelease)),
                 row("Check for updates", "Rivet checks GitHub releases; nothing else is sent.", Ctl::Button(self.update.label())),
             ],
-            5 => vec![
+            6 => vec![
                 row("Clear recent and frequent folders", "Forget the folders Rivet remembers for Home.", Ctl::Button("Clear".into())),
                 row("Reset all folder views", "Forget per-folder view, sort and column choices.", Ctl::Button("Reset".into())),
             ],
@@ -137,10 +152,16 @@ impl App {
             Hit::PageRow(i) => {
                 let sec = pg.section;
                 let rows = self.page_rows(sec);
-                if let Some(r) = rows.get(*i) {
-                    let label = r.label;
+                if sec == RULES {
+                    if *i + 1 == rows.len() {
+                        self.open_overlay(crate::app::OverlayKind::AddRule);
+                    } else {
+                        self.remove_rule(*i);
+                    }
+                } else if let Some(r) = rows.get(*i) {
+                    let label = r.label.clone();
                     match r.ctl {
-                        Ctl::Toggle(_) | Ctl::Button(_) => self.activate_label(label),
+                        Ctl::Toggle(_) | Ctl::Button(_) => self.activate_label(&label),
                         Ctl::Choice(..) => {}
                     }
                 }
@@ -148,8 +169,8 @@ impl App {
             Hit::PageChoice(i, o) => {
                 let sec = pg.section;
                 if let Some(r) = self.page_rows(sec).get(*i) {
-                    let label = r.label;
-                    self.set_choice(label, *o);
+                    let label = r.label.clone();
+                    self.set_choice(&label, *o);
                 }
             }
             _ => return false,
@@ -241,8 +262,8 @@ impl App {
             self.gfx.round(card, 12.0, if hov && !matches!(r.ctl, Ctl::Choice(..)) { p.raised } else { p.panel });
             self.gfx.round_stroke(card, 12.0, p.border, 1.0);
             self.hit(card, Hit::PageRow(i));
-            self.gfx.text(r.label, Rect::new(card.x + 18.0, card.y + 12.0, card.w - 170.0, 22.0), Font::UiBold, p.text, Align::Left);
-            self.gfx.text(r.desc, Rect::new(card.x + 18.0, card.y + 34.0, card.w - 170.0, 20.0), Font::Small, p.muted, Align::Left);
+            self.gfx.text(&r.label, Rect::new(card.x + 18.0, card.y + 12.0, card.w - 170.0, 22.0), Font::UiBold, p.text, Align::Left);
+            self.gfx.text(&r.desc, Rect::new(card.x + 18.0, card.y + 34.0, card.w - 170.0, 20.0), Font::Small, p.muted, Align::Left);
             match &r.ctl {
                 Ctl::Toggle(on) => {
                     let sw = Rect::new(card.r() - 64.0, card.y + (h - 24.0) / 2.0, 44.0, 24.0);

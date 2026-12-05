@@ -431,6 +431,9 @@ impl App {
                 key.push(i);
                 if let Some(b) = self.popup_bitmap(key, n.icon.as_ref()) {
                     self.gfx.bitmap(&b, ic, if n.enabled { 1.0 } else { 0.4 });
+                } else if (crate::organize::MENU_COLOR + 1..crate::organize::MENU_COLOR + rivet_core::meta::COLORS.len() as u32).contains(&n.id) {
+                    let c = crate::theme::hex(rivet_core::meta::COLORS[(n.id - crate::organize::MENU_COLOR) as usize].1);
+                    self.gfx.circle(ic.x + 8.0, ic.y + 8.0, if n.checked { 7.0 } else { 5.5 }, c);
                 } else if n.checked {
                     self.gfx.glyph(0xE73E, ic, Font::IconSmall, pal.action);
                 } else if let Some(gl) = glyph_for(n.id) {

@@ -4,6 +4,9 @@
 //! the UI in `app`. Everything in this crate is deterministic and unit-tested.
 
 pub mod commands;
+pub mod compare;
+pub mod meta;
+pub mod rules;
 pub mod treemap;
 pub mod format;
 pub mod item;

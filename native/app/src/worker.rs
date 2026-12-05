@@ -17,6 +17,8 @@ pub const WM_APP_MODAL: u32 = WM_APP + 4;
 pub const WM_APP_TESTKEY: u32 = WM_APP + 20;
 
 pub enum Msg {
+    CompareDone { token: u64, diffs: Vec<rivet_core::compare::Diff> },
+    RuleHit { rule: usize, path: String },
     Listed { token: u64, result: Result<Vec<Item>, String> },
     Icon { key: IconKey, px: Option<Pixels> },
     Search { token: u64, ev: rivet_win::search::Event },

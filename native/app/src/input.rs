@@ -103,6 +103,7 @@ impl App {
         }
         match h {
             Hit::Caption | Hit::Min | Hit::Max | Hit::Close | Hit::MenuItem(..) | Hit::MenuPanel | Hit::DialogButton(_) | Hit::DialogPanel | Hit::DialogBackdrop | Hit::PageBack => {}
+            Hit::CompareAction(a) => self.compare_action(a),
             Hit::PageClose | Hit::PageSection(_) | Hit::PageRow(_) | Hit::PageChoice(..) => {
                 self.page_click(&h);
             }
@@ -680,6 +681,10 @@ impl App {
             self.page_wheel(delta);
             return;
         }
+        if matches!(self.overlay.as_ref().map(|o| &o.kind), Some(OverlayKind::Compare)) {
+            self.compare_wheel(delta);
+            return;
+        }
         if matches!(self.overlay.as_ref().map(|o| &o.kind), Some(OverlayKind::Duplicates)) {
             self.tool_wheel(delta);
             self.invalidate();
@@ -806,6 +811,15 @@ impl App {
     }
 
     fn overlay_key(&mut self, key: u16) -> bool {
+        if matches!(self.overlay.as_ref().map(|o| &o.kind), Some(OverlayKind::Compare)) {
+            match key {
+                vk::ESCAPE => self.close_overlay(),
+                vk::DOWN => self.compare_wheel(-60.0),
+                vk::UP => self.compare_wheel(60.0),
+                _ => return false,
+            }
+            return true;
+        }
         if matches!(self.overlay.as_ref().map(|o| &o.kind), Some(OverlayKind::Storage | OverlayKind::Duplicates)) {
             if key == vk::ESCAPE {
                 self.close_overlay();
@@ -1283,6 +1297,8 @@ impl App {
                 self.bitmaps.insert(key, bmp);
             }
             Msg::Search { token, ev } => self.on_search(token, ev),
+            Msg::CompareDone { token, diffs } => self.on_compare_done(token, diffs),
+            Msg::RuleHit { rule, path } => self.on_rule_hit(rule, path),
             Msg::JobDone { id, outcome } => self.on_job_done(id, outcome),
             Msg::ArchiveDone { id, result } => self.on_archive_done(id, result),
             Msg::FolderSize { path, bytes, files, folders } => self.on_folder_size(path, bytes, files, folders),

@@ -200,6 +200,8 @@ pub struct Settings {
     /// Larger rows and targets for touch screens.
     pub touch_mode: bool,
     pub max_parallel_jobs: u32,
+    /// Automation rules (see `rules`).
+    pub rules: Vec<crate::rules::Rule>,
 }
 
 impl Default for Settings {
@@ -248,6 +250,7 @@ impl Default for Settings {
             layout_direction: 0,
             touch_mode: false,
             max_parallel_jobs: 2,
+            rules: Vec::new(),
         }
     }
 }

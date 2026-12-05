@@ -146,6 +146,10 @@ pub enum Cmd {
     StorageAnalyze,
     SizeFolders,
     FindDuplicates,
+    CompareFolders,
+    EditTags,
+    EditNote,
+    Rules,
     CheckForUpdates,
     ContextMenu,
     Help,
@@ -243,6 +247,10 @@ entries! {
     StorageAnalyze, "Analyze storage (treemap)", "Tools", [cs(b'A' as u16)];
     SizeFolders, "Calculate folder sizes here", "Tools", [];
     FindDuplicates, "Find duplicate files", "Tools", [cs(b'D' as u16)];
+    CompareFolders, "Compare and sync the two panes", "Tools", [cs(b'Y' as u16)];
+    EditTags, "Edit tags", "Item", [];
+    EditNote, "Edit note", "Item", [];
+    Rules, "Automation rules", "Tools", [];
     CheckForUpdates, "Check for updates", "Tools", [];
     ContextMenu, "Context menu", "Item", [s(vk::F10), k(vk::APPS)];
     Help, "Keyboard shortcuts", "Tools", [k(vk::F1)];

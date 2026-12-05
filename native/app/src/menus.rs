@@ -110,13 +110,13 @@ impl App {
         let any_archive = paths.iter().any(|p| rivet_archive::is_archive(std::path::Path::new(p)));
         if self.cur_path() == RECYCLE_BIN {
             e.push(Entry::item(MENU_RESTORE, "Restore"));
-            e.push(Entry::item(cmd_id(Cmd::DeletePermanently), "Delete permanently	Shift+Del"));
+            e.push(Entry::item(cmd_id(Cmd::DeletePermanently), "Delete permanently\tShift+Del"));
             e.push(Entry::Separator);
-            e.push(Entry::item(cmd_id(Cmd::Properties), "Properties	Alt+Enter"));
+            e.push(Entry::item(cmd_id(Cmd::Properties), "Properties\tAlt+Enter"));
             return e;
         }
         let writable = self.can_write_here();
-        e.push(Entry::item(cmd_id(Cmd::Open), "Open	Enter"));
+        e.push(Entry::item(cmd_id(Cmd::Open), "Open\tEnter"));
         if one_dir {
             e.push(Entry::item(cmd_id(Cmd::OpenInNewTab), "Open in new tab"));
             e.push(Entry::item(cmd_id(Cmd::OpenInNewWindow), "Open in new window"));
@@ -125,15 +125,15 @@ impl App {
             e.push(Entry::item(crate::popup::OPENWITH_ID, "Open with"));
         }
         e.push(Entry::Separator);
-        e.push(Entry::item(cmd_id(Cmd::Cut), "Cut	Ctrl+X"));
-        e.push(Entry::item(cmd_id(Cmd::Copy), "Copy	Ctrl+C"));
+        e.push(Entry::item(cmd_id(Cmd::Cut), "Cut\tCtrl+X"));
+        e.push(Entry::item(cmd_id(Cmd::Copy), "Copy\tCtrl+C"));
         if one_dir {
-            e.push(Entry::with(cmd_id(Cmd::Paste), "Paste into folder	Ctrl+V", rivet_win::clip::has_files(), false));
+            e.push(Entry::with(cmd_id(Cmd::Paste), "Paste into folder\tCtrl+V", rivet_win::clip::has_files(), false));
         }
-        e.push(Entry::with(cmd_id(Cmd::Rename), "Rename	F2", writable, false));
-        e.push(Entry::with(cmd_id(Cmd::Delete), "Delete	Del", writable, false));
+        e.push(Entry::with(cmd_id(Cmd::Rename), "Rename\tF2", writable, false));
+        e.push(Entry::with(cmd_id(Cmd::Delete), "Delete\tDel", writable, false));
         e.push(Entry::Separator);
-        e.push(Entry::item(cmd_id(Cmd::CopyPath), "Copy as path	Ctrl+Shift+C"));
+        e.push(Entry::item(cmd_id(Cmd::CopyPath), "Copy as path\tCtrl+Shift+C"));
         e.push(Entry::with(cmd_id(Cmd::CreateShortcut), "Create shortcut", writable, false));
         if one_dir {
             let pinned = self.settings.is_pinned(&paths[0]);
@@ -149,7 +149,9 @@ impl App {
             e.push(Entry::item(cmd_id(Cmd::BatchRename), "Batch rename…"));
         }
         e.push(Entry::Separator);
-        e.push(Entry::item(cmd_id(Cmd::Properties), "Properties	Alt+Enter"));
+        e.extend(self.label_entries(paths));
+        e.push(Entry::Separator);
+        e.push(Entry::item(cmd_id(Cmd::Properties), "Properties\tAlt+Enter"));
         e
     }
 
@@ -189,6 +191,9 @@ impl App {
             return;
         }
         let key = self.key();
+        if self.label_menu(id) {
+            return;
+        }
         if id == MENU_RESTORE {
             self.restore_selected();
         } else if (MENU_OPENWITH..MENU_OPENWITH + 32).contains(&id) {
@@ -341,7 +346,7 @@ impl App {
 
     pub fn open_overlay(&mut self, kind: OverlayKind) {
         self.end_edit(false);
-        let needs_field = matches!(kind, OverlayKind::Palette | OverlayKind::SelectPattern | OverlayKind::BatchRename);
+        let needs_field = matches!(kind, OverlayKind::Palette | OverlayKind::SelectPattern | OverlayKind::BatchRename | OverlayKind::EditTags | OverlayKind::EditNote | OverlayKind::AddRule);
         let mut o = Overlay { kind, sel: 0, query: String::new(), items: Vec::new() };
         self.overlay_since = std::time::Instant::now();
         self.fill_overlay(&mut o);
@@ -567,7 +572,16 @@ impl App {
                 self.end_edit(false);
                 self.apply_batch_rename(&o.query);
             }
-            OverlayKind::Help | OverlayKind::About | OverlayKind::QuickLook | OverlayKind::Storage | OverlayKind::Duplicates => {}
+            OverlayKind::EditTags | OverlayKind::EditNote => {
+                self.end_edit(false);
+                self.accept_labels(&o);
+            }
+            OverlayKind::AddRule => {
+                self.end_edit(false);
+                let q = o.query.clone();
+                self.add_rule(&q);
+            }
+            OverlayKind::Help | OverlayKind::About | OverlayKind::QuickLook | OverlayKind::Storage | OverlayKind::Duplicates | OverlayKind::Compare => {}
         }
         self.invalidate();
     }
@@ -575,6 +589,7 @@ impl App {
     pub fn close_overlay(&mut self) {
         if self.overlay.take().is_some() {
             self.close_tools();
+            self.compare = None;
             if self.editing == Some(EditKind::Overlay) {
                 self.end_edit(false);
             }

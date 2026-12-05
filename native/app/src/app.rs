@@ -29,6 +29,7 @@ pub const STATUS_H: f32 = 28.0;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Hit {
+    CompareAction(u8),
     PageClose,
     PageBack,
     PageSection(usize),
@@ -167,6 +168,11 @@ pub enum OverlayKind {
     Duplicates,
     /// Large preview of the focused item (Space).
     QuickLook,
+    EditTags,
+    EditNote,
+    AddRule,
+    /// Two-pane compare and sync.
+    Compare,
 }
 
 pub struct Overlay {
@@ -240,6 +246,11 @@ pub struct App {
     pub popup: Option<crate::popup::Popup>,
     pub dialogs: Vec<crate::dialog::Dialog>,
     pub page: Option<crate::settings_page::Page>,
+    /// Colour labels, tags and notes.
+    pub meta: rivet_core::meta::Meta,
+    /// Items whose tags or note are being edited.
+    pub label_targets: Vec<String>,
+    pub compare: Option<crate::organize::CompareRun>,
     /// Sidebar open amount (0 hidden .. 1 shown), animated toward the setting.
     pub nav_t: f32,
     /// When the hovered target last changed (hover backgrounds fade in).
@@ -370,6 +381,9 @@ impl App {
             popup: None,
             dialogs: Vec::new(),
             page: None,
+            meta: crate::organize::load_meta(),
+            label_targets: Vec::new(),
+            compare: None,
             nav_t: 1.0,
             hover_since: std::time::Instant::now(),
             loc_since: std::time::Instant::now(),
@@ -1141,6 +1155,7 @@ impl App {
                 OpKind::NewFolder(_) | OpKind::NewFile(_) => completed.first().map(|c| Op::Create { path: c.1.clone() }),
                 OpKind::Delete => None,
             };
+            self.labels_follow(&kind, &completed);
             if let Some(op) = op {
                 let n = completed.len();
                 self.journal.record(op);
@@ -2108,6 +2123,15 @@ impl App {
             Jobs => self.jobs_open = !self.jobs_open,
             StorageAnalyze => self.open_storage(),
             FindDuplicates => self.open_duplicates(),
+            CompareFolders => self.start_compare(),
+            EditTags => self.edit_labels(OverlayKind::EditTags),
+            EditNote => self.edit_labels(OverlayKind::EditNote),
+            Rules => {
+                self.open_settings_page();
+                if let Some(pg) = self.page.as_mut() {
+                    pg.section = crate::settings_page::RULES;
+                }
+            }
             SizeFolders => {
                 let p = self.cur_path();
                 if Self::is_fs_path(&p) {
