@@ -116,6 +116,8 @@ pub enum Press {
     ColDrag { pane: usize, col: Column, x0: f32, moved: bool },
     /// A finger on the list: a drag pans, a tap acts as a click.
     Pan { pane: usize, x0: f32, y0: f32, s0: f32, moved: bool, ctrl: bool, shift: bool },
+    /// A sidebar entry or breadcrumb pressed: a drag carries the folder, a click opens it.
+    Location { path: String, x0: f32, y0: f32 },
     Scroll { pane: usize, y0: f32, s0: f32 },
 }
 
@@ -155,7 +157,6 @@ pub struct Toast {
 
 pub enum OverlayKind {
     Palette,
-    Settings,
     Help,
     SelectPattern,
     BatchRename,
@@ -241,6 +242,12 @@ pub struct App {
     pub page: Option<crate::settings_page::Page>,
     /// Sidebar open amount (0 hidden .. 1 shown), animated toward the setting.
     pub nav_t: f32,
+    /// When the hovered target last changed (hover backgrounds fade in).
+    pub hover_since: std::time::Instant,
+    /// When the open folder last changed (the listing fades in).
+    pub loc_since: std::time::Instant,
+    /// When the current overlay opened.
+    pub overlay_since: std::time::Instant,
     pub nav_at: std::time::Instant,
     /// Set during paint when something is mid-animation; the window repaints at ~60 Hz.
     pub animating: bool,
@@ -364,6 +371,9 @@ impl App {
             dialogs: Vec::new(),
             page: None,
             nav_t: 1.0,
+            hover_since: std::time::Instant::now(),
+            loc_since: std::time::Instant::now(),
+            overlay_since: std::time::Instant::now(),
             nav_at: std::time::Instant::now(),
             animating: false,
             overlay: None,
@@ -647,6 +657,7 @@ impl App {
     }
 
     fn after_location_change(&mut self) {
+        self.loc_since = std::time::Instant::now();
         self.set_search_text("");
         if self.settings.expand_to_current {
             let p = self.cur_path();

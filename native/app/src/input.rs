@@ -139,7 +139,7 @@ impl App {
                 if dbl {
                     self.begin_address();
                 } else {
-                    self.navigate(&p);
+                    self.press = Some(Press::Location { path: p, x0: x, y0: y });
                 }
             }
             Hit::CrumbMenu(p) => {
@@ -178,7 +178,8 @@ impl App {
                     self.nav_focus = i;
                 }
                 if !p.is_empty() {
-                    self.navigate(&p);
+                    // Opens on release; dragging carries the folder somewhere instead.
+                    self.press = Some(Press::Location { path: p, x0: x, y0: y });
                 }
             }
             Hit::NavToggle(p) => self.toggle_nav(&p),
@@ -444,6 +445,7 @@ impl App {
             self.mouse = (x, y);
             let h = self.hit_at(x, y).map(|(_, h)| h);
             if h != self.hover {
+                self.hover_since = Instant::now();
                 self.hover = h;
                 self.invalidate();
             }
@@ -455,6 +457,9 @@ impl App {
         self.caption_hover = None;
         let new_hover = self.hit_at(x, y).map(|(_, h)| h);
         let hover_changed = new_hover != self.hover;
+        if hover_changed {
+            self.hover_since = Instant::now();
+        }
         self.hover = new_hover;
         let Some(press) = self.press.take() else {
             // Repaint only when hover moves to another target or across rows in a pane.
@@ -464,6 +469,16 @@ impl App {
             return;
         };
         self.press = Some(match press {
+            Press::Location { path, x0, y0 } => {
+                if ((x - x0).abs() > DRAG_THRESHOLD || (y - y0).abs() > DRAG_THRESHOLD) && rivet_win::fs::exists(&path) {
+                    unsafe {
+                        let _ = windows::Win32::UI::Input::KeyboardAndMouse::ReleaseCapture();
+                    }
+                    self.modals.push(Modal::Drag { paths: vec![path] });
+                    return;
+                }
+                Press::Location { path, x0, y0 }
+            }
             Press::Item { pane, pos, x0, y0, ctrl, shift, was_selected } => {
                 if (x - x0).abs() > DRAG_THRESHOLD || (y - y0).abs() > DRAG_THRESHOLD {
                     self.rename_due = None;
@@ -620,6 +635,11 @@ impl App {
             return;
         }
         match self.press.take() {
+            Some(Press::Location { path, .. }) => {
+                if matches!(self.hit_at(x, y).map(|h| h.1), Some(Hit::Nav(_) | Hit::Crumb(_))) {
+                    self.navigate(&path);
+                }
+            }
             Some(Press::Item { pane, pos, ctrl, shift, was_selected, .. }) => {
                 if was_selected && !ctrl && !shift {
                     let key = self.key_for_pane(pane);

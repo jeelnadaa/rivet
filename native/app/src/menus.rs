@@ -343,6 +343,7 @@ impl App {
         self.end_edit(false);
         let needs_field = matches!(kind, OverlayKind::Palette | OverlayKind::SelectPattern | OverlayKind::BatchRename);
         let mut o = Overlay { kind, sel: 0, query: String::new(), items: Vec::new() };
+        self.overlay_since = std::time::Instant::now();
         self.fill_overlay(&mut o);
         self.overlay = Some(o);
         if needs_field {
@@ -380,16 +381,17 @@ impl App {
                     o.items.push((format!("{}: {}", e.group, e.label), sc, PaletteAction::Cmd(e.cmd)));
                 }
                 if !q.is_empty() {
+                    // Settings are searchable too: Enter changes them right here.
+                    for (i, (label, value)) in self.settings_rows().into_iter().enumerate() {
+                        if rivet_core::commands::palette_matches(&label, &q) {
+                            o.items.push((format!("Setting: {label}"), value, PaletteAction::Setting(i)));
+                        }
+                    }
                     for p in self.settings.recent_folders.iter().take(30) {
                         if p.to_lowercase().contains(&q.to_lowercase()) {
                             o.items.push((format!("Go to {p}"), "Recent".into(), PaletteAction::Go(p.clone())));
                         }
                     }
-                }
-            }
-            OverlayKind::Settings => {
-                for (i, (label, value)) in self.settings_rows().into_iter().enumerate() {
-                    o.items.push((label, value, PaletteAction::Setting(i)));
                 }
             }
             OverlayKind::Help => {
@@ -564,12 +566,6 @@ impl App {
             OverlayKind::BatchRename => {
                 self.end_edit(false);
                 self.apply_batch_rename(&o.query);
-            }
-            OverlayKind::Settings => {
-                let i = o.sel;
-                self.overlay = Some(o);
-                self.activate_setting(i);
-                return;
             }
             OverlayKind::Help | OverlayKind::About | OverlayKind::QuickLook | OverlayKind::Storage | OverlayKind::Duplicates => {}
         }

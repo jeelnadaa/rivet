@@ -178,11 +178,37 @@ impl App {
         }
     }
 
-    pub(crate) fn button(&mut self, r: Rect, glyph: u32, h: Hit, enabled: bool) {
-        let p = self.pal;
-        if enabled && self.hovering(&h) {
-            self.gfx.round(r, 8.0, p.hover);
+    /// The hover background, faded in over ~120 ms after the pointer arrives.
+    pub(crate) fn hover_col(&mut self) -> Rgba {
+        let h = self.pal.hover;
+        if self.settings.reduce_motion {
+            return h;
         }
+        let t = (self.hover_since.elapsed().as_secs_f32() / 0.12).min(1.0);
+        if t < 1.0 {
+            self.animating = true;
+        }
+        Rgba(h.0, h.1, h.2, h.3 * (1.0 - (1.0 - t).powi(2)))
+    }
+
+    /// 0..1 ease-out progress of an animation that started at `since` and lasts `secs`.
+    pub(crate) fn anim(&mut self, since: std::time::Instant, secs: f32) -> f32 {
+        if self.settings.reduce_motion {
+            return 1.0;
+        }
+        let t = (since.elapsed().as_secs_f32() / secs).min(1.0);
+        if t < 1.0 {
+            self.animating = true;
+        }
+        1.0 - (1.0 - t).powi(3)
+    }
+
+    pub(crate) fn button(&mut self, r: Rect, glyph: u32, h: Hit, enabled: bool) {
+        if enabled && self.hovering(&h) {
+            let c = self.hover_col();
+            self.gfx.round(r, 8.0, c);
+        }
+        let p = self.pal;
         self.gfx.glyph(glyph, r, Font::Icon, if enabled { p.text } else { p.muted.alpha(0.5) });
         if enabled {
             self.hit(r, h);
@@ -190,10 +216,11 @@ impl App {
     }
 
     fn text_button(&mut self, r: Rect, glyph: u32, label: &str, h: Hit, enabled: bool, chevron: bool) {
-        let p = self.pal;
         if enabled && self.hovering(&h) {
-            self.gfx.round(r, 8.0, p.hover);
+            let c = self.hover_col();
+            self.gfx.round(r, 8.0, c);
         }
+        let p = self.pal;
         let c = if enabled { p.text } else { p.muted.alpha(0.5) };
         self.gfx.glyph(glyph, Rect::new(r.x + 6.0, r.y, 22.0, r.h), Font::Icon, c);
         self.gfx.text(label, Rect::new(r.x + 32.0, r.y, r.w - 34.0, r.h), Font::Ui, c, Align::Left);
@@ -565,7 +592,8 @@ impl App {
                     self.gfx.round(Rect::new(rr.x, rr.y + 7.0, 3.0, rr.h - 14.0), 2.0, p.action);
                 }
             } else if self.hovering(&hit) || (self.focus_nav && self.nav_focus == i) {
-                self.gfx.round(rr, 8.0, p.hover);
+                let c = if self.hovering(&hit) { self.hover_col() } else { p.hover };
+                self.gfx.round(rr, 8.0, c);
             }
             if self.focus_nav && self.nav_focus == i {
                 self.gfx.round_stroke(rr, 8.0, p.focus_ring, 1.0);
@@ -627,7 +655,15 @@ impl App {
                 }
             }
             self.pane_rects.push(pr);
+            // A newly opened folder fades in.
+            let e = self.anim(self.loc_since, 0.16);
+            if e < 1.0 {
+                self.gfx.push_opacity(0.35 + 0.65 * e);
+            }
             self.paint_view(i, pr);
+            if e < 1.0 {
+                self.gfx.pop_opacity();
+            }
         }
     }
 
@@ -1284,13 +1320,19 @@ impl App {
             Some(OverlayKind::Duplicates) => return self.paint_duplicates(),
             _ => {}
         }
-        let p = self.pal;
-        self.gfx.fill(Rect::new(0.0, 0.0, self.w, self.h), Rgba(0.0, 0.0, 0.0, 0.45));
+        let e = self.anim(self.overlay_since, 0.16);
+        self.gfx.fill(Rect::new(0.0, 0.0, self.w, self.h), Rgba(0.0, 0.0, 0.0, 0.45 * e));
         self.hit(Rect::new(0.0, 0.0, self.w, self.h), Hit::OverlayClose);
+        self.gfx.push_opacity(e);
+        self.paint_overlay_body();
+        self.gfx.pop_opacity();
+    }
+
+    fn paint_overlay_body(&mut self) {
+        let p = self.pal;
         let o = self.overlay.as_ref().unwrap();
         let (title, hint) = match &o.kind {
             OverlayKind::Palette => ("Command palette", "Type a command, a setting or a path"),
-            OverlayKind::Settings => ("Settings", "Click a row or press Enter to change it"),
             OverlayKind::Help => ("Keyboard shortcuts", "Explorer's shortcuts work in Rivet"),
             OverlayKind::SelectPattern => ("Select by pattern", "Wildcards: *.jpg; IMG_??.png  (separate with ;)"),
             OverlayKind::BatchRename => ("Batch rename", "Template: Holiday ### or * edited, or find => replace"),
@@ -1359,7 +1401,7 @@ impl App {
             }
             _ => {
                 let row_h = 34.0;
-                let pill = matches!(o.kind, OverlayKind::Settings);
+                let pill = false;
                 let items: Vec<(String, String)> = o.items.iter().map(|i| (i.0.clone(), i.1.clone())).collect();
                 let sel = o.sel;
                 let visible = (list.h / row_h).floor().max(1.0) as usize;
