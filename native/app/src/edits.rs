@@ -119,6 +119,14 @@ unsafe extern "system" fn subclass(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM,
     unsafe { DefSubclassProc(hwnd, msg, wp, lp) }
 }
 
+/// Sets the grey hint shown while the field is empty.
+pub fn set_cue(h: HWND, cue: &str) {
+    let w = rivet_win::wide(cue);
+    unsafe {
+        SendMessageW(h, windows::Win32::UI::Controls::EM_SETCUEBANNER, Some(WPARAM(1)), Some(LPARAM(w.as_ptr() as isize)));
+    }
+}
+
 pub fn create(parent: HWND, id: usize, visible: bool, cue: &str) -> HWND {
     let class = rivet_win::wide("EDIT");
     let style = WS_CHILD | WINDOW_STYLE(ES_AUTOHSCROLL as u32) | if visible { WS_VISIBLE } else { WINDOW_STYLE(0) };
@@ -126,10 +134,7 @@ pub fn create(parent: HWND, id: usize, visible: bool, cue: &str) -> HWND {
     apply_font(h);
     unsafe {
         let _ = SetWindowSubclass(h, Some(subclass), id, 0);
-        if !cue.is_empty() {
-            let w = rivet_win::wide(cue);
-            SendMessageW(h, windows::Win32::UI::Controls::EM_SETCUEBANNER, Some(WPARAM(1)), Some(LPARAM(w.as_ptr() as isize)));
-        }
+        set_cue(h, cue);
         // Small inner margins so text isn't glued to the field edge.
         SendMessageW(h, EM_SETMARGINS, Some(WPARAM((EC_LEFTMARGIN | EC_RIGHTMARGIN) as usize)), Some(LPARAM((4 | (4 << 16)) as isize)));
         if id == ID_ADDRESS {

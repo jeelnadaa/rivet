@@ -1424,7 +1424,7 @@ impl App {
                 let q = o.query.clone();
                 let rows = self.batch_preview(&q);
                 let mut yy = list.y;
-                self.gfx.text(&format!("{} item(s). Press Enter to rename.", rows.len()), Rect::new(list.x + 10.0, yy, list.w, 20.0), Font::Small, p.muted, Align::Left);
+                self.gfx.text(&format!("{}. Press Enter to rename.", rivet_core::format::items(rows.len())), Rect::new(list.x + 10.0, yy, list.w, 20.0), Font::Small, p.muted, Align::Left);
                 yy += 26.0;
                 for (path, new) in rows {
                     if yy + 26.0 > list.b() {
@@ -1453,7 +1453,7 @@ impl App {
             OverlayKind::SelectPattern => {
                 let q = o.query.clone();
                 let n = self.view().map(|v| v.order.iter().filter(|&&i| q.split(';').any(|w| !w.trim().is_empty() && rivet_core::names::wildcard(w.trim(), &v.items[i].name))).count()).unwrap_or(0);
-                self.gfx.text(&format!("{} matching item(s). Enter selects them.", n), Rect::new(list.x + 10.0, list.y, list.w, 22.0), Font::Small, p.muted, Align::Left);
+                self.gfx.text(&format!("Matches: {}. Enter selects them.", rivet_core::format::items(n)), Rect::new(list.x + 10.0, list.y, list.w, 22.0), Font::Small, p.muted, Align::Left);
             }
             _ => {
                 let row_h = 34.0;

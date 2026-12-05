@@ -21,6 +21,8 @@ pub enum Kind {
     /// Delete permanently (the caller has already confirmed with the exact paths).
     Delete,
     Rename(String),
+    /// Rename each source to the name at the same index, as one operation.
+    RenameEach(Vec<String>),
     NewFolder(String),
     NewFile(String),
 }
@@ -172,7 +174,7 @@ pub fn run(req: &Request, progress: Arc<Progress>) -> Outcome {
                 Kind::Delete => {
                     flags = FOF_NOCONFIRMATION | FOFX_EARLYFAILURE;
                 }
-                Kind::Rename(_) => flags |= FOF_NOCONFIRMATION,
+                Kind::Rename(_) | Kind::RenameEach(_) => flags |= FOF_NOCONFIRMATION,
                 _ => {}
             }
             if req.rename_on_collision {
@@ -210,6 +212,13 @@ pub fn run(req: &Request, progress: Arc<Progress>) -> Outcome {
                     let it = item_for(&req.sources[0])?;
                     let n = wide(name);
                     op.RenameItem(&it, PCWSTR(n.as_ptr()), None::<&IFileOperationProgressSink>)?;
+                }
+                Kind::RenameEach(names) => {
+                    for (src, name) in req.sources.iter().zip(names) {
+                        let it = item_for(src)?;
+                        let n = wide(name);
+                        op.RenameItem(&it, PCWSTR(n.as_ptr()), None::<&IFileOperationProgressSink>)?;
+                    }
                 }
                 Kind::NewFolder(name) | Kind::NewFile(name) => {
                     let dest = dest.as_ref().ok_or_else(|| windows::core::Error::new(E_ABORT, "No destination"))?;

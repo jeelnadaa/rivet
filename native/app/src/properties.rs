@@ -112,7 +112,7 @@ impl App {
             }
         }
         if failed > 0 {
-            self.toast(format!("Couldn't change {failed} item(s). You may need permission."), true);
+            self.toast(format!("Couldn't change {}. You may need permission.", rivet_core::format::items(failed)), true);
         }
         self.refresh();
         self.invalidate();

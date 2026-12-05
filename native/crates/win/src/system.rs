@@ -63,6 +63,25 @@ fn delete_tree(sub: &str) {
     }
 }
 
+/// Delete a key only when it has no subkeys left (values go with it).
+fn delete_if_empty(sub: &str) {
+    let k = wide(&format!("Software\\Classes\\{sub}"));
+    unsafe {
+        let _ = RegDeleteKeyW(HKEY_CURRENT_USER, PCWSTR(k.as_ptr()));
+    }
+}
+
+fn get_named(sub: &str, name: &str) -> Option<String> {
+    let k = wide(&format!("Software\\Classes\\{sub}"));
+    let n = wide(name);
+    let mut buf = vec![0u16; 256];
+    let mut len = (buf.len() * 2) as u32;
+    unsafe {
+        RegGetValueW(HKEY_CURRENT_USER, PCWSTR(k.as_ptr()), PCWSTR(n.as_ptr()), RRF_RT_REG_SZ, None, Some(buf.as_mut_ptr() as *mut _), Some(&mut len)).ok().ok()?;
+    }
+    Some(crate::from_wide(&buf))
+}
+
 fn delete_default(sub: &str) {
     let k = wide(&format!("Software\\Classes\\{sub}"));
     unsafe {
@@ -75,31 +94,45 @@ const WIN_E: &str = "CLSID\\{52205fd8-5dfb-447d-801a-d0b52f2e83e1}";
 
 /// Is Rivet set to open folders (per user)?
 pub fn is_default_file_manager() -> bool {
-    get("Directory\\shell").as_deref() == Some("rivet")
+    get("Directory\\shell").is_some_and(|v| v.eq_ignore_ascii_case("rivet"))
 }
 
 /// Make Rivet open folders, drives and Win+E for this user, or undo it. Only the current
 /// user's registry (HKCU) is touched; undoing restores File Explorer.
 pub fn set_default_file_manager(on: bool, exe: &str) -> bool {
+    // The verb shares its key with the installer's "Open in Rivet" entry (registry names ignore
+    // case). A marker value records that this switch created it, so turning the switch off
+    // leaves the installer's entry in place.
+    const MARK: &str = "RivetDefaultSwitch";
     if on {
         let cmd = format!("\"{exe}\" \"%1\"");
         let mut ok = true;
         for c in ["Directory", "Drive"] {
+            let verb = format!("{c}\\shell\\rivet");
+            if get(&format!("{verb}\\command")).is_none() {
+                ok &= set(&verb, None, "Open in Rivet");
+                ok &= set(&format!("{verb}\\command"), None, &cmd);
+                ok &= set(&verb, Some(MARK), "1");
+            }
             ok &= set(&format!("{c}\\shell"), None, "rivet");
-            ok &= set(&format!("{c}\\shell\\rivet"), None, "Open in Rivet");
-            ok &= set(&format!("{c}\\shell\\rivet\\command"), None, &cmd);
         }
         ok &= set(&format!("{WIN_E}\\shell\\opennewwindow\\command"), None, &format!("\"{exe}\""));
         ok &= set(&format!("{WIN_E}\\shell\\opennewwindow\\command"), Some("DelegateExecute"), "");
         ok
     } else {
         for c in ["Directory", "Drive"] {
-            if get(&format!("{c}\\shell")).as_deref() == Some("rivet") {
+            if get(&format!("{c}\\shell")).is_some_and(|v| v.eq_ignore_ascii_case("rivet")) {
                 delete_default(&format!("{c}\\shell"));
             }
-            delete_tree(&format!("{c}\\shell\\rivet"));
+            let verb = format!("{c}\\shell\\rivet");
+            if get_named(&verb, MARK).is_some() {
+                delete_tree(&verb);
+            }
         }
-        delete_tree(WIN_E);
+        // Only what the switch added: the Win+E command, then its parents if nothing else is left.
+        delete_tree(&format!("{WIN_E}\\shell\\opennewwindow"));
+        delete_if_empty(&format!("{WIN_E}\\shell"));
+        delete_if_empty(WIN_E);
         true
     }
 }

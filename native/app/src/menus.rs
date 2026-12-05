@@ -361,6 +361,16 @@ impl App {
     pub fn open_overlay(&mut self, kind: OverlayKind) {
         self.end_edit(false);
         let needs_field = matches!(kind, OverlayKind::Palette | OverlayKind::SelectPattern | OverlayKind::BatchRename | OverlayKind::EditTags | OverlayKind::EditNote | OverlayKind::AddRule | OverlayKind::Download | OverlayKind::Connect);
+        let cue = match kind {
+            OverlayKind::Palette | OverlayKind::SelectPattern => "Type to filter",
+            OverlayKind::BatchRename => "New name pattern",
+            OverlayKind::EditTags => "Tags, separated by commas",
+            OverlayKind::EditNote => "Write a note",
+            OverlayKind::AddRule => "Rule",
+            OverlayKind::Download => "https://",
+            OverlayKind::Connect => "\\\\server\\share or https://",
+            _ => "",
+        };
         let mut o = Overlay { kind, sel: 0, query: String::new(), items: Vec::new() };
         self.overlay_since = std::time::Instant::now();
         self.fill_overlay(&mut o);
@@ -368,6 +378,7 @@ impl App {
         if needs_field {
             self.editing = Some(EditKind::Overlay);
             crate::edits::set_text(self.edits.field, "");
+            crate::edits::set_cue(self.edits.field, cue);
             self.pending_rename_layout = true;
         }
         self.invalidate();
@@ -652,11 +663,12 @@ impl App {
 
     fn apply_batch_rename(&mut self, pattern: &str) {
         let hwnd = self.hwnd.0 as isize;
-        for (path, new) in self.batch_preview(pattern) {
-            if new != names::leaf(&path) && names::validate(&new).is_ok() {
-                self.start_job(format!("Renaming {}", names::leaf(&path)), Request { kind: OpKind::Rename(new), sources: vec![path], dest: None, hwnd, rename_on_collision: false }, true, false);
-            }
+        let (sources, new_names): (Vec<String>, Vec<String>) = self.batch_preview(pattern).into_iter().filter(|(path, new)| new != names::leaf(path) && names::validate(new).is_ok()).unzip();
+        if sources.is_empty() {
+            return;
         }
+        let label = format!("Renaming {}", rivet_core::format::items(sources.len()));
+        self.start_job(label, Request { kind: OpKind::RenameEach(new_names), sources, dest: None, hwnd, rename_on_collision: false }, true, false);
     }
 
     // ---------- command-bar menus ----------
@@ -892,6 +904,7 @@ fn rename(from: &str, to_name: &str, hwnd: isize) -> bool {
 pub fn undo_op(op: &Op, hwnd: isize) -> bool {
     match op {
         Op::Rename { from, to } => rename(to, names::leaf(from), hwnd),
+        Op::RenameMany { pairs } => pairs.iter().rev().all(|(from, to)| rename(to, names::leaf(from), hwnd)),
         Op::Move { pairs } => pairs.iter().all(|(src, dst)| {
             let parent = names::parent(src).unwrap_or_default();
             rivet_win::fileop::move_one(dst, &parent, names::leaf(src), hwnd).error.is_none()
@@ -922,6 +935,7 @@ pub fn undo_op(op: &Op, hwnd: isize) -> bool {
 pub fn redo_op(op: &Op, hwnd: isize) -> bool {
     match op {
         Op::Rename { from, to } => rename(from, names::leaf(to), hwnd),
+        Op::RenameMany { pairs } => pairs.iter().all(|(from, to)| rename(from, names::leaf(to), hwnd)),
         Op::Move { pairs } => pairs.iter().all(|(src, dst)| {
             let parent = names::parent(dst).unwrap_or_default();
             rivet_win::fileop::move_one(src, &parent, names::leaf(dst), hwnd).error.is_none()

@@ -367,6 +367,8 @@ impl App {
         let sets = d.sets.clone();
         let marked = d.marked.clone();
         let mut scroll = d.scroll;
+        // Paths are shown below the scanned folder, so the part that differs stays in view.
+        let root = format!("{}\\", d.path.trim_end_matches('\\'));
         let wasted: u64 = sets.iter().map(|s| s.wasted()).sum();
         let marked_bytes: u64 = sets.iter().flat_map(|s| s.files.iter().map(move |f| (s.size, f))).filter(|(_, f)| marked.contains(&f.0.to_lowercase())).map(|(sz, _)| sz).sum();
         let sub = if scanning {
@@ -374,7 +376,8 @@ impl App {
         } else if sets.is_empty() {
             "No duplicate files of 1 KB or more.".to_string()
         } else {
-            format!("{} sets, {} could be freed  ·  the newest copy is kept; click a row to change what goes, double-click to show it", sets.len(), format::size_short(wasted))
+            let n = if sets.len() == 1 { "1 set".to_string() } else { format!("{} sets", sets.len()) };
+            format!("{n}, {} could be freed  ·  the newest copy is kept; click a row to change what goes, double-click to show it", format::size_short(wasted))
         };
         let r = self.tool_frame(&title, &sub);
         if scanning {
@@ -420,7 +423,11 @@ impl App {
                 } else {
                     self.gfx.round_stroke(bx, 4.0, p.muted, 1.2);
                 }
-                self.gfx.text(&f.0, Rect::new(row.x + 34.0, ry, row.w - 240.0, 28.0), Font::Ui, if on { p.text2 } else { p.text }, Align::Left);
+                let shown = match f.0.get(..root.len()) {
+                    Some(head) if head.eq_ignore_ascii_case(&root) => &f.0[root.len()..],
+                    _ => f.0.as_str(),
+                };
+                self.gfx.text(shown, Rect::new(row.x + 34.0, ry, row.w - 240.0, 28.0), Font::Ui, if on { p.text2 } else { p.text }, Align::Left);
                 let note = if fi == 0 { format!("newest  ·  {}", rivet_win::dates::short(f.1)) } else { rivet_win::dates::short(f.1) };
                 self.gfx.text(&note, Rect::new(row.r() - 200.0, ry, 192.0, 28.0), Font::Small, p.muted, Align::Right);
                 self.hit(row, h);

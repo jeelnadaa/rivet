@@ -223,7 +223,7 @@ impl App {
                 continue;
             }
             match kind {
-                Kind::Move | Kind::Rename(_) => self.meta.moved(from, to),
+                Kind::Move | Kind::Rename(_) | Kind::RenameEach(_) => self.meta.moved(from, to),
                 Kind::Copy => self.meta.copied(from, to),
                 _ => continue,
             }
@@ -330,9 +330,11 @@ impl App {
         self.hit(r, Hit::Overlay);
         self.gfx.text("Compare and sync", Rect::new(r.x + 22.0, r.y + 14.0, 300.0, 30.0), Font::Title, p.text, Align::Left);
         self.button(Rect::new(r.r() - 48.0, r.y + 12.0, 34.0, 34.0), g::CLOSE, Hit::OverlayClose, true);
-        let half = (r.w - 44.0) / 2.0;
-        self.gfx.text(&format!("Left: {left}"), Rect::new(r.x + 22.0, r.y + 46.0, half, 20.0), Font::Small, p.muted, Align::Left);
-        self.gfx.text(&format!("Right: {right}"), Rect::new(r.x + 22.0 + half, r.y + 46.0, half, 20.0), Font::Small, p.muted, Align::Left);
+        // Folder names, not full paths: two long paths share most of their start and would be
+        // cut off before the part that differs.
+        let sides = format!("Left: {}   \u{2194}   Right: {}", self.label_for(&left), self.label_for(&right));
+        self.gfx.text(&sides, Rect::new(r.x + 22.0, r.y + 46.0, r.w - 44.0, 20.0), Font::Small, p.muted, Align::Left);
+        self.gfx.text("Nothing is deleted. Newer files replace older ones.", Rect::new(r.x + 22.0, r.y + 70.0, r.w - 44.0, 20.0), Font::Small, p.muted, Align::Right);
         let summary = if running {
             "Comparing…".to_string()
         } else {
@@ -342,7 +344,7 @@ impl App {
                 .collect::<Vec<_>>()
                 .join("  ·  ")
         };
-        self.gfx.text(if summary.is_empty() { "Both folders are empty." } else { &summary }, Rect::new(r.x + 22.0, r.y + 70.0, r.w - 44.0, 20.0), Font::Small, p.text2, Align::Left);
+        self.gfx.text(if summary.is_empty() { "Both folders are empty." } else { &summary }, Rect::new(r.x + 22.0, r.y + 70.0, (r.w - 44.0) * 0.6, 20.0), Font::Small, p.text2, Align::Left);
         // Actions.
         let mut bx = r.x + 22.0;
         let by = r.b() - 56.0;
@@ -358,7 +360,6 @@ impl App {
             }
             bx += bw + 10.0;
         }
-        self.gfx.text("Nothing is deleted. Newer files replace older ones.", Rect::new(bx + 6.0, by, r.r() - bx - 28.0, 36.0), Font::Small, p.muted, Align::Right);
         // Rows.
         let list = Rect::new(r.x + 12.0, r.y + 100.0, r.w - 24.0, by - r.y - 112.0);
         self.gfx.clip(list);

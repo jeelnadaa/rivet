@@ -5,6 +5,8 @@
 pub enum Op {
     /// Renamed `from` to `to` (full paths).
     Rename { from: String, to: String },
+    /// Renamed several items at once (from, to) full paths.
+    RenameMany { pairs: Vec<(String, String)> },
     /// Moved each (source, destination) pair.
     Move { pairs: Vec<(String, String)> },
     /// Copies created at these paths.
@@ -21,6 +23,7 @@ impl Op {
         match self {
             Op::Rename { to, .. } => format!("Rename to {}", crate::names::leaf(to)),
             Op::Move { pairs } => format!("Move {}", n(pairs.len())),
+            Op::RenameMany { pairs } => format!("Rename {}", n(pairs.len())),
             Op::Copy { created } => format!("Copy {}", n(created.len())),
             Op::Create { path } => format!("New {}", crate::names::leaf(path)),
             Op::Recycle { originals } => format!("Delete {}", n(originals.len())),

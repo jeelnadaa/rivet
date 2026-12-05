@@ -1219,6 +1219,7 @@ impl App {
                 OpKind::Move => Some(Op::Move { pairs: completed.clone() }),
                 OpKind::Recycle => Some(Op::Recycle { originals: completed.iter().map(|c| c.0.clone()).collect() }),
                 OpKind::Rename(_) => completed.first().map(|c| Op::Rename { from: c.0.clone(), to: c.1.clone() }),
+                OpKind::RenameEach(_) => Some(Op::RenameMany { pairs: completed.clone() }),
                 OpKind::NewFolder(_) | OpKind::NewFile(_) => completed.first().map(|c| Op::Create { path: c.1.clone() }),
                 OpKind::Delete => None,
             };
@@ -1243,7 +1244,7 @@ impl App {
         if let Some(e) = &o.error {
             self.toast(e.clone(), true);
         } else if !o.failed.is_empty() {
-            self.toast(format!("{} item(s) couldn't be processed: {}", o.failed.len(), o.failed[0].1), true);
+            self.toast(format!("{} couldn't be processed: {}", rivet_core::format::items(o.failed.len()), o.failed[0].1), true);
         }
         // Select what was created (rename target, pasted items).
         if let Some(first) = completed.first().map(|c| c.1.clone()).filter(|s| !s.is_empty()) {
@@ -1552,11 +1553,16 @@ impl App {
             let paths = self.selected_paths();
             let (stem, _) = names::split_ext(&text, false);
             let stem = stem.to_string();
-            for (n, p) in paths.iter().enumerate() {
-                let ext = if rivet_win::fs::is_dir(p) { String::new() } else { names::split_ext(names::leaf(p), false).1.to_string() };
-                let name = format!("{stem} ({}){ext}", n + 1);
-                self.start_job(format!("Renaming {}", names::leaf(p)), Request { kind: OpKind::Rename(name), sources: vec![p.clone()], dest: None, hwnd, rename_on_collision: false }, true, false);
-            }
+            let new_names: Vec<String> = paths
+                .iter()
+                .enumerate()
+                .map(|(n, p)| {
+                    let ext = if rivet_win::fs::is_dir(p) { String::new() } else { names::split_ext(names::leaf(p), false).1.to_string() };
+                    format!("{stem} ({}){ext}", n + 1)
+                })
+                .collect();
+            let label = format!("Renaming {}", rivet_core::format::items(paths.len()));
+            self.start_job(label, Request { kind: OpKind::RenameEach(new_names), sources: paths, dest: None, hwnd, rename_on_collision: false }, true, false);
             return;
         }
         let old_ext = names::split_ext(&old, is_dir).1.to_lowercase();
