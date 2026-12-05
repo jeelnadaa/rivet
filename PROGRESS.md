@@ -41,7 +41,7 @@ sizes, animation timers that run only while something moves. Release build: fat 
 | Copy/move progress cards with ETA, pause and cancel; Transfers panel | Done (6,000-file copy verified, no Windows dialog) |
 | Settings page with sections and live preview | Done |
 | Properties panel: type, path (click to copy), size and contents counted in the background, dates, Read-only and Hidden switches, drive usage | Done (folder of 6,000 files and the Hidden switch verified) |
-| Tooltips for icon buttons, with shortcuts | Built |
+| Tooltips for icon buttons, with shortcuts | Done |
 | Built-in terminal | Done |
 
 ### Windows UI that remains
@@ -82,7 +82,7 @@ sizes, animation timers that run only while something moves. Release build: fat 
 |---|---|
 | Details, List, Tiles, Content, four icon sizes, Ctrl+wheel | Done |
 | Sort, column show/hide/resize/reorder, size to fit | Done (sort), rest built |
-| Group by, per-folder view memory, hidden/protected/extensions toggles, check boxes | Built |
+| Group by, per-folder view memory, hidden/protected/extensions toggles, check boxes | Done |
 | Thumbnails | Done |
 | Status bar: counts, selection size, jobs, Git branch, terminal and view switches | Done |
 | Details pane and Preview pane (text, images, hosted preview handlers) | Done (text, images) |
@@ -126,15 +126,14 @@ sizes, animation timers that run only while something moves. Release build: fat 
 | Git branch, ahead/behind and change count in the status bar | Done |
 | Colour labels, tags, notes (follow moves and copies) | Done |
 | Folder compare and two-way sync | Done |
-| Automation rules: watch a folder, move/copy/tag/colour new files by pattern | Done (tag rule verified) |
+| Automation rules: watch a folder, move/copy/tag/colour new files by pattern | Done (tag and move rules verified) |
 | Plugins: JSON actions in the plugins folder, `{path}`, `{paths}`, `{folder}`, `{name}`, per type, wait-and-refresh | Done (Notepad example verified) |
-| Storage treemap and duplicate finder | Built |
+| Storage treemap and duplicate finder (recycle the marked copies, with undo) | Done |
 | Archives: ZIP/TAR create and extract; 7z/RAR through installed tools | Partial (7z/RAR need an installed handler) |
-| Open folders and Win+E in Rivet (per user, reversible) | Built. Not toggled during testing because it changes the real registry. |
+| Open folders and Win+E in Rivet (per user, reversible) | Done. Turned on and off in testing: a drive opened in Rivet, and turning it off kept the installer's "Open in Rivet" entry. |
 
 ## Not done
 - Remote providers that need their own protocol stack (SFTP, S3). Only Windows-reachable shares and WebDAV are supported.
-- Tooltip screenshots: synthetic mouse moves are cancelled by mouse-leave in the test harness, so tooltips are untested visually.
 
 ## Installer, updates and releases
 | Item | Status |
