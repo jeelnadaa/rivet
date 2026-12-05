@@ -207,6 +207,7 @@ impl App {
 
     pub fn paint(&mut self) {
         self.hits.clear();
+        self.handler_target = None;
         crate::gfx::set_mirror(if self.is_rtl() { Some(self.w) } else { None });
         let p = self.pal;
         self.gfx.clear(p.workspace);
@@ -988,6 +989,19 @@ impl App {
             y += 26.0;
             self.gfx.text(&it.type_name.clone().unwrap_or_default(), Rect::new(inner.x, y, inner.w, 20.0), Font::Small, p.muted, Align::Left);
             y += 30.0;
+            let handled = preview_mode && !it.is_container() && self.overlay.is_none() && self.inspector.preview.is_none() && category(&it) != Category::Image && crate::preview::has_handler(&it.path);
+            if handled {
+                let box_r = Rect::new(inner.x, y, inner.w, (inner.b() - y).max(0.0));
+                self.gfx.round(box_r, 10.0, p.panel);
+                match &self.handler_error {
+                    Some((ep, msg)) if *ep == it.path => {
+                        let msg = msg.clone();
+                        self.gfx.text(&msg, box_r.inset(12.0, 12.0), Font::UiWrap, p.muted, Align::Left);
+                    }
+                    _ => self.handler_target = Some((it.path.clone(), box_r.inset(4.0, 4.0))),
+                }
+                return;
+            }
             if preview_mode && self.inspector.preview_path == it.path {
                 if let Some(text) = self.inspector.preview.clone() {
                     let box_r = Rect::new(inner.x, y, inner.w, (inner.b() - y).max(0.0));
@@ -1150,7 +1164,90 @@ impl App {
         self.hit(r, Hit::ToastClose);
     }
 
+    /// Quick Look: a large preview of the focused item over the window. Images draw from a big
+    /// thumbnail, text files as text, everything else through its Windows preview handler.
+    fn paint_quicklook(&mut self) {
+        let p = self.pal;
+        self.gfx.fill(Rect::new(0.0, 0.0, self.w, self.h), Rgba(0.0, 0.0, 0.0, 0.55));
+        self.hit(Rect::new(0.0, 0.0, self.w, self.h), Hit::OverlayClose);
+        let Some(it) = self.view().and_then(|v| v.focused().cloned()) else { return };
+        let r = Rect::new(self.w * 0.06, self.h * 0.06, self.w * 0.88, self.h * 0.88);
+        self.gfx.round(r, 18.0, p.panel);
+        self.gfx.round_stroke(r, 18.0, p.border, 1.0);
+        self.hit(r, Hit::Overlay);
+        let head = Rect::new(r.x + 22.0, r.y + 12.0, r.w - 90.0, 28.0);
+        self.gfx.text(&it.name, head, Font::Title, p.text, Align::Left);
+        let mut meta = it.type_name.clone().unwrap_or_default();
+        if let Some(s) = it.size.filter(|_| !it.is_container()) {
+            meta.push_str(&format!("  ·  {}", format::size_short(s)));
+        }
+        if it.modified != 0 {
+            meta.push_str(&format!("  ·  {}", rivet_win::dates::long(it.modified)));
+        }
+        self.gfx.text(&meta, Rect::new(r.x + 22.0, r.y + 40.0, r.w - 44.0, 18.0), Font::Small, p.muted, Align::Left);
+        self.button(Rect::new(r.r() - 48.0, r.y + 12.0, 32.0, 32.0), g::CLOSE, Hit::OverlayClose, true);
+        self.gfx.text("Space or Esc to close  ·  arrow keys for the next item  ·  Enter to open", Rect::new(r.x + 22.0, r.b() - 30.0, r.w - 44.0, 20.0), Font::Small, p.muted, Align::Left);
+        let body = Rect::new(r.x + 16.0, r.y + 68.0, r.w - 32.0, r.h - 104.0);
+        self.gfx.round(body, 12.0, p.workspace);
+        if it.is_container() || category(&it) == Category::Image {
+            let key = if it.is_container() { self.icon_key(&it, 256.0, true) } else { IconKey::Thumb(it.path.clone(), 1024) };
+            let bmp = self.bitmap_for(&key).or_else(|| {
+                let k2 = self.icon_key(&it, 256.0, true);
+                self.bitmap_for(&k2)
+            });
+            match bmp {
+                Some(b) => {
+                    let sz = unsafe { b.GetSize() };
+                    let k = (body.w / sz.width.max(1.0)).min(body.h / sz.height.max(1.0)).min(if it.is_container() { 1.0 } else { 4.0 });
+                    let (w, h) = (sz.width * k, sz.height * k);
+                    self.gfx.bitmap(&b, Rect::new(body.x + (body.w - w) / 2.0, body.y + (body.h - h) / 2.0, w, h), 1.0);
+                }
+                None => self.gfx.text("Loading…", body, Font::Ui, p.muted, Align::Center),
+            }
+            return;
+        }
+        match self.quick_text.clone() {
+            Some((path, Some(text))) if path == it.path => {
+                let mut ly = body.y + 12.0;
+                for line in text.lines().take(((body.h - 24.0) / 18.0).max(0.0) as usize) {
+                    self.gfx.text(&line.replace('\t', "    "), Rect::new(body.x + 14.0, ly, body.w - 28.0, 18.0), Font::Mono, p.text2, Align::Left);
+                    ly += 18.0;
+                }
+                return;
+            }
+            Some((path, None)) if path == it.path => {}
+            _ => {
+                if self.quick_text.as_ref().map(|q| q.0 != it.path).unwrap_or(true) {
+                    self.quick_text = Some((it.path.clone(), None));
+                    if it.size.unwrap_or(0) < 64 << 20 {
+                        let path = it.path.clone();
+                        crate::worker::spawn("rivet-quicklook", move || {
+                            let text = crate::worker::read_preview(&path);
+                            crate::worker::post(crate::worker::Msg::Preview { path, text });
+                        });
+                    }
+                }
+            }
+        }
+        if crate::preview::has_handler(&it.path) {
+            match &self.handler_error {
+                Some((ep, msg)) if *ep == it.path => {
+                    let msg = msg.clone();
+                    self.gfx.text(&msg, body, Font::Ui, p.muted, Align::Center);
+                }
+                _ => self.handler_target = Some((it.path.clone(), body.inset(6.0, 6.0))),
+            }
+        } else {
+            let big = Rect::new(body.x + (body.w - 160.0) / 2.0, body.y + body.h / 2.0 - 110.0, 160.0, 160.0);
+            self.draw_icon(&it, big, true, false);
+            self.gfx.text("No preview for this type of file", Rect::new(body.x, big.b() + 16.0, body.w, 24.0), Font::Ui, p.muted, Align::Center);
+        }
+    }
+
     fn paint_overlay(&mut self) {
+        if matches!(self.overlay.as_ref().map(|o| &o.kind), Some(OverlayKind::QuickLook)) {
+            return self.paint_quicklook();
+        }
         let p = self.pal;
         self.gfx.fill(Rect::new(0.0, 0.0, self.w, self.h), Rgba(0.0, 0.0, 0.0, 0.45));
         self.hit(Rect::new(0.0, 0.0, self.w, self.h), Hit::OverlayClose);
@@ -1162,6 +1259,7 @@ impl App {
             OverlayKind::SelectPattern => ("Select by pattern", "Wildcards: *.jpg; IMG_??.png  (separate with ;)"),
             OverlayKind::BatchRename => ("Batch rename", "Template: Holiday ### or * edited, or find => replace"),
             OverlayKind::About => ("About Rivet", ""),
+            OverlayKind::QuickLook => ("Quick Look", ""),
         };
         let has_field = matches!(o.kind, OverlayKind::Palette | OverlayKind::SelectPattern | OverlayKind::BatchRename);
         let w = 640.0f32.min(self.w - 40.0);
@@ -1262,8 +1360,10 @@ impl App {
     /// Position the native edit controls over the rects painted this frame.
     fn place_edits(&mut self) {
         let s = self.gfx.dpi / 96.0;
-        if let Some(r) = self.search_rect {
-            crate::edits::place(self.edits.search, r.x, r.y, r.w, r.h, s);
+        // Native fields sit above the drawing, so they hide while an overlay covers them.
+        match self.search_rect {
+            Some(r) if self.overlay.is_none() => crate::edits::place(self.edits.search, r.x, r.y, r.w, r.h, s),
+            _ => crate::edits::hide(self.edits.search),
         }
         match (self.editing, self.address_rect) {
             (Some(EditKind::Address), Some(a)) => {

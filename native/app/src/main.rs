@@ -7,6 +7,7 @@ mod gfx;
 mod input;
 mod menus;
 mod paint;
+mod preview;
 mod theme;
 mod uia;
 mod updater;
@@ -235,6 +236,32 @@ fn paint(hwnd: HWND) {
         a.gfx.begin();
         a.paint();
         if !a.gfx.end() {
+            a.invalidate();
+        }
+    });
+    sync_preview(hwnd);
+}
+
+/// Place (or hide) the Windows preview handler where the last paint reserved room for it.
+/// Runs outside the App borrow: loading a handler pumps messages.
+fn sync_preview(hwnd: HWND) {
+    let Some((target, colors)) = with_app(|a| {
+        let s = a.gfx.dpi / 96.0;
+        let target = a.handler_target.clone().map(|(path, r)| {
+            let r = gfx::mirror_rect(r);
+            (path, RECT { left: (r.x * s) as i32, top: (r.y * s) as i32, right: ((r.x + r.w) * s) as i32, bottom: ((r.y + r.h) * s) as i32 })
+        });
+        let cref = |c: theme::Rgba| ((c.2 * 255.0) as u32) << 16 | ((c.1 * 255.0) as u32) << 8 | (c.0 * 255.0) as u32;
+        (target, (cref(a.pal.panel), cref(a.pal.text)))
+    }) else {
+        return;
+    };
+    let path = target.as_ref().map(|t| t.0.clone());
+    let err = preview::sync(hwnd, target, colors);
+    with_app(|a| {
+        let new = path.zip(err);
+        if a.handler_error != new && new.is_some() {
+            a.handler_error = new;
             a.invalidate();
         }
     });
@@ -572,6 +599,7 @@ fn handle(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
         }
         WM_GETOBJECT => uia::get_object(hwnd, wp, lp),
         WM_DESTROY => {
+            preview::shutdown();
             uia::shutdown(hwnd);
             unsafe { PostQuitMessage(0) };
             Some(LRESULT(0))

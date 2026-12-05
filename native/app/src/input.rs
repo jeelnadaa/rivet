@@ -725,6 +725,23 @@ impl App {
     }
 
     fn overlay_key(&mut self, key: u16) -> bool {
+        if matches!(self.overlay.as_ref().map(|o| &o.kind), Some(OverlayKind::QuickLook)) {
+            match key {
+                vk::ESCAPE | vk::SPACE => self.close_overlay(),
+                vk::RETURN => {
+                    self.close_overlay();
+                    if let Some(it) = self.view().and_then(|v| v.focused().cloned()) {
+                        self.open_item(&it, false);
+                    }
+                }
+                vk::LEFT | vk::RIGHT | vk::UP | vk::DOWN | vk::HOME | vk::END | vk::PRIOR | vk::NEXT => {
+                    self.view_key(key, false);
+                }
+                _ => return false,
+            }
+            self.invalidate();
+            return true;
+        }
         match key {
             vk::ESCAPE => self.close_overlay(),
             vk::UP | vk::DOWN | vk::PRIOR | vk::NEXT => {
@@ -864,6 +881,11 @@ impl App {
                 Some(t)
             }
             vk::SPACE if n > 0 => {
+                // Space on an item that is already selected opens Quick Look.
+                if v.sel.focus.map(|f| v.sel.is_selected(f)).unwrap_or(false) {
+                    self.open_overlay(OverlayKind::QuickLook);
+                    return true;
+                }
                 if v.sel.focus.is_none() {
                     v.sel.key_move(0, false, false);
                 } else {
@@ -1182,6 +1204,9 @@ impl App {
                 }
             }
             Msg::Preview { path, text } => {
+                if self.quick_text.as_ref().map(|q| q.0 == path).unwrap_or(false) {
+                    self.quick_text = Some((path.clone(), text.clone()));
+                }
                 if path == self.inspector.path {
                     self.inspector.preview = text;
                     self.inspector.preview_path = path;

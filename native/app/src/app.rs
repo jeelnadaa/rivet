@@ -142,6 +142,8 @@ pub enum OverlayKind {
     SelectPattern,
     BatchRename,
     About,
+    /// Large preview of the focused item (Space).
+    QuickLook,
 }
 
 pub struct Overlay {
@@ -252,6 +254,12 @@ pub struct App {
     pub spring: Option<(String, std::time::Instant, bool)>,
     /// Scroll the tree to the current folder once its node exists.
     pub nav_reveal: bool,
+    /// Where a Windows preview handler should draw this frame (file, layout rect).
+    pub handler_target: Option<(String, Rect)>,
+    /// The last preview handler failure (file, message).
+    pub handler_error: Option<(String, String)>,
+    /// Text loaded for Quick Look (file, text if it is text).
+    pub quick_text: Option<(String, Option<String>)>,
 }
 
 /// Group heading for an item (virtual pages such as This PC group by their Shell type).
@@ -358,6 +366,9 @@ impl App {
             field_rect: None,
             spring: None,
             nav_reveal: false,
+            handler_target: None,
+            handler_error: None,
+            quick_text: None,
         };
         app.nav_expanded.insert(THIS_PC.to_string());
         app.refresh_drives();

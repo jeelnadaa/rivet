@@ -536,7 +536,7 @@ impl App {
                 self.activate_setting(i);
                 return;
             }
-            OverlayKind::Help | OverlayKind::About => {}
+            OverlayKind::Help | OverlayKind::About | OverlayKind::QuickLook => {}
         }
         self.invalidate();
     }
