@@ -11,13 +11,18 @@ browser engine. It works offline, collects no telemetry and has no AI features.
 
 - Explorer's model: tabs, split panes, every view mode (Details through Extra large icons),
   grouping and per-folder views, Home, This PC, Recycle Bin and Network.
+- Its own interface throughout: menus, dialogs, copy progress, Settings, Properties and tooltips
+  are drawn by Rivet and animated. Windows does the file work underneath.
 - Explorer's shortcuts, plus a command palette (Ctrl+Shift+P).
-- File operations go through Windows' own engine (IFileOperation), with conflict dialogs and the
-  Recycle Bin. Rename, move, copy, create and delete can be undone and redone (Ctrl+Z / Ctrl+Y).
-- The real Shell context menus (Open with, Send to, third-party handlers), Properties, and drag
-  and drop with other apps.
+- File operations go through Windows' own engine (IFileOperation). Rivet asks about conflicts
+  itself, and rename, move, copy, create and delete can be undone (Ctrl+Z / Ctrl+Y).
+- Third-party menu entries (7-Zip, WinRAR, ...) under "More options", Open with, and drag and
+  drop with other apps.
 - Instant search with filters such as `ext:pdf size:>10MB modified:week -draft`, batch rename,
   select by pattern, folder sizes, and ZIP/TAR compress and extract.
+- A built-in terminal (Ctrl+\`), Git status in lists and the status bar, colour labels, tags
+  and notes, folder compare and sync, automation rules, downloads from a URL, network
+  locations, and plugins defined in JSON.
 - Graphite, Daylight, OLED and high contrast themes.
 
 ## Repository

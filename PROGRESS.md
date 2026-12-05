@@ -4,163 +4,142 @@ Status of the native app against [SPEC.md](SPEC.md) and the
 [Explorer parity audit](EXPLORER-PARITY.md). Updated 2026-12-05.
 
 Status codes:
-- **Done**: built and exercised on Windows 11 (26300), either by automated tests or by driving the real window.
-- **Built**: implemented and compiling, but not yet exercised end to end.
+- **Done**: built and exercised on Windows 11 (26300), by automated tests or by driving the real window.
+- **Built**: implemented and compiling, not yet exercised end to end.
 - **Partial**: some of the behaviour exists. The gap is stated.
 - **Todo**: not started.
 
+Design rule (from the owner, 2026-12-05): everything the user sees is Rivet's own and fast. Windows
+is used as a backend (file operations, Shell handlers, associations), never for UI, except where
+noted under "Windows UI that remains".
+
 ## Architecture
 
-Rust workspace in [`native/`](native/). It uses no web engine, collects no telemetry and has no AI features.
+Rust workspace in [`native/`](native/). No web engine, no telemetry, no AI features.
 
 | Crate | Role |
 |---|---|
-| `rivet-core` | Platform-free logic: items, natural sort, grouping, search query grammar, selection model, history, tabs/panes, command table and shortcuts, settings (JSON), undo journal, formatting. 21 unit tests. |
-| `rivet-win` | Windows layer: FindFirstFileEx listing (long paths), drives, known folders, Shell namespace (Home, This PC, Recycle Bin, Network, Libraries), IFileOperation jobs with per-item outcomes, clipboard (CF_HDROP + Preferred DropEffect), Shell context menus, OLE drag source/target, ReadDirectoryChangesW watcher, icons/thumbnails, recursive search. 10 tests, including real copy/rename/delete and a Recycle Bin round trip on temp fixtures. |
-| `rivet-archive` | ZIP and TAR(.GZ) list/extract/create with zip-slip, entry-count, size and ratio limits. 3 tests. |
-| `rivet-update` | GitHub Releases check, Ed25519-signed `latest.json`, streamed SHA-256 download, silent MSI hand-off. `rivet-release` CLI signs manifests. 4 tests. |
-| `rivet` (app) | Win32 window, custom frame with Snap Layouts, Direct2D/DirectWrite drawing, native EDIT controls for text entry (IME, undo, autocomplete). |
+| `rivet-core` | Platform-free logic: items, natural sort, grouping, search grammar, selection, history, tabs/panes, commands and shortcuts, settings, undo journal, formatting, labels (colour/tags/notes), folder compare, automation rules, plugins, Git status parsing, a VT100/xterm screen. 29 tests. |
+| `rivet-win` | Windows layer: listing (long paths), drives, known folders, Shell namespace, IFileOperation jobs (always without Windows UI), clipboard, Shell menu extras, OLE drag and drop, change watcher, icons/thumbnails, search (walk and Windows Search index), ConPTY, Git, registry integration. 12 tests. |
+| `rivet-archive` | ZIP and TAR(.GZ) list/extract/create with zip-slip and bomb limits. 4 tests. |
+| `rivet-update` | Signed GitHub Releases updater and the resumable URL downloader. 5 tests. |
+| `rivet` (app) | Win32 window, custom frame, Direct2D/DirectWrite drawing of every surface: lists, menus, dialogs, progress, settings, properties, terminal, tooltips. 1 test. |
 
-Performance choices:
-- Fixed local drives list synchronously, so there is no loading flash. Everything else lists on worker threads.
-- Rows are virtualised.
-- Icons and thumbnails load on two LIFO worker queues, so visible items come first.
-- Folder sizes are calculated lazily and can be cancelled.
-- Release build: fat LTO, `codegen-units = 1`, stripped. `rivet.exe` is 2.8 MB.
+Performance: virtualised rows, worker-thread listing, LIFO icon queues, lazy cancellable folder
+sizes, animation timers that run only while something moves. Release build: fat LTO,
+`codegen-units = 1`, stripped, 3.8 MB, no compiler warnings.
+
+## Rivet's own UI (replacing Windows')
+
+| Surface | Status |
+|---|---|
+| Context menus for items, the background, tabs, sidebar and breadcrumbs: Rivet-drawn, icons, submenus, keyboard, animated reveal; rows shrink to fit short windows | Done |
+| Shell extensions (7-Zip, WinRAR, Defender, ...) under "More options", read from IContextMenu after the menu is up | Done |
+| "Open with" list from the system's handlers, drawn by Rivet | Done |
+| Plugins in the menus and palette | Done |
+| Dialogs: confirmations, file conflicts (Replace / Keep both / Skip / Cancel), errors, Recycle Bin empty | Done (conflict "Keep both" verified) |
+| Copy/move progress cards with ETA, pause and cancel; Transfers panel | Done (6,000-file copy verified, no Windows dialog) |
+| Settings page with sections and live preview | Done |
+| Properties panel: type, path (click to copy), size and contents counted in the background, dates, Read-only and Hidden switches, drive usage | Done (folder of 6,000 files and the Hidden switch verified) |
+| Tooltips for icon buttons, with shortcuts | Built |
+| Built-in terminal | Done |
+
+### Windows UI that remains
+- "Security and more..." in Properties opens the Windows property sheet (permissions, versions, details tab).
+- "Choose another app" in Open with is Windows' app picker, which also manages default apps.
+- Elevation (UAC) prompts and credential prompts for network shares come from Windows.
+- Drag images while dragging are drawn by the Shell's drag helper.
 
 ## Explorer parity, smallest to biggest
 
 ### Window and chrome
 | Feature | Status |
 |---|---|
-| Custom title bar, drag, double-click maximize, Snap Layouts on hover over Maximize | Built (window renders; snap hover uses `HTMAXBUTTON`) |
-| Min / max / close, resize from every edge, min size, per-monitor DPI v2 | Built |
-| Dark / light / OLED / high contrast / follow system, dark menus and title bar | Built (Graphite verified) |
-| Remember window placement, restore tabs (setting) | Built |
-| Full screen (F11) | Built |
+| Custom title bar, Snap Layouts on Maximize, resize from every edge, per-monitor DPI | Built |
+| Graphite / Daylight / OLED / high contrast / follow system | Done |
+| Remember window placement and tabs, full screen (F11) | Built |
+| Animations: menu reveal, dialogs scale in, page/overlay fades, sidebar slide, hover fades, folder change fade; all off with Reduce motion | Done |
 
 ### Navigation
 | Feature | Status |
 |---|---|
-| Back / Forward / Up / Refresh, Alt+arrows, Backspace, mouse X buttons | Done (Back verified, selection restored) |
-| Breadcrumbs, chevron sibling menus, overflow collapse | Done (render); menus built |
-| Editable address bar: Ctrl+L / Alt+D / F4, Shell autocomplete, env vars, `shell:` names, relative paths, 8.3 short names expanded | Done |
-| History drop-down | Built |
-| Home (Quick access + frequent folders), This PC (folders + drives with capacity bars), Recycle Bin, Network | Done (render) |
-| Navigation tree: expand/collapse, lazy children, keyboard drill-in, drive arrival/removal | Partial (built; auto-reveal of the current folder in the tree is todo) |
-| Type-to-select | Built |
+| Back / Forward / Up / Refresh, Alt+arrows, Backspace, mouse X buttons | Done |
+| Breadcrumbs with sibling menus; editable address bar with autocomplete, env vars, `shell:` names | Done |
+| Home: pinned, frequent and recent folders, recent files, drives with capacity bars | Done |
+| This PC, Recycle Bin (restore, empty, original location), Network | Done |
+| Navigation tree: expand/collapse, lazy children, reveal the open folder, collapsible sidebar (button) | Done |
+| Drag sidebar entries and breadcrumbs as folders | Done |
+| Add a network location: `\\server\share`, `smb://`, WebDAV `https://` | Built (failure path exercised) |
 
 ### Tabs and windows
 | Feature | Status |
 |---|---|
-| New tab (Ctrl+T), close (Ctrl+W, middle-click), reopen closed (Ctrl+Shift+T), Ctrl+Tab / Ctrl+1–9, duplicate | Done (new tab verified) |
-| Drag to reorder tabs | Built |
-| Tab context menu (duplicate, new window, close others / to the right) | Built |
-| New window (Ctrl+N), open in new window | Built |
-| Tab tear-out into a new window | Todo |
-| Split view (two panes per tab) | Built (extra) |
+| New / close / reopen tabs, Ctrl+Tab, Ctrl+1–9, duplicate, reorder by drag, tear out | Done (new tab), rest built |
+| Split view; compare and sync the two panes | Done |
 
 ### File views
 | Feature | Status |
 |---|---|
-| Details, List, Tiles, Content, Small/Medium/Large/Extra large icons, Ctrl+wheel and Ctrl+Shift+1–8 | Done (Details, Tiles, Large icons verified) |
-| Column sort (natural numeric), show/hide, resize, size-to-fit (Ctrl+Numpad +) | Done (sort verified); rest built |
-| Column reorder by drag | Todo |
-| Group by name/type/date/size, collapse groups, select group | Built |
-| Per-folder view memory | Built |
-| Hidden / protected / extensions toggles, checkboxes | Built |
-| Thumbnails for images/video/documents | Done (wallpaper folder verified) |
-| Status bar: count, selection size, running jobs, view switcher | Done |
-| Details pane: name, type, size (folders sized lazily), dates, attributes, location | Done |
-| Preview pane: text/code with encoding detection, images | Partial (no Office/PDF preview-handler hosting yet) |
+| Details, List, Tiles, Content, four icon sizes, Ctrl+wheel | Done |
+| Sort, column show/hide/resize/reorder, size to fit | Done (sort), rest built |
+| Group by, per-folder view memory, hidden/protected/extensions toggles, check boxes | Built |
+| Thumbnails | Done |
+| Status bar: counts, selection size, jobs, Git branch, terminal and view switches | Done |
+| Details pane and Preview pane (text, images, hosted preview handlers) | Done (text, images) |
+| Colour labels, tags and notes shown in lists and the details pane | Done |
+| Git state per file in Details | Done |
 
-### Selection
+### Selection, naming, clipboard
 | Feature | Status |
 |---|---|
-| Click, Ctrl, Shift ranges, Ctrl+arrows + Space, Ctrl+A, invert, select none | Done (click verified); keyboard built |
-| Marquee with auto-scroll, additive with Ctrl/Shift | Built |
-| Selection kept by identity across refresh, sort and listing changes | Done (fixed a crash here during testing) |
-| Select by wildcard pattern (extra) | Built |
-
-### Naming and editing
-| Feature | Status |
-|---|---|
-| F2 rename selects the name without the extension; Enter / Esc / click-away commit; Tab moves on to the next item | Done |
-| Slow second click to rename | Built |
-| Invalid characters blocked with a hint, extension-change confirmation | Built |
-| Multi-item rename (Explorer's "name (n)") | Built |
-| New folder (Ctrl+Shift+N) enters rename | Done |
-| New text file, empty ZIP, Shell "New" handlers | Built |
-| Batch rename with live preview (extra) | Built |
-
-### Clipboard and drag and drop
-| Feature | Status |
-|---|---|
-| Cut / copy / paste with Explorer's formats, "- Copy" naming, cut ghosting | Done (copy/paste verified) |
-| Paste shortcut, copy as path, create shortcut | Built |
-| Drag out to other apps and drop in from them, drop on folders, tree, tabs and breadcrumbs, with Shell drop targets for effect negotiation | Built |
-| Hover-to-open folders while dragging | Todo |
-
-### Context menus and Shell
-| Feature | Status |
-|---|---|
-| Item, multi-item and background menus merge Rivet's commands with the Shell menu (Open with, Send to, third-party handlers); Shift for extended verbs | Built |
-| Properties (single and multiple items), Open with, open terminal here, show in File Explorer | Built |
-| Recycle Bin: restore selected / all, empty, original location column | Done (restore verified) |
+| Click / Ctrl / Shift / marquee / keyboard selection; kept across refresh | Done |
+| F2 rename, new folder, new text file, batch rename with preview | Done |
+| Cut / copy / paste with Explorer's formats, copy as path, create shortcut | Done |
+| Drag and drop with other apps; drops on folders handled by Rivet's transfer engine; right-drag menu | Done |
 
 ### Transfers
 | Feature | Status |
 |---|---|
-| Copy / move / recycle / delete through IFileOperation, with Windows' own conflict and elevation dialogs | Done (copy, recycle verified) |
-| Jobs flyout with progress, pause, cancel; parallel jobs | Built |
-| Permanent delete (Shift+Del) with confirmation | Built |
-| Undo / redo journal (Ctrl+Z / Ctrl+Y) for rename, move, copy, create, recycle | Done (recycle undo + redo verified) |
+| Copy / move / recycle / delete via IFileOperation without Windows UI; conflicts asked by Rivet first | Done |
+| Undo / redo journal | Done |
+| Download from URL: resumable, progress, pause, cancel, clipboard pickup | Done |
 
 ### Search
 | Feature | Status |
 |---|---|
-| Incremental search in the current folder and subfolders, with a Folder column | Built |
-| Query grammar: words, wildcards, quotes, `-exclude`, `ext:`, `kind:`, `size:`, `modified:` | Done (unit tests) |
-| Windows Search index provider | Todo |
-
-### Archives (extra, SPEC §7)
-| Feature | Status |
-|---|---|
-| Browse ZIP through the Shell, Compress to ZIP, Extract here / to folder, TAR/TAR.GZ, zip-slip and bomb limits | Partial (library tested; app wiring built; 7z/RAR todo) |
+| Incremental search in folder and subfolders with a Folder column | Done |
+| Query grammar: `ext:`, `kind:`, `size:`, `modified:`, quotes, `-exclude` | Done (unit tests) |
+| Windows Search index (file contents) | Built (setting) |
 
 ### Accessibility and input
 | Feature | Status |
 |---|---|
-| Full keyboard operation, focus ring, Tab between regions | Built |
-| Screen reader (UI Automation provider for the custom-drawn list, tree and tabs) | **Todo**. Narrator can read the native text fields but not the file list yet. This is the biggest parity gap. |
-| High contrast theme | Built |
-| RTL layout, touch-specific targets | Todo |
+| Full keyboard operation and focus ring | Built |
+| UI Automation provider for the drawn list, tree, tabs and controls | Built |
+| High contrast, RTL layout, touch mode | Built |
 
-## Beyond Explorer (extras)
+## Beyond Explorer
 | Feature | Status |
 |---|---|
-| Command palette (Ctrl+Shift+P / Ctrl+K) with ranked results, commands, settings and paths | Done |
-| Settings overlay (24 options), keyboard shortcut sheet, About | Built |
-| Folder size calculation, "size folders here" | Built |
-| Split panes, OLED theme, pastel folder colours | Built |
+| Command palette with commands, settings, plugins and paths | Done |
+| Built-in terminal (Ctrl+\`): your shell under ConPTY, colours, scrollback, paste, resize, cd to the open folder | Done |
+| Git branch, ahead/behind and change count in the status bar | Done |
+| Colour labels, tags, notes (follow moves and copies) | Done |
+| Folder compare and two-way sync | Done |
+| Automation rules: watch a folder, move/copy/tag/colour new files by pattern | Done (tag rule verified) |
+| Plugins: JSON actions in the plugins folder, `{path}`, `{paths}`, `{folder}`, `{name}`, per type, wait-and-refresh | Done (Notepad example verified) |
+| Storage treemap and duplicate finder | Built |
+| Archives: ZIP/TAR create and extract; 7z/RAR through installed tools | Partial (7z/RAR need an installed handler) |
+| Open folders and Win+E in Rivet (per user, reversible) | Built. Not toggled during testing because it changes the real registry. |
 
-## SPEC sections not started
-- Download manager (§8)
-- Universal Quick Look previews beyond text and images (§9)
-- Storage treemap and duplicate finder (§10)
-- Tags, sync and automation (§11)
-- Embedded ConPTY terminal and Git status (§12). The external terminal launch is done.
-- Remote providers beyond what the Shell namespace gives (§13)
-- Plugins (§14)
-- Default file manager / Win+E routing (§15). "Open in Rivet" on folders and drives is done.
+## Not done
+- Remote providers that need their own protocol stack (SFTP, S3). Only Windows-reachable shares and WebDAV are supported.
+- Tooltip screenshots: synthetic mouse moves are cancelled by mouse-leave in the test harness, so tooltips are untested visually.
 
 ## Installer, updates and releases
 | Item | Status |
 |---|---|
-| Per-user WiX v5 MSI: no admin, `%LOCALAPPDATA%\Programs\Rivet`, Start menu, App Paths, "Open in Rivet" on folders/drives, launches after an interactive install | Done (silent install, major upgrade 0.1.0 → 0.1.1 and clean uninstall verified) |
-| Auto-updater: daily check of GitHub Releases, Ed25519 signature + SHA-256 + size check, background download, "Restart now" banner, installs on exit if postponed, off switch in settings | Built. Check/verify logic is unit-tested; the live path needs the first GitHub release. |
-| CI: every meaningful push to `main` bumps the version (patch; `feat:` = minor; `BREAKING CHANGE`/`!:` = major), tests, builds with Rust and WiX caches, signs `latest.json`, tags and publishes the release | Built ([workflow](.github/workflows/release.yml)). Needs the `RIVET_SIGNING_KEY` secret. |
-| Code signing (Authenticode) | Todo, by decision: builds ship unsigned for now, so SmartScreen will warn. |
-
-## Known issues
-- Building `rivet` gives 14 warnings for unused code (fields reserved for planned features).
+| Per-user WiX MSI (no admin), Start menu, App Paths, "Open in Rivet" on folders and drives | Done |
+| Auto-updater: daily check, Ed25519 signature + SHA-256, background download, restart banner | Built (logic tested; live path needs the first release) |
+| CI: meaningful pushes to `main` bump the version, test, build with caches, sign and publish | Built ([workflow](.github/workflows/release.yml)). `RIVET_SIGNING_KEY` secret is set. |
+| Code signing (Authenticode) | Todo, by decision |
