@@ -737,7 +737,7 @@ fn main() {
         }
         app.apply_theme();
         app.start_rules();
-        app.request_git();
+        app.after_location_change();
         app.load_plugins();
         if updated {
             app.toast(format!("Updated to Rivet {}", updater::VERSION), false);

@@ -225,16 +225,30 @@ impl View {
     }
 
     pub fn details_width(&self) -> f32 {
-        self.fv.columns.iter().filter(|c| c.visible).map(|c| c.width).sum()
+        self.visible_columns().iter().map(|c| c.1).sum()
     }
 
+    /// Visible columns with their drawn widths. When they would not fit the pane, the Name
+    /// column gives up space first (down to 160) so the other columns stay in view.
     pub fn visible_columns(&self) -> Vec<(Column, f32)> {
         let mut v: Vec<(Column, f32)> = self.fv.columns.iter().filter(|c| c.visible).map(|c| (c.column, c.width)).collect();
         let recycled = self.items.first().map(|i| i.origin.is_some()).unwrap_or(false);
         if (self.search.is_some() || recycled) && !v.iter().any(|c| c.0 == Column::Path) {
             v.insert(1, (Column::Path, 260.0));
         }
+        let total: f32 = v.iter().map(|c| c.1).sum();
+        let room = self.layout_w - 2.0 * PAD - 4.0;
+        if self.layout_w > 0.0 && total > room {
+            if let Some(n) = v.iter_mut().find(|c| c.0 == Column::Name) {
+                n.1 = (n.1 - (total - room)).max(160.0f32.min(n.1));
+            }
+        }
         v
+    }
+
+    /// The width a column is drawn at (for starting a resize from what the user sees).
+    pub fn drawn_width(&self, col: Column) -> Option<f32> {
+        self.visible_columns().into_iter().find(|c| c.0 == col).map(|c| c.1)
     }
 
     /// Positions whose rect intersects the viewport (content coordinates).

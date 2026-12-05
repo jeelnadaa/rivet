@@ -453,9 +453,11 @@ impl App {
                 s
             };
             // Collapse leading crumbs that don't fit (Explorer shows a « menu; we drop them).
-            let avail = addr.w - 50.0;
+            // Room between the location icon and the history button.
+            let avail = addr.w - 32.0 - 40.0;
             loop {
-                let total: f32 = segs.iter().map(|(_, l)| self.gfx.measure(l, Font::Ui) + 30.0).sum();
+                let n = segs.len();
+                let total: f32 = segs.iter().enumerate().map(|(i, (_, l))| self.gfx.measure(l, if i + 1 == n { Font::UiBold } else { Font::Ui }) + 30.0).sum();
                 if total <= avail || segs.len() <= 1 {
                     break;
                 }
@@ -464,7 +466,7 @@ impl App {
             let mut cx = icon.r() + 6.0;
             let last = segs.len().saturating_sub(1);
             for (i, (path, label)) in segs.iter().enumerate() {
-                let tw = self.gfx.measure(label, Font::Ui) + 12.0;
+                let tw = self.gfx.measure(label, if i == last { Font::UiBold } else { Font::Ui }) + 12.0;
                 let cr = Rect::new(cx, addr.y + 4.0, tw, addr.h - 8.0);
                 let hit = Hit::Crumb(path.clone());
                 if self.hovering(&hit) {
@@ -607,7 +609,13 @@ impl App {
             }
             // The row first, so the chevron (registered after it) wins its own clicks.
             self.hit(rr, hit.clone());
-            let indent = rr.x + 4.0 + depth as f32 * 14.0;
+            // Deep trees compress their indent so names keep at least ~110 px.
+            let max_indent = (rr.w - 150.0).max(40.0);
+            let lin = depth as f32 * 14.0;
+            // Linear up to a knee, then easing towards the cap so every level still steps in.
+            let knee = max_indent * 0.6;
+            let step = if lin <= knee { lin } else { knee + (max_indent - knee) * (1.0 - (-(lin - knee) / (max_indent - knee)).exp()) };
+            let indent = rr.x + 4.0 + step;
             if expandable {
                 let er = Rect::new(indent, rr.y, 18.0, rr.h);
                 self.gfx.glyph(if expanded { g::CHEVRON_D } else { g::CHEVRON_R }, er, Font::IconSmall, p.muted);

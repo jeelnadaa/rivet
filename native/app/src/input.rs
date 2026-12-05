@@ -219,7 +219,7 @@ impl App {
                 if dbl {
                     self.fit_columns();
                 } else {
-                    let w0 = self.views.get(&self.key_for_pane(p)).and_then(|v| v.fv.columns.iter().find(|s| s.column == c).map(|s| s.width)).unwrap_or(100.0);
+                    let w0 = self.views.get(&self.key_for_pane(p)).and_then(|v| v.drawn_width(c)).unwrap_or(100.0);
                     self.press = Some(Press::ColResize { pane: p, col: c, x0: x, w0 });
                 }
             }

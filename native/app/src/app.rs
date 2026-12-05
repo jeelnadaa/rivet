@@ -702,16 +702,25 @@ impl App {
         self.after_location_change();
     }
 
-    fn after_location_change(&mut self) {
+    pub(crate) fn after_location_change(&mut self) {
         self.loc_since = std::time::Instant::now();
         self.request_git();
         self.set_search_text("");
         if self.settings.expand_to_current {
             let p = self.cur_path();
             if Self::is_fs_path(&p) {
+                let mut child = p.clone();
                 let mut cur = names::parent(&p);
                 while let Some(c) = cur {
                     self.nav_expanded.insert(vk(&c));
+                    // A cached child list without the next step (a hidden folder, or one made
+                    // since) is listed again.
+                    if let Some(kids) = self.nav_children.get(&vk(&c)) {
+                        if !kids.iter().any(|k| k.0.eq_ignore_ascii_case(&child)) {
+                            self.nav_children.remove(&vk(&c));
+                        }
+                    }
+                    child = c.clone();
                     cur = names::parent(&c);
                 }
                 // Drive roots live under This PC unless the folder sits under a pinned folder.
@@ -1781,8 +1790,17 @@ impl App {
         self.nav_children.insert(vk(path), Vec::new());
         let p = path.to_string();
         let filter = self.filter();
+        // Hidden folders on the way to the open folder stay in the tree so it can be revealed.
+        let open = format!("{}\\", self.cur_path().to_lowercase());
         worker::spawn("rivet-tree", move || {
-            let mut kids: Vec<(String, String)> = rivet_win::fs::list(&p, filter).unwrap_or_default().into_iter().filter(|i| i.kind == ItemKind::Folder).map(|i| (i.path, i.name)).collect();
+            let all = rivet_win::fs::Filter { hidden: true, protected: true };
+            let mut kids: Vec<(String, String)> = rivet_win::fs::list(&p, all)
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|i| i.kind == ItemKind::Folder)
+                .filter(|i| filter.allows(i.attributes) || open.starts_with(&format!("{}\\", i.path.to_lowercase())))
+                .map(|i| (i.path, i.name))
+                .collect();
             kids.sort_by(|a, b| rivet_core::sort::natural_cmp(&a.1, &b.1));
             post(Msg::TreeChildren { path: p, children: kids });
         });
