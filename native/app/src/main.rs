@@ -8,6 +8,7 @@ mod input;
 mod menus;
 mod paint;
 mod theme;
+mod uia;
 mod updater;
 mod view;
 mod worker;
@@ -301,6 +302,14 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRES
     }
     let r = handle(hwnd, msg, wp, lp);
     after(hwnd);
+    if matches!(msg, WM_KEYDOWN | WM_SYSKEYDOWN | WM_LBUTTONUP | WM_RBUTTONUP | WM_SETFOCUS | WM_CHAR)
+        || msg == worker::WM_APP_TESTKEY
+        || msg == worker::WM_APP_WAKE
+        || msg == worker::WM_APP_EDITKEY
+        || msg == uia::WM_APP_UIA
+    {
+        uia::after_input(hwnd);
+    }
     match r {
         Some(r) => r,
         None => unsafe { DefWindowProcW(hwnd, msg, wp, lp) },
@@ -556,7 +565,9 @@ fn handle(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
             }
             Some(LRESULT(0))
         }
+        WM_GETOBJECT => uia::get_object(hwnd, wp, lp),
         WM_DESTROY => {
+            uia::shutdown(hwnd);
             unsafe { PostQuitMessage(0) };
             Some(LRESULT(0))
         }
@@ -592,6 +603,11 @@ fn handle(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
             let m = lp.0 as u32;
             let handled = with_app(|a| a.key_down(wp.0 as u16, m & 1 != 0, m & 2 != 0, m & 4 != 0)).unwrap_or(false);
             Some(LRESULT(handled as isize))
+        }
+        _ if msg == uia::WM_APP_UIA => {
+            let a = unsafe { *Box::from_raw(lp.0 as *mut uia::Action) };
+            with_app(|app| uia::perform(app, a));
+            Some(LRESULT(0))
         }
         _ if msg == worker::WM_APP_MODAL => {
             run_modals(hwnd);
