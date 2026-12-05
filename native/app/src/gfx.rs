@@ -89,9 +89,6 @@ impl Rect {
     pub fn split_right(&self, w: f32) -> (Rect, Rect) {
         (Rect::new(self.x, self.y, (self.w - w).max(0.0), self.h), Rect::new(self.r() - w, self.y, w, self.h))
     }
-    pub fn split_top(&self, h: f32) -> (Rect, Rect) {
-        (Rect::new(self.x, self.y, self.w, h), Rect::new(self.x, self.y + h, self.w, (self.h - h).max(0.0)))
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

@@ -159,6 +159,32 @@ pub fn resolve_shortcut(link: &str) -> Option<String> {
     }
 }
 
+/// Files the user opened lately (newest first), from the shortcuts Windows keeps in the
+/// Recent folder. Only existing files, at most `n`.
+pub fn recent_files(n: usize) -> Vec<String> {
+    let Some(dir) = std::env::var_os("APPDATA").map(|a| std::path::PathBuf::from(a).join("Microsoft\\Windows\\Recent")) else { return Vec::new() };
+    let Ok(rd) = std::fs::read_dir(&dir) else { return Vec::new() };
+    let mut links: Vec<(std::time::SystemTime, std::path::PathBuf)> = rd
+        .flatten()
+        .filter(|e| e.path().extension().map(|x| x.eq_ignore_ascii_case("lnk")).unwrap_or(false))
+        .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
+        .collect();
+    links.sort_by(|a, b| b.0.cmp(&a.0));
+    let mut out: Vec<String> = Vec::new();
+    for (_, l) in links.into_iter().take(n * 4) {
+        if out.len() >= n {
+            break;
+        }
+        if let Some(t) = resolve_shortcut(&l.to_string_lossy()) {
+            let p = std::path::Path::new(&t);
+            if p.is_file() && !out.iter().any(|o| o.eq_ignore_ascii_case(&t)) {
+                out.push(t);
+            }
+        }
+    }
+    out
+}
+
 /// Owned PIDLs parsed from paths; freed on drop.
 pub struct Pidls(pub Vec<*mut ITEMIDLIST>);
 
@@ -287,7 +313,8 @@ pub fn recycle_bin_info() -> (u64, u64) {
 }
 
 pub fn empty_recycle_bin(hwnd: HWND) -> windows::core::Result<()> {
-    unsafe { SHEmptyRecycleBinW(Some(hwnd), PCWSTR::null(), 0) }
+    // Rivet asks first in its own dialog; no Windows confirmation, progress window or sound.
+    unsafe { SHEmptyRecycleBinW(Some(hwnd), PCWSTR::null(), SHERB_NOCONFIRMATION | SHERB_NOPROGRESSUI | SHERB_NOSOUND) }
 }
 
 /// Tell Explorer and other apps that a folder changed.

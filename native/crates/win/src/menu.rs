@@ -89,25 +89,6 @@ fn build(menu: HMENU, items: &[Entry]) {
 /// Set while the app is laid out right to left: menus open mirrored.
 pub static RTL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-fn track_flags() -> u32 {
-    let mut f = (TPM_RETURNCMD | TPM_RIGHTBUTTON).0;
-    if RTL.load(std::sync::atomic::Ordering::Relaxed) {
-        f |= TPM_LAYOUTRTL.0 | TPM_RIGHTALIGN.0;
-    }
-    f
-}
-
-pub fn popup(hwnd: HWND, pt: POINT, items: &[Entry]) -> u32 {
-    unsafe {
-        let Ok(m) = CreatePopupMenu() else { return 0 };
-        build(m, items);
-        let _ = SetForegroundWindow(hwnd);
-        let id = TrackPopupMenuEx(m, track_flags(), pt.x, pt.y, hwnd, None).0 as u32;
-        let _ = DestroyMenu(m);
-        id
-    }
-}
-
 /// What the user picked from a merged menu.
 pub enum Choice {
     None,
@@ -199,61 +180,6 @@ fn verb_of(cm: &IContextMenu, id: u32) -> String {
 
 /// Verbs Rivet handles itself so behaviour (inline rename, journal, job list) stays consistent.
 const OWN_VERBS: [&str; 9] = ["rename", "delete", "cut", "copy", "paste", "properties", "link", "pastelink", "refresh"];
-
-/// Show `own` items followed by the Shell's menu for `paths` (or the folder background when
-/// `paths` is empty and `folder` is given). `extended` adds Shift+right-click verbs.
-pub fn shell_popup(hwnd: HWND, pt: POINT, paths: &[String], folder: Option<&str>, own: &[Entry], extended: bool) -> Choice {
-    let cm = if !paths.is_empty() { context_menu_for(hwnd, paths) } else if let Some(f) = folder { background_menu_for(hwnd, f) } else { return Choice::None };
-    unsafe {
-        let Ok(m) = CreatePopupMenu() else { return Choice::None };
-        build(m, own);
-        let cm = cm.ok();
-        if let Some(cm) = &cm {
-            if !own.is_empty() {
-                let _ = AppendMenuW(m, MF_SEPARATOR, 0, PCWSTR::null());
-            }
-            let mut flags = CMF_NORMAL | CMF_CANRENAME;
-            if extended {
-                flags |= CMF_EXTENDEDVERBS;
-            }
-            let n = GetMenuItemCount(Some(m)).max(0) as u32;
-            let _ = cm.QueryContextMenu(m, n, SHELL_FIRST, SHELL_LAST, flags);
-            ACTIVE.with(|a| *a.borrow_mut() = cm.cast::<IContextMenu2>().ok());
-        }
-        let _ = SetForegroundWindow(hwnd);
-        let id = TrackPopupMenuEx(m, track_flags(), pt.x, pt.y, hwnd, None).0 as u32;
-        ACTIVE.with(|a| *a.borrow_mut() = None);
-        let choice = if id == 0 {
-            Choice::None
-        } else if id < SHELL_FIRST {
-            Choice::Own(id)
-        } else if let Some(cm) = &cm {
-            let verb = verb_of(cm, id);
-            if OWN_VERBS.contains(&verb.as_str()) {
-                Choice::Verb(verb)
-            } else {
-                let dir = folder.map(wide);
-                let info = CMINVOKECOMMANDINFOEX {
-                    cbSize: std::mem::size_of::<CMINVOKECOMMANDINFOEX>() as u32,
-                    fMask: CMIC_MASK_UNICODE | CMIC_MASK_PTINVOKE,
-                    hwnd,
-                    lpVerb: PCSTR((id - SHELL_FIRST) as usize as *const u8),
-                    lpVerbW: PCWSTR((id - SHELL_FIRST) as usize as *const u16),
-                    lpDirectoryW: dir.as_ref().map(|d| PCWSTR(d.as_ptr())).unwrap_or(PCWSTR::null()),
-                    nShow: SW_SHOWNORMAL.0,
-                    ptInvoke: pt,
-                    ..Default::default()
-                };
-                let _ = cm.InvokeCommand(&info as *const _ as *const CMINVOKECOMMANDINFO);
-                Choice::Invoked
-            }
-        } else {
-            Choice::None
-        };
-        let _ = DestroyMenu(m);
-        choice
-    }
-}
 
 /// One entry of a menu read back from an HMENU, for drawing in Rivet's own menu.
 #[derive(Clone, Default)]

@@ -13,6 +13,7 @@ mod settings_page;
 mod popup;
 mod terminal;
 mod extras;
+mod properties;
 mod preview;
 mod theme;
 mod tools;
@@ -72,14 +73,6 @@ fn key_state(vk: VIRTUAL_KEY) -> bool {
 
 pub fn is_maximized(hwnd: HWND) -> bool {
     unsafe { IsZoomed(hwnd).as_bool() }
-}
-
-pub fn show_error(hwnd: HWND, title: &str, text: &str) {
-    let t = rivet_win::wide(title);
-    let b = rivet_win::wide(text);
-    unsafe {
-        MessageBoxW(Some(hwnd), PCWSTR(b.as_ptr()), PCWSTR(t.as_ptr()), MB_OK | MB_ICONWARNING);
-    }
 }
 
 type SetPreferredAppMode = unsafe extern "system" fn(i32) -> i32;

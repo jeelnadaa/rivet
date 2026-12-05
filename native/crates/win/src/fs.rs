@@ -377,3 +377,10 @@ mod normalize_tests {
         assert_eq!(super::normalize(r"C:\"), r"C:\");
     }
 }
+
+/// Set a file's attribute bits (read-only, hidden, ...). Directory and other read-only bits are
+/// ignored by Windows.
+pub fn set_attributes(path: &str, attributes: u32) -> bool {
+    let w = wide(path);
+    unsafe { SetFileAttributesW(PCWSTR(w.as_ptr()), FILE_FLAGS_AND_ATTRIBUTES(attributes & !FILE_ATTRIBUTE_DIRECTORY.0)).is_ok() }
+}

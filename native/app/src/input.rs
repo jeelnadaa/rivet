@@ -68,6 +68,14 @@ impl App {
         if self.popup_mouse_down(x, y) || self.dialog_mouse_down(x, y) {
             return;
         }
+        if self.props.is_some() {
+            if let Some((_, h)) = self.hit_at(x, y) {
+                self.props_click(&h);
+            } else {
+                self.close_properties();
+            }
+            return;
+        }
         self.focus_nav = false;
         let hit = self.hit_at(x, y);
         if self.editing.map(|e| e != EditKind::Overlay).unwrap_or(false) {
@@ -107,6 +115,9 @@ impl App {
         match h {
             Hit::Caption | Hit::Min | Hit::Max | Hit::Close | Hit::MenuItem(..) | Hit::MenuPanel | Hit::DialogButton(_) | Hit::DialogPanel | Hit::DialogBackdrop | Hit::PageBack => {}
             Hit::CompareAction(a) => self.compare_action(a),
+            Hit::PropsPanel | Hit::PropsBackdrop | Hit::PropsClose | Hit::PropsDone | Hit::PropsToggle(_) | Hit::PropsButton(_) | Hit::PropsCopy(_) => {
+                self.props_click(&h);
+            }
             Hit::TermPanel | Hit::TermClose | Hit::TermHide | Hit::TermCd | Hit::TermToggle => {
                 self.term_click(&h);
             }
@@ -412,13 +423,7 @@ impl App {
                                 }
                                 _ => {}
                             },
-                            rivet_win::menu::Choice::Verb(v) if v == "properties" => {
-                                let hwnd = app.hwnd;
-                                let t = target.clone();
-                                app.modals.push(Modal::Run(Box::new(move |_| {
-                                    let _ = rivet_win::shell::properties(hwnd, &[t]);
-                                })));
-                            }
+                            rivet_win::menu::Choice::Verb(v) if v == "properties" => app.open_properties(vec![target.clone()]),
                             rivet_win::menu::Choice::Verb(v) if v == "delete" => {
                                 let t = target.clone();
                                 app.start_job(format!("Deleting {}", rivet_core::names::leaf(&t)), rivet_win::fileop::Request { kind: rivet_win::fileop::Kind::Recycle, sources: vec![t], dest: None, hwnd: app.hwnd.0 as isize, rename_on_collision: false }, true, false);
@@ -760,6 +765,9 @@ impl App {
         }
         if self.dialog_open() {
             return self.dialog_key(key, shift);
+        }
+        if self.props.is_some() {
+            return self.props_key(key);
         }
         if self.page.is_some() && self.overlay.is_none() {
             // Plain keys stay on the page; shortcuts with Ctrl still work.
@@ -1323,6 +1331,8 @@ impl App {
             Msg::Search { token, ev } => self.on_search(token, ev),
             Msg::CompareDone { token, diffs } => self.on_compare_done(token, diffs),
             Msg::TermOutput(o) => self.on_term_output(o),
+            Msg::Alert { title, body } => self.dialog(title, body, Vec::new(), vec![("OK", crate::dialog::Style::Primary)], 0, |_, _| {}),
+            Msg::PropsSize { token, size, done } => self.on_props_size(token, size, done),
             Msg::Connected { path, label, ok } => self.on_connected(path, label, ok),
             Msg::Git { path, root, status } => self.on_git(path, root, status),
             Msg::RuleHit { rule, path } => self.on_rule_hit(rule, path),

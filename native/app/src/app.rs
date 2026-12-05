@@ -47,6 +47,13 @@ pub enum Hit {
     TermCd,
     TermToggle,
     TermResize,
+    PropsPanel,
+    PropsBackdrop,
+    PropsClose,
+    PropsDone,
+    PropsToggle(u8),
+    PropsButton(u8),
+    PropsCopy(String),
     MenuItem(usize, usize),
     MenuPanel,
     Caption,
@@ -261,6 +268,7 @@ pub struct App {
     pub default_fm: bool,
     pub plugins: Vec<rivet_core::plugins::Plugin>,
     pub plugin_errors: Vec<String>,
+    pub props: Option<crate::properties::Props>,
     pub dialogs: Vec<crate::dialog::Dialog>,
     pub page: Option<crate::settings_page::Page>,
     /// Colour labels, tags and notes.
@@ -402,6 +410,7 @@ impl App {
             default_fm: rivet_win::system::is_default_file_manager(),
             plugins: Vec::new(),
             plugin_errors: Vec::new(),
+            props: None,
             dialogs: Vec::new(),
             page: None,
             meta: crate::organize::load_meta(),
@@ -787,9 +796,24 @@ impl App {
 
     fn home_items(&self) -> Vec<Item> {
         let mut out = Vec::new();
+        // Tiles show where an entry lives (`origin`) under its name; drives keep their bar.
         let sec = |mut i: Item, s: &str| {
             i.type_name = Some(s.to_string());
+            if i.origin.is_none() && i.kind != ItemKind::Drive {
+                i.origin = names::parent(&i.path).map(|p| self.label_for(&p));
+            }
+            if let Some(st) = rivet_win::fs::stat(&i.path) {
+                i.modified = st.modified;
+            }
             i
+        };
+        let folder = |p: &str| -> Item {
+            if names::parent(p).is_none() {
+                if let Some(d) = self.drives.iter().find(|d| d.root.trim_end_matches('\\').eq_ignore_ascii_case(p.trim_end_matches('\\'))) {
+                    return d.to_item();
+                }
+            }
+            Item::new(self.label_for(p), p.to_string(), ItemKind::Folder)
         };
         for p in &self.settings.pins {
             let mut i = Item::new(if p.label.is_empty() { names::leaf(&p.path).to_string() } else { p.label.clone() }, p.path.clone(), ItemKind::Folder);
@@ -801,7 +825,7 @@ impl App {
                 if self.settings.is_pinned(&p) || shell::is_virtual(&p) || !rivet_win::fs::exists(&p) {
                     continue;
                 }
-                out.push(sec(Item::new(self.label_for(&p), p.clone(), ItemKind::Folder), "Frequent folders"));
+                out.push(sec(folder(&p), "Frequent folders"));
             }
         }
         if self.settings.show_recent_in_home {
@@ -810,8 +834,14 @@ impl App {
                 if n >= 12 || shell::is_virtual(p) || out.iter().any(|i| i.path.eq_ignore_ascii_case(p)) || !rivet_win::fs::exists(p) {
                     continue;
                 }
-                out.push(sec(Item::new(self.label_for(p), p.clone(), ItemKind::Folder), "Recent folders"));
+                out.push(sec(folder(p), "Recent folders"));
                 n += 1;
+            }
+            for f in rivet_win::shell::recent_files(12) {
+                if let Some(mut it) = rivet_win::fs::stat(&f) {
+                    it.origin = names::parent(&f).map(|p| self.label_for(&p));
+                    out.push(sec(it, "Recent files"));
+                }
             }
         }
         out
@@ -1122,7 +1152,7 @@ impl App {
                 self.modals.push(Modal::Run(Box::new(move |_| {
                     if let Err(e) = shell::open(hwnd, &path) {
                         if e.code().0 as u32 != 0x800704C7 {
-                            crate::show_error(hwnd, &format!("Couldn't open {}", names::leaf(&path)), &e.message());
+                            crate::worker::post(crate::worker::Msg::Alert { title: format!("Couldn't open {}", names::leaf(&path)), body: e.message() });
                         }
                     }
                 })));
@@ -2008,11 +2038,8 @@ impl App {
             DeletePermanently => self.delete(true),
             Properties => {
                 let paths = self.selection_or_current();
-                let hwnd = self.hwnd;
                 if !paths.is_empty() {
-                    self.modals.push(Modal::Run(Box::new(move |_| {
-                        let _ = shell::properties(hwnd, &paths);
-                    })));
+                    self.open_properties(paths);
                 }
             }
             Cut => self.copy_to_clipboard(true),

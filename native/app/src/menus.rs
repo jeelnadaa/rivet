@@ -338,11 +338,22 @@ impl App {
     }
 
     pub fn empty_bin(&mut self) {
-        let hwnd = self.hwnd;
-        self.modals.push(Modal::Run(Box::new(move |_| {
-            let _ = shell::empty_recycle_bin(hwnd);
-            post(Msg::ArchiveDone { id: u64::MAX - 1, result: Ok("Recycle Bin emptied".into()) });
-        })));
+        let (n, bytes) = shell::recycle_bin_info();
+        if n == 0 {
+            self.toast("The Recycle Bin is already empty.", false);
+            return;
+        }
+        let body = format!("{} ({}) will be deleted permanently. This can't be undone.", rivet_core::format::items(n as usize), rivet_core::format::size_short(bytes));
+        self.confirm("Empty the Recycle Bin?", body, "Empty", true, |a, yes| {
+            if !yes {
+                return;
+            }
+            let hwnd = a.hwnd.0 as isize;
+            worker::spawn("rivet-empty-bin", move || {
+                let r = shell::empty_recycle_bin(HWND(hwnd as *mut _));
+                post(Msg::ArchiveDone { id: u64::MAX - 1, result: r.map(|_| "Recycle Bin emptied".to_string()).map_err(|e| e.message()) });
+            });
+        });
     }
 
     // ---------- overlays ----------

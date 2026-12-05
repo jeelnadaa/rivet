@@ -313,11 +313,12 @@ impl App {
             self.paint_settings_page(Rect::new(0.0, TITLE_H, self.w, (self.h - TITLE_H).max(0.0)));
         }
         self.paint_progress();
-        self.paint_toast();
         if self.overlay.is_some() {
             self.paint_overlay();
         }
+        self.paint_properties();
         self.paint_dialog();
+        self.paint_toast();
         self.paint_popup();
         self.place_edits();
     }
@@ -968,7 +969,7 @@ impl App {
                         self.gfx.round(Rect::new(bar.x, bar.y, (bar.w * used).max(4.0), bar.h), 3.5, if used > 0.9 { p.danger } else { p.action });
                         self.gfx.text(&format!("{} free of {}", format::size_short(free), format::size_short(total)), Rect::new(tx, cell.y + 44.0, tw, 20.0), Font::Small, p.muted, Align::Left);
                     } else {
-                        let line2 = it.type_name.clone().unwrap_or_default();
+                        let line2 = it.origin.clone().or_else(|| it.type_name.clone()).unwrap_or_default();
                         let line3 = match it.size {
                             Some(s) if !it.is_container() => format::size_short(s),
                             _ => rivet_win::dates::short(it.modified),
@@ -1486,7 +1487,7 @@ impl App {
         let s = self.gfx.dpi / 96.0;
         // Native fields sit above the drawing, so they hide while an overlay covers them.
         match self.search_rect {
-            Some(r) if self.overlay.is_none() && self.page.is_none() && !self.jobs_open && self.dialogs.is_empty() && !self.popup.as_ref().map(|p| p.rects.iter().any(|m| m.intersects(&r))).unwrap_or(false) => crate::edits::place(self.edits.search, r.x, r.y, r.w, r.h, s),
+            Some(r) if self.overlay.is_none() && self.page.is_none() && !self.jobs_open && self.props.is_none() && self.dialogs.is_empty() && !self.popup.as_ref().map(|p| p.rects.iter().any(|m| m.intersects(&r))).unwrap_or(false) => crate::edits::place(self.edits.search, r.x, r.y, r.w, r.h, s),
             _ => crate::edits::hide(self.edits.search),
         }
         match (self.editing, self.address_rect) {
