@@ -144,6 +144,8 @@ pub enum Cmd {
     Jobs,
     Downloads2,
     StorageAnalyze,
+    SizeFolders,
+    FindDuplicates,
     CheckForUpdates,
     ContextMenu,
     Help,
@@ -238,7 +240,9 @@ entries! {
     Settings, "Settings", "Tools", [c(vk::OEM_COMMA)];
     Jobs, "Transfers and jobs", "Tools", [cs(b'J' as u16)];
     Downloads2, "Download manager", "Tools", [];
-    StorageAnalyze, "Analyze storage", "Tools", [];
+    StorageAnalyze, "Analyze storage (treemap)", "Tools", [cs(b'A' as u16)];
+    SizeFolders, "Calculate folder sizes here", "Tools", [];
+    FindDuplicates, "Find duplicate files", "Tools", [cs(b'D' as u16)];
     CheckForUpdates, "Check for updates", "Tools", [];
     ContextMenu, "Context menu", "Item", [s(vk::F10), k(vk::APPS)];
     Help, "Keyboard shortcuts", "Tools", [k(vk::F1)];

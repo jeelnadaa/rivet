@@ -536,13 +536,14 @@ impl App {
                 self.activate_setting(i);
                 return;
             }
-            OverlayKind::Help | OverlayKind::About | OverlayKind::QuickLook => {}
+            OverlayKind::Help | OverlayKind::About | OverlayKind::QuickLook | OverlayKind::Storage | OverlayKind::Duplicates => {}
         }
         self.invalidate();
     }
 
     pub fn close_overlay(&mut self) {
         if self.overlay.take().is_some() {
+            self.close_tools();
             if self.editing == Some(EditKind::Overlay) {
                 self.end_edit(false);
             }
@@ -645,7 +646,9 @@ impl App {
             Entry::item(cmd_id(Cmd::PinToQuickAccess), "Pin to Quick access"),
             Entry::item(cmd_id(Cmd::OpenTerminal), "Open in Terminal"),
             Entry::item(cmd_id(Cmd::ShowInSystemExplorer), "Show in File Explorer"),
-            Entry::item(cmd_id(Cmd::StorageAnalyze), "Calculate folder sizes"),
+            Entry::item(cmd_id(Cmd::SizeFolders), "Calculate folder sizes"),
+            Entry::item(cmd_id(Cmd::StorageAnalyze), "Analyze storage…"),
+            Entry::item(cmd_id(Cmd::FindDuplicates), "Find duplicate files…"),
             Entry::Separator,
             Entry::with(cmd_id(Cmd::ToggleHidden), "Hidden items\tCtrl+H", true, s.show_hidden),
             Entry::with(cmd_id(Cmd::ToggleExtensions), "File name extensions", true, s.show_extensions),

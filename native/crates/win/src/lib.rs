@@ -3,6 +3,7 @@
 //!
 //! Everything that touches Win32 lives here so the UI crate deals in `rivet_core` types.
 
+pub mod analyze;
 pub mod clip;
 pub mod dates;
 pub mod dnd;

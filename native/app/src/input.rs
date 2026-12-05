@@ -223,6 +223,9 @@ impl App {
             }
             Hit::ToastClose => self.toast = None,
             Hit::Overlay => {}
+            h @ (Hit::ToolCell(_) | Hit::ToolBack | Hit::ToolRow(..) | Hit::ToolButton(_)) => {
+                self.tool_click(&h, dbl);
+            }
             Hit::OverlayItem(k) => {
                 if let Some(o) = self.overlay.as_mut() {
                     o.sel = k;
@@ -616,6 +619,11 @@ impl App {
     }
 
     pub fn wheel(&mut self, x: f32, y: f32, delta: f32, ctrl: bool, shift: bool, horizontal: bool) {
+        if matches!(self.overlay.as_ref().map(|o| &o.kind), Some(OverlayKind::Duplicates)) {
+            self.tool_wheel(delta);
+            self.invalidate();
+            return;
+        }
         if self.overlay.is_some() {
             if let Some(o) = self.overlay.as_mut() {
                 let n = o.items.len();
@@ -725,6 +733,13 @@ impl App {
     }
 
     fn overlay_key(&mut self, key: u16) -> bool {
+        if matches!(self.overlay.as_ref().map(|o| &o.kind), Some(OverlayKind::Storage | OverlayKind::Duplicates)) {
+            if key == vk::ESCAPE {
+                self.close_overlay();
+                return true;
+            }
+            return self.tool_key(key);
+        }
         if matches!(self.overlay.as_ref().map(|o| &o.kind), Some(OverlayKind::QuickLook)) {
             match key {
                 vk::ESCAPE | vk::SPACE => self.close_overlay(),
@@ -1213,6 +1228,7 @@ impl App {
                 }
             }
             Msg::Update(ev) => self.on_update(ev),
+            m @ (Msg::StorageProgress { .. } | Msg::StorageDone { .. } | Msg::DupProgress { .. } | Msg::DupDone { .. }) => self.on_tool_msg(m),
             Msg::TreeChildren { path, children } => {
                 self.nav_children.insert(vk_path(&path), children);
                 self.rebuild_nav();

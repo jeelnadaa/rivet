@@ -77,6 +77,11 @@ pub enum Hit {
     Retry,
     OpenInExplorer,
     Checkbox(usize, usize),
+    /// Storage treemap cell (child index), back up a level, duplicate row (set, file), tool button.
+    ToolCell(usize),
+    ToolBack,
+    ToolRow(usize, usize),
+    ToolButton(u8),
 }
 
 /// Something that must run outside the App borrow because it pumps messages.
@@ -142,6 +147,10 @@ pub enum OverlayKind {
     SelectPattern,
     BatchRename,
     About,
+    /// Treemap of what takes space under the current folder.
+    Storage,
+    /// Files with identical contents.
+    Duplicates,
     /// Large preview of the focused item (Space).
     QuickLook,
 }
@@ -260,6 +269,8 @@ pub struct App {
     pub handler_error: Option<(String, String)>,
     /// Text loaded for Quick Look (file, text if it is text).
     pub quick_text: Option<(String, Option<String>)>,
+    pub storage: Option<crate::tools::Storage>,
+    pub dups: Option<crate::tools::Dups>,
 }
 
 /// Group heading for an item (virtual pages such as This PC group by their Shell type).
@@ -369,6 +380,8 @@ impl App {
             handler_target: None,
             handler_error: None,
             quick_text: None,
+            storage: None,
+            dups: None,
         };
         app.nav_expanded.insert(THIS_PC.to_string());
         app.refresh_drives();
@@ -1963,7 +1976,9 @@ impl App {
             CommandPalette => self.open_overlay(OverlayKind::Palette),
             Settings => self.open_overlay(OverlayKind::Settings),
             Jobs => self.jobs_open = !self.jobs_open,
-            StorageAnalyze => {
+            StorageAnalyze => self.open_storage(),
+            FindDuplicates => self.open_duplicates(),
+            SizeFolders => {
                 let p = self.cur_path();
                 if Self::is_fs_path(&p) {
                     self.toast("Sizing folders… sort by Size when it finishes.", false);

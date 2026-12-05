@@ -795,6 +795,7 @@ name = "rivet-win"
 version = "0.1.0"
 dependencies = [
  "rivet-core",
+ "sha2",
  "windows",
  "windows-core",
 ]

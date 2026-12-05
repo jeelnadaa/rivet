@@ -27,6 +27,10 @@ pub enum Msg {
     Preview { path: String, text: Option<String> },
     Update(crate::updater::Event),
     TreeChildren { path: String, children: Vec<(String, String)> },
+    StorageProgress { token: u64, files: u64, bytes: u64, current: String },
+    StorageDone { token: u64, root: Box<rivet_win::analyze::Node> },
+    DupProgress { token: u64, current: String },
+    DupDone { token: u64, sets: Vec<rivet_win::analyze::DupSet> },
 }
 
 static HWND_V: AtomicIsize = AtomicIsize::new(0);

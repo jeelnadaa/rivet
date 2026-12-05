@@ -82,7 +82,7 @@ pub fn display_name(it: &Item, show_ext: bool) -> String {
     }
 }
 
-fn folder_tint(name: &str, pal: &crate::theme::Palette) -> (Rgba, Rgba) {
+pub fn folder_tint(name: &str, pal: &crate::theme::Palette) -> (Rgba, Rgba) {
     // Pastel category colours are decorative; a stable hash keeps a folder's colour.
     const TINTS: [u32; 5] = [0xE8C872, 0xB9D98A, 0xC6B9EC, 0x9CC7E8, 0xEDA98F];
     if !pal.dark && pal.workspace.0 > 0.9 {
@@ -94,11 +94,11 @@ fn folder_tint(name: &str, pal: &crate::theme::Palette) -> (Rgba, Rgba) {
 }
 
 impl App {
-    fn hit(&mut self, r: Rect, h: Hit) {
+    pub(crate) fn hit(&mut self, r: Rect, h: Hit) {
         self.hits.push((r, h));
     }
 
-    fn hovering(&self, h: &Hit) -> bool {
+    pub(crate) fn hovering(&self, h: &Hit) -> bool {
         self.hover.as_ref() == Some(h)
     }
 
@@ -178,7 +178,7 @@ impl App {
         }
     }
 
-    fn button(&mut self, r: Rect, glyph: u32, h: Hit, enabled: bool) {
+    pub(crate) fn button(&mut self, r: Rect, glyph: u32, h: Hit, enabled: bool) {
         let p = self.pal;
         if enabled && self.hovering(&h) {
             self.gfx.round(r, 8.0, p.hover);
@@ -1245,8 +1245,11 @@ impl App {
     }
 
     fn paint_overlay(&mut self) {
-        if matches!(self.overlay.as_ref().map(|o| &o.kind), Some(OverlayKind::QuickLook)) {
-            return self.paint_quicklook();
+        match self.overlay.as_ref().map(|o| &o.kind) {
+            Some(OverlayKind::QuickLook) => return self.paint_quicklook(),
+            Some(OverlayKind::Storage) => return self.paint_storage(),
+            Some(OverlayKind::Duplicates) => return self.paint_duplicates(),
+            _ => {}
         }
         let p = self.pal;
         self.gfx.fill(Rect::new(0.0, 0.0, self.w, self.h), Rgba(0.0, 0.0, 0.0, 0.45));
@@ -1259,7 +1262,7 @@ impl App {
             OverlayKind::SelectPattern => ("Select by pattern", "Wildcards: *.jpg; IMG_??.png  (separate with ;)"),
             OverlayKind::BatchRename => ("Batch rename", "Template: Holiday ### or * edited, or find => replace"),
             OverlayKind::About => ("About Rivet", ""),
-            OverlayKind::QuickLook => ("Quick Look", ""),
+            OverlayKind::QuickLook | OverlayKind::Storage | OverlayKind::Duplicates => ("", ""),
         };
         let has_field = matches!(o.kind, OverlayKind::Palette | OverlayKind::SelectPattern | OverlayKind::BatchRename);
         let w = 640.0f32.min(self.w - 40.0);

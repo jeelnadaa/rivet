@@ -9,6 +9,7 @@ mod menus;
 mod paint;
 mod preview;
 mod theme;
+mod tools;
 mod uia;
 mod updater;
 mod view;
