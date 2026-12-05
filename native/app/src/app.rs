@@ -41,6 +41,12 @@ pub enum Hit {
     DialogPanel,
     DialogBackdrop,
     ProgressCard(u64),
+    TermPanel,
+    TermClose,
+    TermHide,
+    TermCd,
+    TermToggle,
+    TermResize,
     MenuItem(usize, usize),
     MenuPanel,
     Caption,
@@ -119,6 +125,7 @@ pub enum Press {
     Pan { pane: usize, x0: f32, y0: f32, s0: f32, moved: bool, ctrl: bool, shift: bool },
     /// A sidebar entry or breadcrumb pressed: a drag carries the folder, a click opens it.
     Location { path: String, x0: f32, y0: f32 },
+    TermResize { y0: f32, h0: f32 },
     Scroll { pane: usize, y0: f32, s0: f32 },
 }
 
@@ -244,6 +251,11 @@ pub struct App {
     pub journal: Journal,
     pub modals: Vec<Modal>,
     pub popup: Option<crate::popup::Popup>,
+    pub term: Option<crate::terminal::Term>,
+    pub term_open: bool,
+    /// Git working tree of the open folder: (root, status).
+    pub git: Option<(String, rivet_core::git::Status)>,
+    pub default_fm: bool,
     pub dialogs: Vec<crate::dialog::Dialog>,
     pub page: Option<crate::settings_page::Page>,
     /// Colour labels, tags and notes.
@@ -379,6 +391,10 @@ impl App {
             journal: Journal::default(),
             modals: Vec::new(),
             popup: None,
+            term: None,
+            term_open: false,
+            git: None,
+            default_fm: rivet_win::system::is_default_file_manager(),
             dialogs: Vec::new(),
             page: None,
             meta: crate::organize::load_meta(),
@@ -672,6 +688,7 @@ impl App {
 
     fn after_location_change(&mut self) {
         self.loc_since = std::time::Instant::now();
+        self.request_git();
         self.set_search_text("");
         if self.settings.expand_to_current {
             let p = self.cur_path();
@@ -1878,6 +1895,7 @@ impl App {
 
     pub fn after_tab_switch(&mut self) {
         self.end_edit(false);
+        self.request_git();
         let t = self.ws.tab().clone();
         for (i, p) in t.panes.iter().enumerate() {
             if !self.views.contains_key(&(t.id, i)) {
@@ -2124,6 +2142,7 @@ impl App {
             StorageAnalyze => self.open_storage(),
             FindDuplicates => self.open_duplicates(),
             CompareFolders => self.start_compare(),
+            ToggleTerminal => self.toggle_terminal(),
             EditTags => self.edit_labels(OverlayKind::EditTags),
             EditNote => self.edit_labels(OverlayKind::EditNote),
             Rules => {

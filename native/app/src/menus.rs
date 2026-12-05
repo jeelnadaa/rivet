@@ -476,6 +476,24 @@ impl App {
                     StartLocation::LastSession => StartLocation::Home,
                 }
             }
+            "Open folders and Win+E in Rivet" => {
+                let on = !self.default_fm;
+                let body = if on {
+                    "Folders, drives and Win+E will open in Rivet for your Windows account. File Explorer stays installed; turn this off to go back."
+                } else {
+                    "Folders, drives and Win+E will open in File Explorer again."
+                };
+                self.confirm(if on { "Use Rivet for folders?" } else { "Go back to File Explorer?" }, body, if on { "Use Rivet" } else { "Use File Explorer" }, false, move |a, yes| {
+                    if yes {
+                        let exe = std::env::current_exe().map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
+                        if rivet_win::system::set_default_file_manager(on, &exe) {
+                            a.default_fm = rivet_win::system::is_default_file_manager();
+                        } else {
+                            a.toast("Could not change the setting.", true);
+                        }
+                    }
+                });
+            }
             "Show hidden items" => self.exec(Cmd::ToggleHidden),
             "Show file name extensions" => self.exec(Cmd::ToggleExtensions),
             "Show protected operating system files" => self.exec(Cmd::ToggleProtected),

@@ -12,7 +12,9 @@ pub mod fs;
 pub mod icons;
 pub mod index;
 pub mod menu;
+pub mod pty;
 pub mod search;
+pub mod system;
 pub mod shell;
 pub mod watch;
 

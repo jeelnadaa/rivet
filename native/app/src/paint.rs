@@ -297,7 +297,12 @@ impl App {
         }
         let status_h = if self.settings.show_status_bar { STATUS_H } else { 0.0 };
         let (panes, status) = (Rect::new(rest.x, rest.y, rest.w, rest.h - status_h), Rect::new(rest.x, rest.b() - status_h, rest.w, status_h));
+        let th = self.term_h(panes.h);
+        let panes = Rect::new(panes.x, panes.y, panes.w, panes.h - th);
         self.paint_panes(panes);
+        if th > 0.0 {
+            self.paint_terminal(Rect::new(panes.x, panes.b(), panes.w, th));
+        }
         if status_h > 0.0 {
             self.paint_status(status);
         }
@@ -839,7 +844,12 @@ impl App {
                         let name = display_name(&it, show_ext);
                         self.gfx.text(&name, Rect::new(icon.r() + 10.0, rr.y, cell.r() - icon.r() - 18.0, rr.h), Font::Ui, p.text.alpha(alpha), Align::Left);
                         let nw = self.gfx.measure(&name, Font::Ui);
-                        self.paint_label_marks(&it.path, icon.r() + 18.0 + nw, rr.y + rr.h / 2.0, cell.r() - 8.0);
+                        let gm = self.git_mark(&it.path);
+                        let lim = if gm.is_some() { cell.r() - 26.0 } else { cell.r() - 8.0 };
+                        self.paint_label_marks(&it.path, icon.r() + 18.0 + nw, rr.y + rr.h / 2.0, lim);
+                        if let Some(c) = gm {
+                            self.paint_git_mark(c, Rect::new(cell.r() - 22.0, rr.y, 16.0, rr.h));
+                        }
                     } else {
                         self.rename_rect = Some(Rect::new(icon.r() + 6.0, rr.y + 4.0, (cell.r() - icon.r() - 12.0).max(120.0), rr.h - 8.0));
                     }
@@ -1015,15 +1025,38 @@ impl App {
         if busy > 0 {
             parts.push(format!("{} running", if busy == 1 { "1 job".to_string() } else { format!("{busy} jobs") }));
         }
+        if let Some((_, g)) = &self.git {
+            let mut t = format!("Git: {}", g.branch);
+            if g.ahead > 0 {
+                t.push_str(&format!(" \u{2191}{}", g.ahead));
+            }
+            if g.behind > 0 {
+                t.push_str(&format!(" \u{2193}{}", g.behind));
+            }
+            if g.changed() > 0 {
+                t.push_str(&format!(" \u{00B7} {} changed", g.changed()));
+            }
+            parts.push(t);
+        }
         let mode = v.fv.mode;
         let mut x = r.x + 14.0;
         for t in parts {
             let w = self.gfx.measure(&t, Font::Small) + 2.0;
-            if x + w > r.r() - 110.0 {
+            if x + w > r.r() - 146.0 {
                 break;
             }
             self.gfx.text(&t, Rect::new(x, r.y, w, r.h), Font::Small, p.text2, Align::Left);
             x += w + 22.0;
+        }
+        {
+            let br = Rect::new(r.r() - 106.0, r.y + 2.0, 28.0, r.h - 4.0);
+            if self.term_open {
+                self.gfx.round(br, 6.0, p.selection);
+            } else if self.hovering(&Hit::TermToggle) {
+                self.gfx.round(br, 6.0, p.hover);
+            }
+            self.gfx.glyph(0xE756, br, Font::IconSmall, p.text);
+            self.hit(br, Hit::TermToggle);
         }
         for (i, (m, gl)) in [(ViewMode::Details, g::LIST), (ViewMode::LargeIcons, g::TILES)].iter().enumerate() {
             let br = Rect::new(r.r() - 70.0 + i as f32 * 32.0, r.y + 2.0, 28.0, r.h - 4.0);

@@ -78,6 +78,9 @@ impl App {
         if self.jobs_open && !matches!(hit, Some((_, Hit::Overlay | Hit::Jobs | Hit::JobCancel(_) | Hit::JobPause(_) | Hit::JobsClear))) {
             self.jobs_open = false;
         }
+        if !matches!(hit, Some((_, Hit::TermPanel | Hit::TermCd | Hit::TermResize))) {
+            self.term_blur();
+        }
         let Some((r, h)) = hit else { return };
         if button == Button::Middle {
             self.middle_click(h);
@@ -104,6 +107,13 @@ impl App {
         match h {
             Hit::Caption | Hit::Min | Hit::Max | Hit::Close | Hit::MenuItem(..) | Hit::MenuPanel | Hit::DialogButton(_) | Hit::DialogPanel | Hit::DialogBackdrop | Hit::PageBack => {}
             Hit::CompareAction(a) => self.compare_action(a),
+            Hit::TermPanel | Hit::TermClose | Hit::TermHide | Hit::TermCd | Hit::TermToggle => {
+                self.term_click(&h);
+            }
+            Hit::TermResize => {
+                let h0 = self.term.as_ref().map(|t| t.height).unwrap_or(260.0);
+                self.press = Some(Press::TermResize { y0: y, h0 });
+            }
             Hit::PageClose | Hit::PageSection(_) | Hit::PageRow(_) | Hit::PageChoice(..) => {
                 self.page_click(&h);
             }
@@ -470,6 +480,10 @@ impl App {
             return;
         };
         self.press = Some(match press {
+            Press::TermResize { y0, h0 } => {
+                self.term_resize_to(h0, y0, y);
+                Press::TermResize { y0, h0 }
+            }
             Press::Location { path, x0, y0 } => {
                 if ((x - x0).abs() > DRAG_THRESHOLD || (y - y0).abs() > DRAG_THRESHOLD) && rivet_win::fs::exists(&path) {
                     unsafe {
@@ -612,7 +626,7 @@ impl App {
         v.hit(la.0, la.1) != v.hit(lb.0, lb.1)
     }
 
-    fn mark_all_dirty(&mut self) {
+    pub(crate) fn mark_all_dirty(&mut self) {
         for v in self.views.values_mut() {
             v.dirty = true;
         }
@@ -685,6 +699,10 @@ impl App {
             self.compare_wheel(delta);
             return;
         }
+        if self.overlay.is_none() && matches!(self.hit_at(x, y).map(|h| h.1), Some(Hit::TermPanel)) {
+            self.term_wheel(delta);
+            return;
+        }
         if matches!(self.overlay.as_ref().map(|o| &o.kind), Some(OverlayKind::Duplicates)) {
             self.tool_wheel(delta);
             self.invalidate();
@@ -751,6 +769,9 @@ impl App {
         }
         if self.overlay.is_some() {
             return self.overlay_key(key);
+        }
+        if self.term_focused() && self.term_key(key, ctrl, shift, alt) {
+            return true;
         }
         if self.jobs_open && key == vk::ESCAPE {
             self.jobs_open = false;
@@ -1054,7 +1075,7 @@ impl App {
     }
 
     pub fn char_typed(&mut self, ch: char) {
-        if ch.is_control() || self.overlay.is_some() {
+        if ch.is_control() || self.overlay.is_some() || self.term_char(ch) {
             return;
         }
         let pane = self.ws.tab().active_pane;
@@ -1289,6 +1310,9 @@ impl App {
             Msg::Listed { token, result } => {
                 if let Some(key) = self.find_view_by_token(token) {
                     self.apply_listing(key, token, result);
+                    if key == self.key() {
+                        self.request_git();
+                    }
                 }
             }
             Msg::Icon { key, px } => {
@@ -1298,6 +1322,8 @@ impl App {
             }
             Msg::Search { token, ev } => self.on_search(token, ev),
             Msg::CompareDone { token, diffs } => self.on_compare_done(token, diffs),
+            Msg::TermOutput(o) => self.on_term_output(o),
+            Msg::Git { path, root, status } => self.on_git(path, root, status),
             Msg::RuleHit { rule, path } => self.on_rule_hit(rule, path),
             Msg::JobDone { id, outcome } => self.on_job_done(id, outcome),
             Msg::ArchiveDone { id, result } => self.on_archive_done(id, result),

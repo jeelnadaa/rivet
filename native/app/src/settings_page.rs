@@ -84,6 +84,7 @@ impl App {
                 row("Show protected operating system files", "Files Windows needs to start. Changing them can break Windows.", Ctl::Toggle(s.show_protected)),
                 row("Open items with a single click", "Point to select, click to open.", Ctl::Toggle(s.single_click_open)),
                 row("Confirm before moving to the Recycle Bin", "Ask before deleting. Deletes can be undone with Ctrl+Z either way.", Ctl::Toggle(s.confirm_recycle)),
+                row("Open folders and Win+E in Rivet", "Use Rivet instead of File Explorer for folders, drives and Win+E (this user only; turn off to undo).", Ctl::Toggle(self.default_fm)),
             ],
             3 => vec![
                 row("Open Rivet to", "Where a new window starts.", Ctl::Choice(vec!["Home", "This PC", "Downloads", "Last session"], match s.start {

@@ -18,6 +18,8 @@ pub const WM_APP_TESTKEY: u32 = WM_APP + 20;
 
 pub enum Msg {
     CompareDone { token: u64, diffs: Vec<rivet_core::compare::Diff> },
+    TermOutput(Option<Vec<u8>>),
+    Git { path: String, root: Option<String>, status: Option<rivet_core::git::Status> },
     RuleHit { rule: usize, path: String },
     Listed { token: u64, result: Result<Vec<Item>, String> },
     Icon { key: IconKey, px: Option<Pixels> },

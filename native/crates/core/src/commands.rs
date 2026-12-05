@@ -147,6 +147,7 @@ pub enum Cmd {
     SizeFolders,
     FindDuplicates,
     CompareFolders,
+    ToggleTerminal,
     EditTags,
     EditNote,
     Rules,
@@ -248,6 +249,7 @@ entries! {
     SizeFolders, "Calculate folder sizes here", "Tools", [];
     FindDuplicates, "Find duplicate files", "Tools", [cs(b'D' as u16)];
     CompareFolders, "Compare and sync the two panes", "Tools", [cs(b'Y' as u16)];
+    ToggleTerminal, "Terminal", "View", [c(0xC0)];
     EditTags, "Edit tags", "Item", [];
     EditNote, "Edit note", "Item", [];
     Rules, "Automation rules", "Tools", [];
