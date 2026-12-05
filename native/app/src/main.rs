@@ -8,6 +8,7 @@ mod input;
 mod menus;
 mod dialog;
 mod paint;
+mod settings_page;
 mod popup;
 mod preview;
 mod theme;

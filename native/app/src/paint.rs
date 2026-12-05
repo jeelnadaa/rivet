@@ -234,11 +234,31 @@ impl App {
         }
         let body = Rect::new(0.0, y, w, (h - y).max(0.0));
         let mut rest = body;
-        if self.settings.show_nav_pane && w > 640.0 {
-            let nw = self.settings.nav_width.clamp(150.0, 420.0).min(w * 0.4);
+        // The sidebar slides in and out when toggled.
+        let want = if self.settings.show_nav_pane && w > 640.0 { 1.0 } else { 0.0 };
+        let dt = self.nav_at.elapsed().as_secs_f32();
+        self.nav_at = std::time::Instant::now();
+        if self.settings.reduce_motion {
+            self.nav_t = want;
+        } else if self.nav_t != want {
+            let step = (dt / 0.18).min(1.0);
+            self.nav_t = if want > self.nav_t { (self.nav_t + step).min(want) } else { (self.nav_t - step).max(want) };
+            self.animating = true;
+            for v in self.views.values_mut() {
+                v.dirty = true;
+            }
+        }
+        if self.nav_t > 0.0 {
+            let full = self.settings.nav_width.clamp(150.0, 420.0).min(w * 0.4);
+            let e = 1.0 - (1.0 - self.nav_t).powi(3);
+            let nw = (full * e).round();
             let (l, r) = rest.split_left(nw);
-            self.paint_sidebar(l);
-            self.hit(Rect::new(l.r() - 3.0, l.y, 6.0, l.h), Hit::NavResize);
+            self.gfx.clip(l);
+            self.paint_sidebar(Rect::new(l.r() - full, l.y, full, l.h));
+            self.gfx.unclip();
+            if self.nav_t >= 1.0 {
+                self.hit(Rect::new(l.r() - 3.0, l.y, 6.0, l.h), Hit::NavResize);
+            }
             rest = r;
         }
         if (self.settings.show_inspector || self.settings.show_preview) && rest.w > 700.0 {
@@ -256,6 +276,9 @@ impl App {
         }
         if self.jobs_open {
             self.paint_jobs();
+        }
+        if self.page.is_some() {
+            self.paint_settings_page(Rect::new(0.0, TITLE_H, self.w, (self.h - TITLE_H).max(0.0)));
         }
         self.paint_progress();
         self.paint_toast();
@@ -288,13 +311,15 @@ impl App {
         let active = self.jobs.iter().filter(|j| j.finished.is_none()).count();
         let jr = Rect::new(r.r() - caption_w * 3.0 - 44.0, r.y + 8.0, 36.0, 32.0);
         self.button(jr, g::JOBS, Hit::Jobs, true);
+        let sr = Rect::new(jr.x - 40.0, jr.y, 36.0, 32.0);
+        self.button(sr, 0xE713, Hit::OpenSettings, true);
         if active > 0 {
             self.gfx.circle(jr.r() - 8.0, jr.y + 8.0, 7.0, p.action);
             self.gfx.text(&active.to_string(), Rect::new(jr.r() - 15.0, jr.y + 1.0, 14.0, 14.0), Font::SmallBold, p.on_action, Align::Center);
         }
         // Tabs
         let left = r.x + 10.0;
-        let right = jr.x - 50.0;
+        let right = sr.x - 50.0;
         let n = self.ws.tabs.len().max(1);
         let tw = ((right - left - 40.0) / n as f32).clamp(64.0, 240.0);
         let mut x = left;
@@ -363,6 +388,9 @@ impl App {
         let can_up = cur != HOME;
         let mut x = r.x + 10.0;
         let by = r.y + (r.h - 34.0) / 2.0;
+        // Show or hide the sidebar.
+        self.button(Rect::new(x, by, 34.0, 34.0), if self.settings.show_nav_pane { 0xE89F } else { 0xE8A0 }, Hit::SidebarToggle, true);
+        x += 42.0;
         for (glyph, hit, en) in [(g::BACK, Hit::Back, can_back), (g::FORWARD, Hit::Forward, can_fwd), (g::UP, Hit::Up, can_up), (g::REFRESH, Hit::Refresh, true)] {
             self.button(Rect::new(x, by, 34.0, 34.0), glyph, hit, en);
             x += 36.0;
@@ -542,6 +570,8 @@ impl App {
             if self.focus_nav && self.nav_focus == i {
                 self.gfx.round_stroke(rr, 8.0, p.focus_ring, 1.0);
             }
+            // The row first, so the chevron (registered after it) wins its own clicks.
+            self.hit(rr, hit.clone());
             let indent = rr.x + 4.0 + depth as f32 * 14.0;
             if expandable {
                 let er = Rect::new(indent, rr.y, 18.0, rr.h);
@@ -569,7 +599,6 @@ impl App {
                 }
             }
             self.gfx.text(&label, Rect::new(ir.r() + 8.0, rr.y, rr.r() - ir.r() - 12.0, rr.h), if is_cur { Font::UiBold } else { Font::Ui }, p.text, Align::Left);
-            self.hit(rr, hit);
             y += row_h;
         }
         self.gfx.unclip();
@@ -1369,7 +1398,7 @@ impl App {
         let s = self.gfx.dpi / 96.0;
         // Native fields sit above the drawing, so they hide while an overlay covers them.
         match self.search_rect {
-            Some(r) if self.overlay.is_none() && self.dialogs.is_empty() && !self.popup.as_ref().map(|p| p.rects.iter().any(|m| m.intersects(&r))).unwrap_or(false) => crate::edits::place(self.edits.search, r.x, r.y, r.w, r.h, s),
+            Some(r) if self.overlay.is_none() && self.page.is_none() && self.dialogs.is_empty() && !self.popup.as_ref().map(|p| p.rects.iter().any(|m| m.intersects(&r))).unwrap_or(false) => crate::edits::place(self.edits.search, r.x, r.y, r.w, r.h, s),
             _ => crate::edits::hide(self.edits.search),
         }
         match (self.editing, self.address_rect) {

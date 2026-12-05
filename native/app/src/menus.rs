@@ -443,9 +443,14 @@ impl App {
     }
 
     pub fn activate_setting(&mut self, i: usize) {
-        use rivet_core::settings::Theme;
         let label = self.settings_rows().get(i).map(|r| r.0.clone()).unwrap_or_default();
-        match label.as_str() {
+        self.activate_label(&label);
+    }
+
+    /// Change the setting named `label` (toggle, cycle or run it) and save.
+    pub fn activate_label(&mut self, label: &str) {
+        use rivet_core::settings::Theme;
+        match label {
             "Theme" => {
                 self.settings.theme = match self.settings.theme {
                     Theme::System => Theme::Graphite,

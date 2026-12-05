@@ -102,7 +102,18 @@ impl App {
             return;
         }
         match h {
-            Hit::Caption | Hit::Min | Hit::Max | Hit::Close | Hit::MenuItem(..) | Hit::MenuPanel | Hit::DialogButton(_) | Hit::DialogPanel | Hit::DialogBackdrop => {}
+            Hit::Caption | Hit::Min | Hit::Max | Hit::Close | Hit::MenuItem(..) | Hit::MenuPanel | Hit::DialogButton(_) | Hit::DialogPanel | Hit::DialogBackdrop | Hit::PageBack => {}
+            Hit::PageClose | Hit::PageSection(_) | Hit::PageRow(_) | Hit::PageChoice(..) => {
+                self.page_click(&h);
+            }
+            Hit::OpenSettings => {
+                if self.page.is_some() {
+                    self.close_settings_page();
+                } else {
+                    self.open_settings_page();
+                }
+            }
+            Hit::SidebarToggle => self.exec(Cmd::ToggleNavPane),
             Hit::ProgressCard(_) => {
                 self.jobs_open = true;
                 self.invalidate();
@@ -645,6 +656,10 @@ impl App {
         if self.popup.is_some() || self.dialog_open() {
             return;
         }
+        if self.page.is_some() {
+            self.page_wheel(delta);
+            return;
+        }
         if matches!(self.overlay.as_ref().map(|o| &o.kind), Some(OverlayKind::Duplicates)) {
             self.tool_wheel(delta);
             self.invalidate();
@@ -702,6 +717,12 @@ impl App {
         }
         if self.dialog_open() {
             return self.dialog_key(key, shift);
+        }
+        if self.page.is_some() && self.overlay.is_none() {
+            // Plain keys stay on the page; shortcuts with Ctrl still work.
+            if self.page_key(key) || !ctrl {
+                return true;
+            }
         }
         if self.overlay.is_some() {
             return self.overlay_key(key);

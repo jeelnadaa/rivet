@@ -29,6 +29,13 @@ pub const STATUS_H: f32 = 28.0;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Hit {
+    PageClose,
+    PageBack,
+    PageSection(usize),
+    PageRow(usize),
+    PageChoice(usize, usize),
+    OpenSettings,
+    SidebarToggle,
     DialogButton(usize),
     DialogPanel,
     DialogBackdrop,
@@ -231,6 +238,10 @@ pub struct App {
     pub modals: Vec<Modal>,
     pub popup: Option<crate::popup::Popup>,
     pub dialogs: Vec<crate::dialog::Dialog>,
+    pub page: Option<crate::settings_page::Page>,
+    /// Sidebar open amount (0 hidden .. 1 shown), animated toward the setting.
+    pub nav_t: f32,
+    pub nav_at: std::time::Instant,
     /// Set during paint when something is mid-animation; the window repaints at ~60 Hz.
     pub animating: bool,
     pub overlay: Option<Overlay>,
@@ -351,6 +362,9 @@ impl App {
             modals: Vec::new(),
             popup: None,
             dialogs: Vec::new(),
+            page: None,
+            nav_t: 1.0,
+            nav_at: std::time::Instant::now(),
             animating: false,
             overlay: None,
             toast: None,
@@ -2079,7 +2093,7 @@ impl App {
             }
             SizeColumnsToFit => self.fit_columns(),
             CommandPalette => self.open_overlay(OverlayKind::Palette),
-            Settings => self.open_overlay(OverlayKind::Settings),
+            Settings => self.open_settings_page(),
             Jobs => self.jobs_open = !self.jobs_open,
             StorageAnalyze => self.open_storage(),
             FindDuplicates => self.open_duplicates(),
