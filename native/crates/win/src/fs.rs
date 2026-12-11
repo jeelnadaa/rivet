@@ -71,6 +71,12 @@ pub fn item_from_find(dir: &str, fd: &WIN32_FIND_DATAW) -> Item {
 
 /// List a folder. Returns the OS error on failure (access denied, missing, not ready).
 pub fn list(dir: &str, filter: Filter) -> Result<Vec<Item>, windows::core::Error> {
+    list_with(dir, filter, |_| {})
+}
+
+/// Like `list`, calling `partial` with what has been read so far every 4096 entries, so a slow
+/// folder (a network share, a huge folder) can show items while the rest is still coming.
+pub fn list_with(dir: &str, filter: Filter, mut partial: impl FnMut(&Vec<Item>)) -> Result<Vec<Item>, windows::core::Error> {
     let pat = wide(&search_pattern(dir));
     let mut fd = WIN32_FIND_DATAW::default();
     let h = unsafe { FindFirstFileExW(PCWSTR(pat.as_ptr()), FindExInfoBasic, &mut fd as *mut _ as *mut _, FindExSearchNameMatch, None, FIND_FIRST_EX_LARGE_FETCH) };
@@ -85,6 +91,9 @@ pub fn list(dir: &str, filter: Filter) -> Result<Vec<Item>, windows::core::Error
         let dot = n[0] == b'.' as u16 && (n[1] == 0 || (n[1] == b'.' as u16 && n[2] == 0));
         if !dot && filter.allows(fd.dwFileAttributes) {
             out.push(item_from_find(dir, &fd));
+            if out.len() % 4096 == 0 {
+                partial(&out);
+            }
         }
         if unsafe { FindNextFileW(h, &mut fd) }.is_err() {
             break;

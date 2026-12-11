@@ -32,6 +32,8 @@ pub enum Msg {
     Git { path: String, root: Option<String>, status: Option<rivet_core::git::Status> },
     RuleHit { rule: usize, path: String },
     Listed { token: u64, result: Result<Vec<Item>, String> },
+    /// Items read so far from a folder that is still loading.
+    Partial { token: u64, items: Vec<Item> },
     /// The Shell part of a context menu, built on the shell-menu thread.
     ShellReady { token: u64, extras: Vec<rivet_win::menu::Node>, apps: Vec<rivet_win::shell::AssocApp> },
     /// The shell-menu thread ran (or declined) the chosen command.
@@ -46,6 +48,12 @@ pub enum Msg {
     ArchiveDone { id: u64, result: Result<String, String> },
     FolderSize { path: String, bytes: u64, files: u64, folders: u64 },
     Drives(Vec<rivet_win::fs::Drive>),
+    /// Phones, cameras and other non-drive items in This PC.
+    Devices(Vec<Item>),
+    /// Windows asks this window (as a folder window) to show a folder, and maybe select an item.
+    ShellOpen { folder: String, select: Option<String> },
+    /// Display names for Shell paths (path, name).
+    ShellNames(Vec<(String, String)>),
     Preview { path: String, text: Option<String> },
     Update(crate::updater::Event),
     TreeChildren { path: String, children: Vec<(String, String, bool)> },
@@ -133,7 +141,9 @@ fn worker(q: Arc<Queue>, thumbs: bool) {
                 None => rivet_win::extra::apps_for(&format!(r"C:\x.{ext}")).into_iter().find(|a| a.id == *id).and_then(|a| a.icon),
             },
             IconKey::Own(p, s) => {
-                if *s > 48 && !thumbs {
+                // Shell devices (a phone over USB) have no path the icon index understands:
+                // ask the Shell item for its icon at any size.
+                if (*s > 48 && !thumbs) || p.starts_with("::") {
                     rivet_win::icons::thumbnail(p, *s, false)
                 } else {
                     let dir = rivet_win::fs::is_dir(p) || p.starts_with("shell:") || p.starts_with("::");

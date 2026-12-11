@@ -30,8 +30,11 @@ browser engine. It works offline, collects no telemetry and has no AI features.
 - Folder sizes fill in by themselves in the list.
 - An app you choose with "Always" puts its icon on every file of that type.
 - Optionally the default file manager: folders, drives and Win+E open in Rivet
-  (Settings ▸ Windows, per user and reversible). A folder opened from inside a File Explorer
-  window stays in that Explorer window.
+  (Settings ▸ Windows, per user and reversible). "Show in folder" in a browser or another app
+  opens Rivet with the file selected. A folder opened from inside a File Explorer window stays
+  in that Explorer window.
+- Phones, cameras and other devices appear in This PC: browse them and copy files to and from them.
+- Big or slow folders show their first items while the rest is still loading.
 - Instant search with filters such as `ext:pdf size:>10MB modified:week -draft`, batch rename,
   select by pattern, folder sizes, and ZIP/TAR compress and extract.
 - A built-in terminal (Ctrl+\`), Git status in lists and the status bar, colour labels, tags
@@ -67,7 +70,7 @@ Requirements:
 cd native
 cargo run -p rivet --release            # run the app
 cargo test --workspace                  # run the tests
-./tools/build-msi.ps1 -Version 0.4.1    # build dist/Rivet-0.4.1-x64.msi
+./tools/build-msi.ps1 -Version 0.4.2    # build dist/Rivet-0.4.2-x64.msi
 ```
 
 Rivet uses Satoshi when it is installed and falls back to Segoe UI Variable.

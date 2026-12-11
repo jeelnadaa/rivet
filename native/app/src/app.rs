@@ -325,6 +325,10 @@ pub struct App {
     pub nav_children: HashMap<String, Vec<(String, String, bool)>>,
     pub nav_scroll: f32,
     pub drives: Vec<rivet_win::fs::Drive>,
+    /// Phones, cameras and other Shell devices in This PC (found on a worker).
+    pub devices: Vec<Item>,
+    /// Display names of Shell paths seen in listings (a phone's id path -> "Pixel 8").
+    pub shell_names: HashMap<String, String>,
     pub user_folders: Vec<rivet_win::fs::Known>,
     pub cut: HashSet<String>,
     pub cut_seq: u32,
@@ -543,6 +547,8 @@ impl App {
             nav_children: HashMap::new(),
             nav_scroll: 0.0,
             drives: Vec::new(),
+            devices: Vec::new(),
+            shell_names: HashMap::new(),
             user_folders,
             cut: HashSet::new(),
             cut_seq: 0,
@@ -598,6 +604,7 @@ impl App {
             shell_then: None,
         };
         app.nav_expanded.insert(THIS_PC.to_string());
+        app.refresh_devices_later();
         app.refresh_drives();
         let keys: Vec<(TabId, usize)> = app.ws.tabs.iter().map(|t| (t.id, 0)).collect();
         for k in keys {
@@ -684,6 +691,9 @@ impl App {
         if let Some(l) = shell::virtual_label(path) {
             return l.to_string();
         }
+        if let Some(n) = self.shell_names.get(path) {
+            return n.clone();
+        }
         if path.len() <= 3 && path.ends_with(":\\") {
             if let Some(d) = self.drives.iter().find(|d| d.root.eq_ignore_ascii_case(path)) {
                 return d.display();
@@ -739,6 +749,16 @@ impl App {
     /// the tree and This PC.
     pub fn refresh_drives_later(&self) {
         worker::spawn("rivet-drives", || post(Msg::Drives(rivet_win::fs::drives())));
+        self.refresh_devices_later();
+    }
+
+    /// Re-list phones, cameras and other devices in This PC on a worker: asking a phone over
+    /// USB can take a moment, so the window never waits for it.
+    pub fn refresh_devices_later(&self) {
+        let skip: Vec<String> = self.user_folders.iter().map(|k| k.path.to_lowercase().trim_end_matches('\\').to_string()).collect();
+        worker::spawn("rivet-devices", move || {
+            post(Msg::Devices(shell::this_pc_devices(&skip)));
+        });
     }
 
     // ---------- navigation and loading ----------
@@ -885,6 +905,7 @@ impl App {
 
     pub fn update_title(&self) {
         let cur = self.cur_path();
+        crate::shellwin::navigated(&cur);
         let name = if self.settings.title_full_path && Self::is_fs_path(&cur) { cur.clone() } else { self.label_for(&cur) };
         let t = format!("{name} - Rivet");
         let w = rivet_win::wide(&t);
@@ -918,6 +939,9 @@ impl App {
         let cur = self.cur_path();
         let up = if cur.len() <= 3 && cur.ends_with(":\\") {
             Some(THIS_PC.to_string())
+        } else if let Some(levels) = shell::device_levels(&cur) {
+            // A phone's folder: up a level inside the device, then This PC.
+            Some(if levels.len() >= 2 { levels[levels.len() - 2].clone() } else { THIS_PC.to_string() })
         } else if shell::is_virtual(&cur) {
             if cur == THIS_PC || cur == RECYCLE_BIN { Some(HOME.to_string()) } else { None }
         } else {
@@ -1026,6 +1050,16 @@ impl App {
             i.type_name = Some(if d.kind == rivet_win::fs::DriveKind::Network { "Network locations".into() } else { "Devices and drives".into() });
             out.push(i);
         }
+        // Phones, cameras and other devices, grouped with the drives as Explorer does.
+        for d in &self.devices {
+            let mut i = d.clone();
+            if i.type_name.as_deref().map(|t| t.to_lowercase().contains("network")).unwrap_or(false) {
+                i.type_name = Some("Network locations".into());
+            } else {
+                i.type_name = Some("Devices and drives".into());
+            }
+            out.push(i);
+        }
         out
     }
 
@@ -1044,19 +1078,31 @@ impl App {
         if path == HOME || path == THIS_PC {
             if path == THIS_PC {
                 self.refresh_drives();
+                // Phones and cameras arrive a moment later (and re-list This PC if they changed).
+                self.refresh_devices_later();
             }
             let items = if path == HOME { self.home_items() } else { self.this_pc_items() };
             self.apply_listing(key, token, Ok(items));
             return;
         }
+        // A phone's folders: look up the names of every level the first time (address bar, tab).
+        if let Some(levels) = shell::device_levels(&path) {
+            let missing: Vec<String> = levels.into_iter().filter(|l| !self.shell_names.contains_key(l)).collect();
+            if !missing.is_empty() {
+                worker::spawn("rivet-names", move || {
+                    let names = missing.into_iter().filter_map(|p| shell::shell_display_name(&p).map(|n| (p, n))).collect();
+                    post(Msg::ShellNames(names));
+                });
+            }
+        }
         let fast = Self::is_fs_path(&path) && !path.starts_with("\\\\") && self.drives.iter().any(|d| path.to_lowercase().starts_with(&d.root.to_lowercase()) && d.kind == rivet_win::fs::DriveKind::Fixed) && !path.to_lowercase().contains(".zip\\") && !path.to_lowercase().ends_with(".zip");
-        let list = move || -> Result<Vec<Item>, String> {
+        let list = move |partial: &mut dyn FnMut(&Vec<Item>)| -> Result<Vec<Item>, String> {
             let t0 = std::time::Instant::now();
             let bare_server = path.starts_with(r"\\") && !path.trim_start_matches('\\').trim_end_matches('\\').contains('\\');
             let r = if App::is_fs_path(&path) && !bare_server && !path.to_lowercase().ends_with(".zip") && !path.to_lowercase().contains(".zip\\") {
-                rivet_win::fs::list(&path, filter).map_err(|e| e.message())
+                rivet_win::fs::list_with(&path, filter, |v| partial(v)).map_err(|e| e.message())
             } else {
-                shell::list_namespace(&path).map_err(|e| e.message())
+                shell::list_namespace_with(&path, |v| partial(v)).map_err(|e| e.message())
             };
             perf("  enumerate", t0);
             r.map(|mut items| {
@@ -1071,7 +1117,7 @@ impl App {
         if fast {
             // Local fixed disks list in a few milliseconds: do it now, no blank frame.
             let t = std::time::Instant::now();
-            let r = list();
+            let r = list(&mut |_| {});
             perf("list", t);
             let t = std::time::Instant::now();
             self.apply_listing(key, token, r);
@@ -1079,7 +1125,24 @@ impl App {
             self.perf_paint = Some(std::time::Instant::now());
         } else {
             worker::spawn("rivet-list", move || {
-                let r = list();
+                // Show what has arrived every quarter second while a slow folder keeps loading.
+                let start = std::time::Instant::now();
+                let mut last = start;
+                let mut shown = 0usize;
+                let r = list(&mut |v: &Vec<Item>| {
+                    let now = std::time::Instant::now();
+                    if now.duration_since(start).as_millis() >= 150 && now.duration_since(last).as_millis() >= 250 && v.len() > shown {
+                        last = now;
+                        shown = v.len();
+                        let mut items = v.clone();
+                        for i in items.iter_mut() {
+                            if i.type_name.is_none() {
+                                i.type_name = Some(shell::type_name(i));
+                            }
+                        }
+                        post(Msg::Partial { token, items });
+                    }
+                });
                 post(Msg::Listed { token, result: r });
             });
         }
@@ -1090,10 +1153,27 @@ impl App {
     }
 
     pub fn apply_listing(&mut self, key: (TabId, usize), token: u64, result: Result<Vec<Item>, String>) {
+        if let Ok(items) = &result {
+            for i in items.iter().filter(|i| !Self::is_fs_path(&i.path)) {
+                self.shell_names.insert(i.path.clone(), i.name.clone());
+            }
+        }
         self.apply_listing_inner(key, token, result);
         if key == self.key() {
             self.size_folders_in_view(key);
         }
+    }
+
+    /// Items so far from a folder still loading: shown at once, the view stays "loading".
+    pub fn apply_partial(&mut self, key: (TabId, usize), token: u64, items: Vec<Item>) {
+        let Some(v) = self.views.get_mut(&key) else { return };
+        if v.token != token || !v.loading {
+            return;
+        }
+        v.items = items;
+        let (vp, g) = (v.virtual_page, v.fv.group);
+        v.rebuild(&|i| shell::type_name(i), &|i| group_label_for(vp, g, i));
+        self.invalidate();
     }
 
     fn apply_listing_inner(&mut self, key: (TabId, usize), token: u64, result: Result<Vec<Item>, String>) {
@@ -1564,12 +1644,13 @@ impl App {
     }
 
     fn can_write_paths(&self, paths: &[String]) -> bool {
-        paths.iter().all(|p| Self::is_fs_path(p) || p.contains(":\\"))
+        paths.iter().all(|p| Self::is_fs_path(p) || p.contains(":\\") || shell::device_levels(p).is_some())
     }
 
     pub fn paste(&mut self, into: Option<String>) {
         let dest = into.unwrap_or_else(|| self.cur_path());
-        if !Self::is_fs_path(&dest) {
+        // Folders on disk, and folders on a phone or camera (Windows' copy engine writes there).
+        if !Self::is_fs_path(&dest) && shell::device_levels(&dest).map(|l| l.len() < 2).unwrap_or(true) {
             return;
         }
         let Some((paths, cut)) = rivet_win::clip::get_files(self.hwnd) else {
@@ -2003,6 +2084,9 @@ impl App {
             for d in self.visible_drives() {
                 self.push_tree(&mut out, &d.root, d.display(), 1, NavIcon::Drive);
             }
+            for d in self.devices.clone() {
+                self.push_tree(&mut out, &d.path, d.name.clone(), 1, NavIcon::Shell);
+            }
         }
         if self.settings.show_libraries {
             out.push(NavNode { path: shell::LIBRARIES.into(), label: "Libraries".into(), depth: 0, expandable: false, expanded: false, icon: NavIcon::Known(0xE8F1), section: false });
@@ -2108,7 +2192,12 @@ impl App {
         let exts = self.settings.show_extensions;
         worker::spawn("rivet-tree", move || {
             let all = rivet_win::fs::Filter { hidden: true, protected: true };
-            let items = rivet_win::fs::list(&p, all).unwrap_or_default();
+            // Phones and other Shell folders are listed through the Shell.
+            let items = if App::is_fs_path(&p) {
+                rivet_win::fs::list(&p, all).unwrap_or_default()
+            } else {
+                shell::list_namespace(&p).unwrap_or_default()
+            };
             let mut kids: Vec<(String, String, bool)> = items
                 .iter()
                 .filter(|i| i.kind == ItemKind::Folder)

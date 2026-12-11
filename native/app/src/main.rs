@@ -26,6 +26,7 @@ mod shellmenu;
 mod scrollbars;
 mod navgroups;
 mod opswin;
+mod shellwin;
 mod view;
 mod worker;
 
@@ -618,6 +619,7 @@ fn handle(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
             });
             unsafe {
                 rivet_win::dnd::revoke(hwnd);
+                shellwin::revoke();
                 let _ = DestroyWindow(hwnd);
             }
             Some(LRESULT(0))
@@ -773,6 +775,10 @@ fn main() {
         }
         APP.with(|a| *a.borrow_mut() = Some(app));
         let _ = rivet_win::dnd::register(hwnd, Box::new(DropHost { hwnd }));
+        // Be one of Windows' folder windows, so "Show in folder" can select the file in Rivet.
+        let cur = with_app(|a| a.cur_path()).unwrap_or_default();
+        shellwin::register(hwnd, &cur);
+        shellwin::navigated(&cur);
         SetTimer(Some(hwnd), TIMER_TICK, 100, None);
         let startup = args.iter().any(|a| a == "--startup");
         let _ = ShowWindow(hwnd, if startup { SW_SHOWMINNOACTIVE } else if maximize { SW_SHOWMAXIMIZED } else { SW_SHOWNORMAL });

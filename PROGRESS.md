@@ -1,7 +1,7 @@
 # Rivet progress
 
 Status of the native app against [SPEC.md](SPEC.md) and the
-[Explorer parity audit](EXPLORER-PARITY.md) and the feature-by-feature [cross-check](cross-check.md). Updated 2026-12-11.
+[Explorer parity audit](EXPLORER-PARITY.md) and the feature-by-feature [cross-check](cross-check.md). Updated 2026-12-12.
 
 Status codes:
 - **Done**: built and exercised on Windows 11 (26300), by automated tests or by driving the real window.
@@ -157,6 +157,9 @@ sizes, animation timers that run only while something moves. Release build: fat 
 | Speed: Rivet's own copy, move and permanent delete for plain local files (parallel CopyFileExW, rename for same-drive moves); links, cloud files, network and ZIP go to IFileOperation | Done. 10,000 files + 384 MB: copy 5.4 s vs 73.9 s with the Shell, move 11 ms vs 337 ms, delete 1.7 s vs 4.8 s |
 | Watched folders re-list on a worker; changes during a re-list fold into one more pass | Done (40 files into a 100k folder: longest stall 125 ms) |
 | Open folders and Win+E in Rivet (per user, reversible) | Done. Turned on and off in testing: a drive opened in Rivet, and turning it off kept the installer's "Open in Rivet" entry. |
+| "Show in folder" from other apps selects the file in Rivet (Rivet registers as a Shell folder window: IWebBrowser2, IShellFolderViewDual, IShellView::SelectItem) | Done. Tested with SHOpenFolderAndSelectItems with Rivet open on the folder and with Rivet closed (0.8 s). `explorer.exe /select` still opens File Explorer. |
+| Phones and other devices in This PC (MTP over USB, network locations): list, browse, copy and paste | Done with a Pixel 8. Copies go through IFileOperation; MTP sets the speed. |
+| Folders show their first items while the rest is still loading (every 4096 items on disk, every batch of 32 for Shell locations such as phones) | Built |
 | Folders opened from inside File Explorer stay in Explorer: Rivet's default verb hands the folder back to the Explorer window in front and exits. The verb is a plain "Open", never hidden, so Explorer never falls back to another app's entry (such as VLC's "Play") | Done (Explorer window navigated, Rivet exited; old installs are migrated) |
 | Folder sizes in the list fill in without a click (three workers, cancelled when you leave the folder) | Done (checked on D:\Working-Projects) |
 | An extension set to "Always" open with an app shows that app's icon on its files | Done (.txt with VLC, in the window) |
