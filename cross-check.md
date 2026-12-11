@@ -136,7 +136,7 @@ Checked on 2026-12-11 against branch `native-app`, from the code and the running
 | Linux (WSL distributions) | Linux node lists WSL distributions | Done |
 | Libraries (optional) | Libraries node (option in Settings) | Done |
 | Recycle Bin (with "Show all folders") | Recycle Bin entry | Done |
-| Expand chevrons, lazy loading | Same | Done |
+| Expand chevrons, lazy loading | Same, plus files under expanded folders (setting, on by default) | Done |
 | Expand to the open folder | Same (setting) | Done |
 | Ctrl+Shift+E expands the tree to the open folder | Ctrl+Shift+E | Done |
 | Keyboard: arrows, Left collapses or goes to parent, Right expands, Enter opens | Same | Done |
@@ -252,7 +252,7 @@ Checked on 2026-12-11 against branch `native-app`, from the code and the running
 |---|---|---|
 | Rivet-drawn menu with icons and shortcuts | Same | Done |
 | Open, Open in new tab, Open in new window | Same | Done |
-| Open with ▸ apps, Choose another app | Apps listed by Rivet; "Choose another app" is Windows' picker | Done (Windows) |
+| Open with ▸ apps, Choose another app | Apps listed by Rivet; "Choose another app" is Rivet's own dialog: search, every installed app, Just once and Always | Built |
 | Cut, Copy, Paste into folder, Rename, Delete | Same | Done |
 | Copy as path, Create shortcut | Same | Done |
 | Pin to Quick access | Same | Done |

@@ -36,6 +36,11 @@ sizes, animation timers that run only while something moves. Release build: fat 
 | Context menus for items, the background, tabs, sidebar and breadcrumbs: Rivet-drawn, icons, submenus, keyboard, animated reveal; rows shrink to fit short windows | Done |
 | Shell extensions (7-Zip, WinRAR, Defender, ...) under "More options", read from IContextMenu after the menu is up | Done |
 | "Open with" list from the system's handlers, drawn by Rivet | Done |
+| "Choose another app": Rivet's own dialog with search, icons, the Windows default, recommended apps, every installed app, keyboard, and **Just once / Always** (Always is remembered per extension in Rivet) | Built (compiles; app list measured at 0.6 s warm) |
+| Context menus: the Windows part (7-Zip, WinRAR, Git, ...) is built on its own thread and warmed at startup, so the first right-click never waits for extensions to load | Done (window stall on the first right-click: 12 ms, was 577 ms) |
+| Scroll bars on every scrolling area (file list both ways, navigation pane, Settings, Open with, terminal history): thin at rest, wider on hover, draggable, click the track to page | Built |
+| Resize lines (navigation pane, details pane, columns, terminal) show an accent line on hover and a thicker line with a grip while held | Done (checked while dragging the pane edge) |
+| Motion pass: one speed setting for every animation (a bit slower than before), tabs grow in and the active tab slides, the open folder's highlight slides in the tree, chevrons turn, new tree rows fade in, toggles slide, toasts slide and fade, selection fades | Built |
 | Plugins in the menus and palette | Done |
 | Dialogs: confirmations, file conflicts (Replace / Keep both / Skip / Cancel), errors, Recycle Bin empty | Done (conflict "Keep both" verified) |
 | Copy/move progress cards with ETA, pause and cancel; Transfers panel | Done (6,000-file copy verified, no Windows dialog) |
@@ -46,7 +51,7 @@ sizes, animation timers that run only while something moves. Release build: fat 
 
 ### Windows UI that remains
 - "Security and more..." in Properties opens the Windows property sheet (permissions, versions, details tab).
-- "Choose another app" in Open with is Windows' app picker, which also manages default apps.
+- Windows-wide default apps are changed in Windows Settings (the Open with dialog links there); Rivet's "Always" applies inside Rivet.
 - Elevation (UAC) prompts and credential prompts for network shares come from Windows.
 - Drag images while dragging are drawn by the Shell's drag helper.
 
@@ -137,6 +142,8 @@ sizes, animation timers that run only while something moves. Release build: fat 
 | Export and import settings | Done (export checked) |
 | Copy folder tree as text | Done |
 | Hide temporary folders (*.tmp, ~, random names) in the navigation pane | Done (setting, on by default) |
+| Files in the navigation pane under expanded folders, with their icons (setting, on by default; off shows folders only) | Done (checked in the window) |
+| A single click on a tree row opens it, even if the rows moved while the button was down | Done |
 | Crash note: a panic writes `crash.log` next to the settings | Built |
 | Speed: a folder of 100,000 files lists, sorts and paints in about 250 ms (NTFS needs ~90 ms of that); sort keys are built once per item | Done (measured with RIVET_PERF) |
 | Speed: Rivet's own copy, move and permanent delete for plain local files (parallel CopyFileExW, rename for same-drive moves); links, cloud files, network and ZIP go to IFileOperation | Done. 10,000 files + 384 MB: copy 5.4 s vs 73.9 s with the Shell, move 11 ms vs 337 ms, delete 1.7 s vs 4.8 s |

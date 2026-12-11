@@ -115,7 +115,7 @@ impl App {
     pub fn paint_dialog(&mut self) {
         let Some(d) = self.dialogs.last() else { return };
         let p = self.pal;
-        let t = (d.opened.elapsed().as_secs_f32() * 1000.0 / ANIM_MS).min(1.0);
+        let t = (d.opened.elapsed().as_secs_f32() * 1000.0 / crate::paint::motion(ANIM_MS)).min(1.0);
         let e = if self.settings.reduce_motion { 1.0 } else { 1.0 - (1.0 - t).powi(3) };
         if e < 1.0 {
             self.animating = true;
@@ -205,7 +205,7 @@ impl App {
             let h = 92.0;
             y -= h;
             // Slide in during the first 200 ms.
-            let t = ((el.as_millis() as f32 - 350.0) / 200.0).clamp(0.0, 1.0);
+            let t = ((el.as_millis() as f32 - 350.0) / crate::paint::motion(200.0)).clamp(0.0, 1.0);
             let e = if self.settings.reduce_motion { 1.0 } else { 1.0 - (1.0 - t).powi(3) };
             if e < 1.0 {
                 self.animating = true;

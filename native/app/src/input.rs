@@ -85,6 +85,13 @@ impl App {
             }
             return;
         }
+        if self.ow.is_some() {
+            match self.hit_at(x, y) {
+                Some((_, h)) => self.ow_click(&h),
+                None => self.close_open_with(),
+            }
+            return;
+        }
         self.focus_nav = false;
         let hit = self.hit_at(x, y);
         if self.editing.map(|e| e != EditKind::Overlay).unwrap_or(false) {
@@ -127,6 +134,7 @@ impl App {
             Hit::PropsPanel | Hit::PropsBackdrop | Hit::PropsClose | Hit::PropsDone | Hit::PropsToggle(_) | Hit::PropsButton(_) | Hit::PropsCopy(_) => {
                 self.props_click(&h);
             }
+            Hit::OwApp(_) | Hit::OwOnce | Hit::OwAlways | Hit::OwCancel | Hit::OwPanel | Hit::OwBackdrop | Hit::OwWinDefaults => self.ow_click(&h),
             Hit::DlDest(_) | Hit::DlExtract | Hit::DlStart | Hit::DlCancel | Hit::DlPanel | Hit::DlBackdrop => {
                 self.dl_click(&h);
             }
@@ -244,6 +252,7 @@ impl App {
                     self.press = Some(Press::ColResize { pane: p, col: c, x0: x, w0 });
                 }
             }
+            Hit::ScrollBar(a) => self.scrollbar_down(a, x, y),
             Hit::VScroll(p) => {
                 let s0 = self.views.get(&self.key_for_pane(p)).map(|v| if v.horizontal { v.scroll_x } else { v.scroll }).unwrap_or(0.0);
                 self.press = Some(Press::Scroll { pane: p, y0: y, s0 });
@@ -660,6 +669,10 @@ impl App {
                 }
                 Press::Tab { index, x0, moved, torn }
             }
+            Press::Bar { area, at0, s0, per_px } => {
+                self.scrollbar_drag(area, x, y, at0, s0, per_px);
+                Press::Bar { area, at0, s0, per_px }
+            }
             Press::Scroll { pane, y0, s0 } => {
                 let key = self.key_for_pane(pane);
                 let pr = self.pane_rects.get(pane).copied().unwrap_or_default();
@@ -706,9 +719,10 @@ impl App {
         }
         match self.press.take() {
             Some(Press::Location { path, .. }) => {
-                if matches!(self.hit_at(x, y).map(|h| h.1), Some(Hit::Nav(_) | Hit::Crumb(_))) {
-                    self.navigate(&path);
-                }
+                // Still pressed means it never became a drag (mouse_move turns a move past the
+                // threshold into one), so this is a click: open it even if the tree moved under
+                // the pointer meanwhile (children loading, rows animating).
+                self.navigate(&path);
             }
             Some(Press::Item { pane, pos, ctrl, shift, was_selected, .. }) => {
                 if was_selected && !ctrl && !shift {
@@ -746,6 +760,10 @@ impl App {
         if self.popup.is_some() || self.dialog_open() {
             return;
         }
+        if self.ow.is_some() {
+            self.ow_wheel(delta);
+            return;
+        }
         if self.page.is_some() {
             self.page_wheel(delta);
             return;
@@ -781,7 +799,7 @@ impl App {
         }
         let lines = 3.0 * 40.0 * delta / 120.0;
         match self.hit_at(x, y).map(|(_, h)| h) {
-            Some(Hit::Nav(_) | Hit::NavToggle(_)) => {
+            Some(Hit::Nav(_) | Hit::NavToggle(_) | Hit::ScrollBar(crate::scrollbars::Area::Nav)) => {
                 self.nav_scroll = (self.nav_scroll - lines).max(0.0);
             }
             Some(Hit::Pane(p) | Hit::ColHeader(p, _) | Hit::ColResize(p, _) | Hit::Group(p, _) | Hit::VScroll(p) | Hit::Checkbox(p, _)) => {
@@ -822,6 +840,10 @@ impl App {
         }
         if self.dl.is_some() {
             return self.dl_key(key);
+        }
+        if self.ow.is_some() {
+            self.ow_key(key);
+            return true;
         }
         if self.page.is_some() && self.overlay.is_none() {
             // Plain keys stay on the page; shortcuts with Ctrl still work.
@@ -1008,7 +1030,7 @@ impl App {
                 let k = if p == rivet_win::shell::THIS_PC { p.clone() } else { crate::app::vk(&p) };
                 self.nav_expanded.insert(k.clone());
                 if let Some(kids) = self.nav_children.get(&k).cloned() {
-                    for (c, _) in kids {
+                    for (c, _, _) in kids.into_iter().filter(|k| k.2) {
                         self.nav_expanded.insert(crate::app::vk(&c));
                     }
                 }
@@ -1245,6 +1267,9 @@ impl App {
                 crate::edits::focus(self.hwnd);
             }
             (ID_SEARCH, vk::DOWN) | (ID_SEARCH, vk::TAB) => crate::edits::focus(self.hwnd),
+            (ID_FIELD, k) if self.ow.is_some() => {
+                self.ow_key(k);
+            }
             (ID_FIELD, vk::RETURN) if self.dl.is_some() => self.dl_start(),
             (ID_FIELD, vk::ESCAPE) if self.dl.is_some() => self.close_download_dialog(),
             (ID_FIELD, vk::RETURN) => self.overlay_accept(),
@@ -1262,6 +1287,7 @@ impl App {
             ID_SEARCH if crate::edits::has_focus(self.edits.search) => {
                 self.search_due = Some(Instant::now() + Duration::from_millis(220));
             }
+            ID_FIELD if self.ow.is_some() => self.ow_filter_changed(),
             ID_FIELD if self.editing == Some(EditKind::Overlay) => {
                 let t = crate::edits::get_text(self.edits.field);
                 self.overlay_query_changed(t);
@@ -1414,6 +1440,24 @@ impl App {
                 }
             }
             Msg::Relisted { token, items } => self.on_relisted(token, items),
+            Msg::Apps { token, apps } => self.on_apps(token, apps),
+            Msg::ShellReady { token, extras, apps } => {
+                if let Some((t, opened)) = self.shell_menu {
+                    if t == token {
+                        self.shell_menu = None;
+                        self.attach_shell(opened, token, extras, apps);
+                    }
+                }
+            }
+            Msg::ShellChosen { token, choice } => {
+                if let Some((t, f)) = self.shell_then.take() {
+                    if t == token {
+                        f(self, choice);
+                    } else {
+                        self.shell_then = Some((t, f));
+                    }
+                }
+            }
             Msg::Icon { key, px } => {
                 self.icons.done(&key);
                 let bmp = px.as_ref().and_then(|p| self.gfx.upload(p));

@@ -249,13 +249,65 @@ impl App {
         }
     }
 
+    /// Ease `key` towards `target` over `secs` (scaled by `motion`) and return its value now.
+    /// A key seen for the first time starts at `from` (use `target` to start settled).
+    pub(crate) fn tween_from(&mut self, key: &str, from: f32, target: f32, secs: f32) -> f32 {
+        if self.settings.reduce_motion {
+            return target;
+        }
+        let frame = self.frame;
+        let now = std::time::Instant::now();
+        let tw = self.tweens.entry(key.to_string()).or_insert(Tween { from, to: from, start: now, secs, seen: frame });
+        tw.seen = frame;
+        if (tw.to - target).abs() > f32::EPSILON {
+            tw.from = tw.value(now);
+            tw.to = target;
+            tw.start = now;
+            tw.secs = motion(secs);
+        }
+        let v = tw.value(now);
+        if (v - target).abs() > 0.0005 {
+            self.animating = true;
+        }
+        v
+    }
+
+    pub(crate) fn tween(&mut self, key: &str, target: f32, secs: f32) -> f32 {
+        self.tween_from(key, target, target, secs)
+    }
+
+    /// A resize line: invisible at rest, an accent line on hover, thicker with a grip while held.
+    /// `at` is the line's x (vertical) or y (horizontal); `from`/`len` its extent.
+    pub(crate) fn resize_cue(&mut self, key: &str, at: f32, from: f32, len: f32, vertical: bool, hit: Hit, held: bool) {
+        let hover = self.hovering(&hit);
+        let v = self.tween(&format!("resize:{key}"), if held { 2.0 } else if hover { 1.0 } else { 0.0 }, 0.12);
+        if v > 0.01 {
+            let p = self.pal;
+            let a = v.min(1.0);
+            let thick = 2.0 + (v - 1.0).max(0.0) * 1.5;
+            let line = if vertical { Rect::new(at - thick / 2.0, from, thick, len) } else { Rect::new(from, at - thick / 2.0, len, thick) };
+            self.gfx.round(line, thick / 2.0, p.action.alpha(0.85 * a));
+            if v > 1.0 {
+                // The grip: a pill in the middle while dragging.
+                let g = v - 1.0;
+                let (gw, gh) = if vertical { (6.0, 28.0) } else { (28.0, 6.0) };
+                let c = if vertical { (at, from + len / 2.0) } else { (from + len / 2.0, at) };
+                let gr = Rect::new(c.0 - gw / 2.0, c.1 - gh / 2.0, gw, gh);
+                self.gfx.round(gr, 3.0, p.action.alpha(g));
+            }
+        }
+        // A wider grab area than the line itself.
+        let r = if vertical { Rect::new(at - 4.0, from, 8.0, len) } else { Rect::new(from, at - 4.0, len, 8.0) };
+        self.hit(r, hit);
+    }
+
     /// The hover background, faded in over ~120 ms after the pointer arrives.
     pub(crate) fn hover_col(&mut self) -> Rgba {
         let h = self.pal.hover;
         if self.settings.reduce_motion {
             return h;
         }
-        let t = (self.hover_since.elapsed().as_secs_f32() / 0.12).min(1.0);
+        let t = (self.hover_since.elapsed().as_secs_f32() / motion(0.12)).min(1.0);
         if t < 1.0 {
             self.animating = true;
         }
@@ -267,7 +319,7 @@ impl App {
         if self.settings.reduce_motion {
             return 1.0;
         }
-        let t = (since.elapsed().as_secs_f32() / secs).min(1.0);
+        let t = (since.elapsed().as_secs_f32() / motion(secs)).min(1.0);
         if t < 1.0 {
             self.animating = true;
         }
@@ -304,9 +356,15 @@ impl App {
     }
 
     pub fn paint(&mut self) {
+        self.frame += 1;
         let t0 = std::time::Instant::now();
         let after_load = self.perf_paint.take();
         self.paint_inner();
+        // Forget tweens nothing drew this frame (rows scrolled away, closed toasts).
+        let f = self.frame;
+        if self.tweens.len() > 64 || f % 64 == 0 {
+            self.tweens.retain(|_, t| t.seen == f);
+        }
         if let Some(t) = after_load {
             crate::app::perf("paint", t0);
             crate::app::perf("load-to-painted", t);
@@ -349,7 +407,7 @@ impl App {
         if self.settings.reduce_motion {
             self.nav_t = want;
         } else if self.nav_t != want {
-            let step = (dt / 0.18).min(1.0);
+            let step = (dt / motion(0.18)).min(1.0);
             self.nav_t = if want > self.nav_t { (self.nav_t + step).min(want) } else { (self.nav_t - step).max(want) };
             self.animating = true;
             for v in self.views.values_mut() {
@@ -365,7 +423,8 @@ impl App {
             self.paint_sidebar(Rect::new(l.r() - full, l.y, full, l.h));
             self.gfx.unclip();
             if self.nav_t >= 1.0 {
-                self.hit(Rect::new(l.r() - 3.0, l.y, 6.0, l.h), Hit::NavResize);
+                let held = matches!(self.press, Some(crate::app::Press::NavResize { .. }));
+                self.resize_cue("nav", l.r(), l.y, l.h, true, Hit::NavResize, held);
             }
             rest = r;
         }
@@ -373,7 +432,8 @@ impl App {
             let iw = self.settings.inspector_width.clamp(200.0, 520.0);
             let (l, r) = rest.split_right(iw);
             self.paint_inspector(r);
-            self.hit(Rect::new(r.x - 3.0, r.y, 6.0, r.h), Hit::InspectorResize);
+            let held = matches!(self.press, Some(crate::app::Press::InspectorResize { .. }));
+            self.resize_cue("inspector", r.x, r.y, r.h, true, Hit::InspectorResize, held);
             rest = l;
         }
         let status_h = if self.settings.show_status_bar { STATUS_H } else { 0.0 };
@@ -399,6 +459,7 @@ impl App {
         }
         self.paint_properties();
         self.paint_download();
+        self.paint_open_with();
         self.paint_dialog();
         self.paint_toast();
         self.paint_popup();
@@ -439,16 +500,35 @@ impl App {
         let right = sr.x - 50.0;
         let n = self.ws.tabs.len().max(1);
         let tw = ((right - left - 40.0) / n as f32).clamp(64.0, 240.0);
+        // New tabs grow from nothing; the active tab's background slides to it.
+        let grow: Vec<f32> = (0..self.ws.tabs.len()).map(|i| {
+            let id = self.ws.tabs[i].id;
+            self.tween_from(&format!("tabw:{id:?}"), 0.0, 1.0, 0.18)
+        }).collect();
+        {
+            let mut ax = left;
+            for gw in grow.iter().take(self.ws.active) {
+                ax += tw * gw;
+            }
+            let ax = self.tween("tab-x", ax, 0.16);
+            let aw = self.tween("tab-w", tw * grow.get(self.ws.active).copied().unwrap_or(1.0), 0.16);
+            let tr = Rect::new(ax, r.y + 8.0, (aw - 4.0).max(0.0), r.h - 8.0);
+            self.gfx.round(Rect::new(tr.x, tr.y, tr.w, tr.h + 10.0), 10.0, p.workspace);
+            self.gfx.fill(Rect::new(tr.x + 14.0, tr.y, (tr.w - 28.0).max(0.0), 2.0), p.action);
+        }
         let mut x = left;
         for i in 0..self.ws.tabs.len() {
             let path = self.ws.tabs[i].path().to_string();
             let label = self.label_for(&path);
             let active = i == self.ws.active;
+            let tw = tw * grow[i];
+            if tw < 30.0 {
+                x += tw;
+                continue;
+            }
             let tr = Rect::new(x, r.y + 8.0, tw - 4.0, r.h - 8.0);
             let hov = self.hovering(&Hit::Tab(i)) || self.hovering(&Hit::TabClose(i));
             if active {
-                self.gfx.round(Rect::new(tr.x, tr.y, tr.w, tr.h + 10.0), 10.0, p.workspace);
-                self.gfx.fill(Rect::new(tr.x + 14.0, tr.y, tr.w - 28.0, 2.0), p.action);
             } else if hov {
                 self.gfx.round(tr.inset(0.0, 3.0), 8.0, p.hover);
             }
@@ -660,6 +740,14 @@ impl App {
         self.gfx.clip(r);
         let mut y = r.y + 8.0 - self.nav_scroll;
         let n = self.nav_nodes.len();
+        if let Some(ci) = self.nav_nodes.iter().position(|nd| !nd.section && nd.path.eq_ignore_ascii_case(&cur)) {
+            let target = ci as f32 * row_h;
+            let cy = self.tween("nav-cur", target, 0.16);
+            let rr = Rect::new(r.x + 6.0, r.y + 8.0 - self.nav_scroll + cy, r.w - 12.0, row_h - 2.0);
+            self.gfx.round(rr, 8.0, p.selection);
+            self.gfx.round(Rect::new(rr.x, rr.y + 7.0, 3.0, rr.h - 14.0), 2.0, p.action);
+        }
+        let expand = self.expand_anim.clone().filter(|(_, t)| t.elapsed().as_secs_f32() < motion(0.2));
         for i in 0..n {
             let (path, label, depth, expandable, expanded, icon, section) = {
                 let nd = &self.nav_nodes[i];
@@ -674,15 +762,23 @@ impl App {
                 y += row_h;
                 continue;
             }
-            let rr = Rect::new(r.x + 6.0, y, r.w - 12.0, row_h - 2.0);
+            // Children of a node just expanded fade and slide in.
+            let fade = match &expand {
+                Some((parent, t)) if path.len() > parent.len() && path[..parent.len()].eq_ignore_ascii_case(parent) => {
+                    self.animating = true;
+                    1.0 - (1.0 - (t.elapsed().as_secs_f32() / motion(0.2)).min(1.0)).powi(3)
+                }
+                _ => 1.0,
+            };
+            self.gfx.push_opacity(fade);
+            let row_y = y - (1.0 - fade) * 6.0;
+            let rr = Rect::new(r.x + 6.0, row_y, r.w - 12.0, row_h - 2.0);
             let is_cur = path.eq_ignore_ascii_case(&cur);
             let hit = Hit::Nav(path.clone());
             let drop = self.drop_hover.as_ref().map(|d| d.eq_ignore_ascii_case(&path)).unwrap_or(false);
-            if is_cur || drop {
+            if drop && !is_cur {
                 self.gfx.round(rr, 8.0, p.selection);
-                if is_cur {
-                    self.gfx.round(Rect::new(rr.x, rr.y + 7.0, 3.0, rr.h - 14.0), 2.0, p.action);
-                }
+            } else if is_cur {
             } else if self.hovering(&hit) || (self.focus_nav && self.nav_focus == i) {
                 let c = if self.hovering(&hit) { self.hover_col() } else { p.hover };
                 self.gfx.round(rr, 8.0, c);
@@ -701,11 +797,26 @@ impl App {
             let indent = rr.x + 4.0 + step;
             if expandable {
                 let er = Rect::new(indent, rr.y, 18.0, rr.h);
-                self.gfx.glyph(if expanded { g::CHEVRON_D } else { g::CHEVRON_R }, er, Font::IconSmall, p.muted);
+                let v = self.tween(&format!("chev:{path}"), if expanded { 1.0 } else { 0.0 }, 0.14);
+                if v < 0.999 {
+                    self.gfx.glyph(g::CHEVRON_R, Rect::new(er.x + v * 2.0, er.y + v * 2.0, er.w, er.h), Font::IconSmall, p.muted.alpha(1.0 - v));
+                }
+                if v > 0.001 {
+                    self.gfx.glyph(g::CHEVRON_D, Rect::new(er.x + (1.0 - v) * -2.0, er.y + (1.0 - v) * -2.0, er.w, er.h), Font::IconSmall, p.muted.alpha(v));
+                }
                 self.hit(er, Hit::NavToggle(path.clone()));
             }
             let ir = Rect::new(indent + 20.0, rr.y + (rr.h - 18.0) / 2.0, 18.0, 18.0);
             match icon {
+                NavIcon::File => {
+                    // The file type's own icon, from the same cache as the file list.
+                    let ext = path.rsplit_once('.').map(|(_, e)| e.to_lowercase()).filter(|e| !e.contains('\\')).unwrap_or_default();
+                    let key = if rivet_win::icons::needs_own_icon(&label) { IconKey::Own(path.clone(), self.icon_px(18.0)) } else { IconKey::Ext(ext, self.icon_px(18.0)) };
+                    match self.bitmap_for(&key) {
+                        Some(b) => self.gfx.bitmap(&b, ir, 1.0),
+                        None => self.gfx.glyph(g::DOC, ir, Font::Icon, p.text2),
+                    }
+                }
                 NavIcon::Folder => {
                     let (f, b) = folder_tint(&label, &p);
                     self.gfx.folder(ir, f, b, Rgba(0.98, 0.97, 0.93, 1.0), 0.0);
@@ -720,14 +831,17 @@ impl App {
                         NavIcon::Bin => g::BIN,
                         NavIcon::Known(c) => c,
                         NavIcon::Folder => g::FOLDER,
+                        NavIcon::File => g::DOC,
                     };
                     self.gfx.glyph(gl, ir, Font::Icon, if is_cur { p.action } else { p.text2 });
                 }
             }
             self.gfx.text(&label, Rect::new(ir.r() + 8.0, rr.y, rr.r() - ir.r() - 12.0, rr.h), if is_cur { Font::UiBold } else { Font::Ui }, p.text, Align::Left);
+            self.gfx.pop_opacity();
             y += row_h;
         }
         self.gfx.unclip();
+        self.scrollbar(crate::scrollbars::Area::Nav, Rect::new(r.x, r.y + 2.0, r.w - 2.0, r.h - 4.0), r.h, content_h, true);
         self.sidebar_rect = r;
     }
 
@@ -840,12 +954,13 @@ impl App {
             let hov = self.hovering(&Hit::VScroll(pane)) || matches!(self.press, Some(Press::Scroll { .. }));
             self.gfx.round(Rect::new(track.x + if hov { 0.0 } else { 3.0 }, ty, if hov { 8.0 } else { 4.0 }, th), 4.0, p.muted.alpha(if hov { 0.8 } else { 0.5 }));
             self.hit(track, Hit::VScroll(pane));
-        } else if cw > r.w + 1.0 {
-            let tw = (r.w / cw * r.w).max(28.0);
-            let tx = r.x + (scroll_x / (cw - r.w)) * (r.w - tw);
-            self.gfx.round(Rect::new(tx, r.b() - 6.0, tw, 4.0), 2.0, p.muted.alpha(0.5));
         }
         self.gfx.unclip();
+        if cw > r.w + 1.0 {
+            // Wide Details columns or a horizontal layout: a draggable bar along the bottom.
+            let _ = scroll_x;
+            self.scrollbar(crate::scrollbars::Area::PaneX(pane), Rect::new(r.x + 2.0, r.y, r.w - 14.0, r.h - 1.0), r.w, cw, false);
+        }
         if empty && !loading {
             let msg = match &searching {
                 Some((true, f, _)) => format!("Searching… {f} folders"),
@@ -911,8 +1026,14 @@ impl App {
             let (sel, foc, cut, drop) = self.row_state(key, pos, &it.path);
             let hov = matches!(self.hover, Some(Hit::Pane(pp)) if pp == pane) && rr.contains(self.mouse.0, self.mouse.1);
             let bg = Rect::new(rr.x, rr.y + 1.0, rr.w, rr.h - 2.0);
-            if sel || drop {
-                self.gfx.round(bg, 6.0, if drop { p.action.alpha(0.25) } else { p.selection });
+            let sv = self.tween(&format!("sel:{}", it.path), if sel { 1.0 } else { 0.0 }, 0.12);
+            if drop {
+                self.gfx.round(bg, 6.0, p.action.alpha(0.25));
+            } else if sv > 0.001 {
+                if hov && sv < 1.0 {
+                    self.gfx.round(bg, 6.0, p.hover);
+                }
+                self.gfx.round(bg, 6.0, p.selection.alpha(p.selection.3 * sv));
             } else if hov {
                 self.gfx.round(bg, 6.0, p.hover);
             }
@@ -979,7 +1100,8 @@ impl App {
             }
             self.hit(cell, hit);
             self.gfx.fill(Rect::new(cell.r() - 1.0, cell.y + 9.0, 1.0, cell.h - 18.0), p.border);
-            self.hit(Rect::new(cell.r() - 4.0, cell.y, 8.0, cell.h), Hit::ColResize(pane, *c));
+            let held = matches!(self.press, Some(crate::app::Press::ColResize { pane: pp, col, .. }) if pp == pane && col == *c);
+            self.resize_cue(&format!("col:{pane}:{c:?}"), cell.r(), cell.y + 4.0, cell.h - 8.0, true, Hit::ColResize(pane, *c), held);
             cx += w;
         }
         self.gfx.fill(Rect::new(r.x, r.y + HEADER_H - 1.0, r.w, 1.0), p.border.alpha(0.7));
@@ -1017,8 +1139,14 @@ impl App {
             let (sel, foc, cut, drop) = self.row_state(key, pos, &it.path);
             let hov = matches!(self.hover, Some(Hit::Pane(pp)) if pp == pane) && rr.contains(self.mouse.0, self.mouse.1);
             let cell = rr.inset(3.0, 3.0);
-            if sel || drop {
-                self.gfx.round(cell, 10.0, if drop { p.action.alpha(0.25) } else { p.selection });
+            let sv = self.tween(&format!("sel:{}", it.path), if sel { 1.0 } else { 0.0 }, 0.12);
+            if drop {
+                self.gfx.round(cell, 10.0, p.action.alpha(0.25));
+            } else if sv > 0.001 {
+                if hov && sv < 1.0 {
+                    self.gfx.round(cell, 10.0, p.hover);
+                }
+                self.gfx.round(cell, 10.0, p.selection.alpha(p.selection.3 * sv));
             } else if hov {
                 self.gfx.round(cell, 10.0, p.hover);
             }
@@ -1349,9 +1477,17 @@ impl App {
             return;
         }
         let (text, action, error) = (t.text.clone(), t.action.clone(), t.error);
+        let left = t.until.saturating_duration_since(std::time::Instant::now()).as_secs_f32();
         let p = self.pal;
         let tw = (self.gfx.measure(&text, Font::Ui) + 60.0 + if action.is_some() { 90.0 } else { 0.0 }).min(self.w - 40.0);
-        let r = Rect::new((self.w - tw) / 2.0, self.h - 80.0, tw, 44.0);
+        let shown = self.tween_from(&format!("toast:{text}"), 0.0, 1.0, 0.22);
+        let out = if self.settings.reduce_motion { 1.0 } else { (left / motion(0.25)).min(1.0) };
+        if out < 1.0 {
+            self.animating = true;
+        }
+        let e = shown * out;
+        let r = Rect::new((self.w - tw) / 2.0, self.h - 80.0 + (1.0 - shown) * 24.0, tw, 44.0);
+        self.gfx.push_opacity(e);
         self.gfx.round(Rect::new(r.x + 1.0, r.y + 3.0, r.w, r.h), 12.0, Rgba(0.0, 0.0, 0.0, 0.3));
         self.gfx.round(r, 12.0, if p.dark { p.raised } else { crate::theme::hex(0x252B21) });
         let fg = if p.dark { p.text } else { crate::theme::hex(0xF2F3ED) };
@@ -1364,6 +1500,7 @@ impl App {
             self.hit(ar, Hit::ToastAction);
         }
         self.hit(r, Hit::ToastClose);
+        self.gfx.pop_opacity();
     }
 
     /// Quick Look: a large preview of the focused item over the window. Images draw from a big
@@ -1726,7 +1863,7 @@ impl App {
             return;
         }
         let p = self.pal;
-        let a = if self.settings.reduce_motion { 1.0 } else { ((since - DELAY) / 0.12).min(1.0) };
+        let a = if self.settings.reduce_motion { 1.0 } else { ((since - DELAY) / motion(0.12)).min(1.0) };
         let lines: Vec<String> = text.lines().map(|l| l.to_string()).collect();
         let w = lines.iter().map(|l| self.gfx.measure(l, Font::Small)).fold(0.0f32, f32::max).min(460.0) + 20.0;
         let hgt = if lines.len() > 1 { lines.len() as f32 * 18.0 + 12.0 } else { 26.0 };
@@ -1751,5 +1888,30 @@ impl App {
             self.gfx.text(&text, r, Font::Small, p.text, Align::Center);
         }
         self.gfx.pop_opacity();
+    }
+}
+
+/// Rivet's motion speed: every animation's base duration is scaled by this, so the whole
+/// interface moves at one pace (calm, not sluggish).
+pub const MOTION: f32 = 1.5;
+
+pub fn motion(secs: f32) -> f32 {
+    secs * MOTION
+}
+
+/// A value easing (cubic out) from `from` to `to`.
+pub struct Tween {
+    pub from: f32,
+    pub to: f32,
+    pub start: std::time::Instant,
+    pub secs: f32,
+    pub seen: u64,
+}
+
+impl Tween {
+    pub fn value(&self, now: std::time::Instant) -> f32 {
+        let t = (now.saturating_duration_since(self.start).as_secs_f32() / self.secs.max(0.001)).min(1.0);
+        let e = 1.0 - (1.0 - t).powi(3);
+        self.from + (self.to - self.from) * e
     }
 }

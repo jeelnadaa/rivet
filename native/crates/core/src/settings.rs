@@ -224,8 +224,12 @@ pub struct Settings {
     pub recent_searches: Vec<String>,
     /// Keep temporary folders (*.tmp, ~..., random names) out of the navigation pane.
     pub tidy_tree: bool,
+    /// List files under folders in the navigation pane, not only folders.
+    pub tree_files: bool,
     /// Start Rivet (minimized) when the user signs in.
     pub start_at_login: bool,
+    /// "Always" from Rivet's Open with dialog: extension -> (app name, app id).
+    pub open_with: std::collections::BTreeMap<String, (String, String)>,
 }
 
 impl Default for Settings {
@@ -286,7 +290,9 @@ impl Default for Settings {
             favorites: Vec::new(),
             recent_searches: Vec::new(),
             tidy_tree: true,
+            tree_files: true,
             start_at_login: false,
+            open_with: Default::default(),
         }
     }
 }

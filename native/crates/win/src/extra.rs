@@ -749,3 +749,193 @@ pub fn forget_recent_file(target: &str) {
         }
     }
 }
+
+// ---------- Open with: every app that can open a file ----------
+
+/// One app in Rivet's "Open with" dialog.
+pub struct AppChoice {
+    pub name: String,
+    /// `h:<handler name>` for a registered handler, `exe:<path>` for an installed program.
+    pub id: String,
+    pub icon: Option<crate::icons::Pixels>,
+    /// 0 the Windows default, 1 recommended, 2 other registered apps, 3 installed programs.
+    pub group: u8,
+}
+
+fn icon_at(file: &str, idx: i32) -> Option<crate::icons::Pixels> {
+    if file.is_empty() || file.starts_with('@') {
+        return None;
+    }
+    let fw = wide(file);
+    let mut large = windows::Win32::UI::WindowsAndMessaging::HICON::default();
+    unsafe {
+        let got = ExtractIconExW(PCWSTR(fw.as_ptr()), idx, Some(&mut large), None, 1);
+        if got == 0 || large.is_invalid() {
+            return None;
+        }
+        let px = crate::icons::hicon_pixels(large);
+        let _ = windows::Win32::UI::WindowsAndMessaging::DestroyIcon(large);
+        px
+    }
+}
+
+fn ext_of(path: &str) -> Option<String> {
+    let leaf = path.rsplit('\\').next().unwrap_or(path);
+    leaf.rfind('.').map(|i| leaf[i..].to_string())
+}
+
+fn all_handlers(path: &str) -> Vec<IAssocHandler> {
+    handlers_with(path, ASSOC_FILTER_NONE)
+}
+
+fn handlers_with(path: &str, filter: ASSOC_FILTER) -> Vec<IAssocHandler> {
+    let Some(ext) = ext_of(path) else { return Vec::new() };
+    let w = wide(&ext);
+    let mut out = Vec::new();
+    unsafe {
+        let Ok(en) = SHAssocEnumHandlers(PCWSTR(w.as_ptr()), filter) else { return out };
+        loop {
+            let mut h = [None];
+            let mut n = 0u32;
+            if en.Next(&mut h, Some(&mut n)).is_err() || n == 0 {
+                break;
+            }
+            if let Some(h) = h[0].take() {
+                out.push(h);
+            }
+            if out.len() >= 64 {
+                break;
+            }
+        }
+    }
+    out
+}
+
+/// The name Windows shows for the default app of `path`'s type.
+fn default_app_name(path: &str) -> Option<String> {
+    let ext = ext_of(path)?;
+    let w = wide(&ext);
+    let mut buf = vec![0u16; 512];
+    let mut len = buf.len() as u32;
+    unsafe { AssocQueryStringW(ASSOCF_NONE, ASSOCSTR_FRIENDLYAPPNAME, PCWSTR(w.as_ptr()), PCWSTR::null(), Some(PWSTR(buf.as_mut_ptr())), &mut len) }.ok().ok()?;
+    let s = from_wide(&buf);
+    (!s.is_empty()).then_some(s)
+}
+
+/// Programs from the Start menu (both the user's and all users'), as (name, exe).
+pub fn start_menu_programs() -> Vec<(String, String)> {
+    let mut roots = Vec::new();
+    if let Some(a) = std::env::var_os("APPDATA") {
+        roots.push(std::path::PathBuf::from(a).join(r"Microsoft\Windows\Start Menu\Programs"));
+    }
+    if let Some(a) = std::env::var_os("ProgramData") {
+        roots.push(std::path::PathBuf::from(a).join(r"Microsoft\Windows\Start Menu\Programs"));
+    }
+    let mut out: Vec<(String, String)> = Vec::new();
+    fn walk(d: &std::path::Path, out: &mut Vec<(String, String)>, depth: u32) {
+        let Ok(rd) = std::fs::read_dir(d) else { return };
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                if depth < 3 {
+                    walk(&p, out, depth + 1);
+                }
+                continue;
+            }
+            if !p.extension().map(|x| x.eq_ignore_ascii_case("lnk")).unwrap_or(false) {
+                continue;
+            }
+            let name = p.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+            let l = name.to_lowercase();
+            if ["uninstall", "readme", "help", "documentation", "website", "release notes", "license"].iter().any(|w| l.contains(w)) {
+                continue;
+            }
+            if let Some(t) = crate::shell::resolve_shortcut(&p.to_string_lossy()) {
+                if t.to_lowercase().ends_with(".exe") && std::path::Path::new(&t).exists() && !out.iter().any(|o| o.1.eq_ignore_ascii_case(&t)) {
+                    out.push((name, t));
+                }
+            }
+        }
+    }
+    for r in roots {
+        walk(&r, &mut out, 0);
+    }
+    out.sort_by_key(|a| a.0.to_lowercase());
+    out
+}
+
+/// Everything that can open `path`: the default app first, then recommended and other
+/// registered apps, then every program in the Start menu (for "it isn't listed").
+pub fn apps_for(path: &str) -> Vec<AppChoice> {
+    let default = default_app_name(path);
+    let mut out: Vec<AppChoice> = Vec::new();
+    let mut exes: Vec<String> = Vec::new();
+    for h in all_handlers(path) {
+        unsafe {
+            let Ok(n) = h.GetName() else { continue };
+            let id_name = crate::take_pwstr(n);
+            let Ok(ui) = h.GetUIName() else { continue };
+            let name = crate::take_pwstr(ui);
+            if name.is_empty() || out.iter().any(|o| o.name == name) {
+                continue;
+            }
+            let mut loc = PWSTR::null();
+            let mut idx = 0i32;
+            let icon = if h.GetIconLocation(&mut loc, &mut idx).is_ok() { icon_at(&crate::take_pwstr(loc), idx) } else { None };
+            let group = if default.as_deref() == Some(name.as_str()) && !out.iter().any(|o| o.group == 0) {
+                0
+            } else if h.IsRecommended().is_ok() {
+                1
+            } else {
+                2
+            };
+            exes.push(id_name.to_lowercase());
+            out.push(AppChoice { name, id: format!("h:{id_name}"), icon, group });
+        }
+    }
+    for (name, exe, icon) in installed_programs() {
+        if exes.contains(&exe.to_lowercase()) || out.iter().any(|o| o.name.eq_ignore_ascii_case(name)) {
+            continue;
+        }
+        out.push(AppChoice { name: name.clone(), id: format!("exe:{exe}"), icon: icon.clone(), group: 3 });
+    }
+    out.sort_by_key(|a| a.group);
+    out
+}
+
+/// Open `path` with an app from `apps_for` (by its id).
+pub fn open_with_choice(hwnd: HWND, path: &str, id: &str) -> Result<(), String> {
+    if let Some(exe) = id.strip_prefix("exe:") {
+        let dir = std::path::Path::new(path).parent().map(|p| p.to_string_lossy().to_string());
+        return crate::shell::run(hwnd, exe, Some(&format!("\"{path}\"")), dir.as_deref()).map_err(|e| e.message());
+    }
+    let want = id.strip_prefix("h:").unwrap_or(id);
+    let w = wide(path);
+    for h in all_handlers(path) {
+        unsafe {
+            let name = h.GetName().map(|n| crate::take_pwstr(n)).unwrap_or_default();
+            if name.eq_ignore_ascii_case(want) {
+                let item: IShellItem = SHCreateItemFromParsingName(PCWSTR(w.as_ptr()), None).map_err(|e| e.message())?;
+                let data: IDataObject = item.BindToHandler(None, &BHID_DataObject).map_err(|e| e.message())?;
+                return h.Invoke(&data).map_err(|e| e.message());
+            }
+        }
+    }
+    Err("That app can no longer open this file.".into())
+}
+
+static INSTALLED: OnceLock<Vec<(String, String, Option<crate::icons::Pixels>)>> = OnceLock::new();
+
+/// Start menu programs with their icons, read once (Rivet warms this at startup).
+pub fn installed_programs() -> &'static [(String, String, Option<crate::icons::Pixels>)] {
+    INSTALLED.get_or_init(|| start_menu_programs().into_iter().map(|(n, e)| {
+        let i = icon_at(&e, 0);
+        (n, e, i)
+    }).collect())
+}
+
+/// An exe's first icon (32 px).
+pub fn exe_icon(exe: &str) -> Option<crate::icons::Pixels> {
+    icon_at(exe, 0)
+}
+

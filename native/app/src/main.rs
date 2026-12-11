@@ -21,6 +21,9 @@ mod uia;
 mod updater;
 mod explorer;
 mod download;
+mod openwith;
+mod shellmenu;
+mod scrollbars;
 mod view;
 mod worker;
 
@@ -148,19 +151,16 @@ fn run_modals(hwnd: HWND) {
                     nodes.push(rivet_win::menu::Node { separator: true, ..Default::default() });
                 }
                 nodes.push(popup::more_node());
-                let token = with_app(|a| {
+                // The Shell part is built on its own thread; the window keeps drawing meanwhile.
+                with_app(|a| {
                     a.open_popup(pt, nodes, popup::Then::Shell(None, then));
-                    a.popup.as_ref().map(|p| p.opened)
-                })
-                .flatten();
-                if let Some(token) = token {
-                    unsafe {
-                        let _ = windows::Win32::Graphics::Gdi::UpdateWindow(hwnd);
+                    if let Some(opened) = a.popup.as_ref().map(|p| p.opened) {
+                        let token = a.next_token;
+                        a.next_token += 1;
+                        a.shell_menu = Some((token, opened));
+                        shellmenu::build(token, hwnd, paths, folder, extended);
                     }
-                    let apps = if paths.len() == 1 && !rivet_win::fs::is_dir(&paths[0]) { rivet_win::shell::assoc_apps(&paths[0]) } else { Vec::new() };
-                    let (prep, extras) = rivet_win::menu::shell_extras(hwnd, &paths, folder.as_deref(), extended);
-                    with_app(|a| a.attach_shell(token, prep, extras, apps));
-                }
+                });
             }
             Modal::Drag { paths } => {
                 let _ = rivet_win::dnd::drag_files(&paths);

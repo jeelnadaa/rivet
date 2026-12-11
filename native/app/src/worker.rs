@@ -32,6 +32,12 @@ pub enum Msg {
     Git { path: String, root: Option<String>, status: Option<rivet_core::git::Status> },
     RuleHit { rule: usize, path: String },
     Listed { token: u64, result: Result<Vec<Item>, String> },
+    /// The Shell part of a context menu, built on the shell-menu thread.
+    ShellReady { token: u64, extras: Vec<rivet_win::menu::Node>, apps: Vec<rivet_win::shell::AssocApp> },
+    /// The shell-menu thread ran (or declined) the chosen command.
+    ShellChosen { token: u64, choice: rivet_win::menu::Choice },
+    /// Apps for the Open with dialog.
+    Apps { token: u64, apps: Vec<rivet_win::extra::AppChoice> },
     /// A watched folder, listed again after a change.
     Relisted { token: u64, items: Vec<Item> },
     Icon { key: IconKey, px: Option<Pixels> },
@@ -42,7 +48,7 @@ pub enum Msg {
     Drives(Vec<rivet_win::fs::Drive>),
     Preview { path: String, text: Option<String> },
     Update(crate::updater::Event),
-    TreeChildren { path: String, children: Vec<(String, String)> },
+    TreeChildren { path: String, children: Vec<(String, String, bool)> },
     StorageProgress { token: u64, files: u64, bytes: u64, current: String },
     StorageDone { token: u64, root: Box<rivet_win::analyze::Node> },
     DupProgress { token: u64, current: String },

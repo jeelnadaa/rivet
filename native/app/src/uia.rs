@@ -91,6 +91,7 @@ fn is_control(h: &Hit) -> bool {
             | Hit::Pane(_)
             | Hit::ColResize(..)
             | Hit::VScroll(_)
+            | Hit::ScrollBar(_)
             | Hit::Group(..)
             | Hit::Overlay
             | Hit::Checkbox(..)

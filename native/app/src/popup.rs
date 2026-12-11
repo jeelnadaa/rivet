@@ -2,10 +2,10 @@
 //! in the window with the app's look, including the Shell's entries (Open with, Send to,
 //! 7-Zip, WinRAR, Defender, ...), which are read from the Shell menu and run through it.
 
-use crate::app::{App, Hit, Modal};
+use crate::app::{App, Hit};
 use crate::gfx::{Align, Font, Rect};
 use crate::theme::Rgba;
-use rivet_win::menu::{Choice, Node, Prepared};
+use rivet_win::menu::{Choice, Node};
 use std::collections::HashMap;
 use std::time::Instant;
 use windows::Win32::Foundation::POINT;
@@ -13,8 +13,9 @@ use windows::Win32::Graphics::Direct2D::ID2D1Bitmap;
 
 pub enum Then {
     Own(Box<dyn FnOnce(&mut App, u32)>),
-    /// The Shell part arrives a moment after the menu opens (see `attach_shell`).
-    Shell(Option<Prepared>, Box<dyn FnOnce(&mut App, Choice)>),
+    /// The Shell part arrives a moment after the menu opens (see `attach_shell`); it lives on
+    /// the shell-menu thread under this token.
+    Shell(Option<u64>, Box<dyn FnOnce(&mut App, Choice)>),
 }
 
 pub struct Popup {
@@ -228,18 +229,13 @@ impl App {
         let screen = p.screen;
         match p.then.take() {
             Some(Then::Own(f)) => f(self, n.id),
-            Some(Then::Shell(prep, f)) if n.id < rivet_win::menu::SHELL_FIRST => {
-                drop(prep);
+            Some(Then::Shell(_, f)) if n.id < rivet_win::menu::SHELL_FIRST => {
                 f(self, Choice::Own(n.id));
             }
-            Some(Then::Shell(Some(prep), f)) => {
-                // A handler may show its own window: run it outside the App borrow.
-                let id = n.id;
-                self.modals.push(Modal::Run(Box::new(move |hwnd| {
-                    let c = prep.choose(hwnd, id, screen);
-                    drop(prep);
-                    crate::with_app(|a| f(a, c));
-                })));
+            Some(Then::Shell(Some(token), f)) => {
+                // The shell-menu thread runs it; the answer comes back as Msg::ShellChosen.
+                self.shell_then = Some((token, f));
+                crate::shellmenu::choose(token, self.hwnd, n.id, screen);
             }
             Some(Then::Shell(None, f)) => f(self, Choice::None),
             None => {}
@@ -248,7 +244,7 @@ impl App {
     }
 
     /// Fill "More options" with what installed handlers add, once the Shell has built it.
-    pub fn attach_shell(&mut self, token: Instant, prep: Prepared, extras: Vec<Node>, apps: Vec<rivet_win::shell::AssocApp>) {
+    pub fn attach_shell(&mut self, token: Instant, menu_token: u64, extras: Vec<Node>, apps: Vec<rivet_win::shell::AssocApp>) {
         let Some(p) = self.popup.as_mut() else { return };
         if p.opened != token {
             return; // that menu is gone
@@ -288,7 +284,7 @@ impl App {
         }
         p.bitmaps.clear();
         if let Some(Then::Shell(slot, _)) = p.then.as_mut() {
-            *slot = Some(prep);
+            *slot = Some(menu_token);
         }
         self.invalidate();
     }
@@ -409,7 +405,7 @@ impl App {
     pub fn paint_popup(&mut self) {
         let Some(p) = self.popup.as_ref() else { return };
         let pal = self.pal;
-        let t = (p.opened.elapsed().as_secs_f32() * 1000.0 / ANIM_MS).min(1.0);
+        let t = (p.opened.elapsed().as_secs_f32() * 1000.0 / crate::paint::motion(ANIM_MS)).min(1.0);
         let ease = if self.settings.reduce_motion { 1.0 } else { 1.0 - (1.0 - t).powi(3) };
         if ease < 1.0 {
             self.animating = true;

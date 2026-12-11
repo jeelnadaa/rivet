@@ -88,6 +88,7 @@ impl App {
                 row("Item check boxes", "Select items with check boxes.", Ctl::Toggle(s.show_checkboxes)),
                 row("Expand navigation pane to the open folder", "Keep the open folder visible in the sidebar.", Ctl::Toggle(s.expand_to_current)),
                 row("Hide temporary folders in the navigation pane", "Leave out *.tmp, ~ and randomly named folders that apps leave behind.", Ctl::Toggle(s.tidy_tree)),
+                row("Show files in the navigation pane", "Expanded folders list their files under their subfolders. Off: folders only.", Ctl::Toggle(s.tree_files)),
             ],
             2 => vec![
                 row("Show hidden items", "Files and folders marked hidden.", Ctl::Toggle(s.show_hidden)),
@@ -274,8 +275,8 @@ impl App {
         let Some(pg) = self.page.as_ref() else { return };
         let p = self.pal;
         let (section, scroll) = (pg.section, pg.scroll);
-        let t_open = (pg.opened.elapsed().as_secs_f32() / 0.18).min(1.0);
-        let t_sec = (pg.switched.elapsed().as_secs_f32() / 0.16).min(1.0);
+        let t_open = (pg.opened.elapsed().as_secs_f32() / crate::paint::motion(0.18)).min(1.0);
+        let t_sec = (pg.switched.elapsed().as_secs_f32() / crate::paint::motion(0.16)).min(1.0);
         let rm = self.settings.reduce_motion;
         let ease = |t: f32| if rm { 1.0 } else { 1.0 - (1.0 - t).powi(3) };
         let (eo, es) = (ease(t_open), ease(t_sec));
@@ -331,13 +332,15 @@ impl App {
             self.gfx.text(&r.desc, Rect::new(card.x + 18.0, card.y + 34.0, card.w - 170.0, 20.0), Font::Small, p.muted, Align::Left);
             match &r.ctl {
                 Ctl::Toggle(on) => {
+                    // The knob slides and grows; the track fills with colour.
                     let sw = Rect::new(card.r() - 64.0, card.y + (h - 24.0) / 2.0, 44.0, 24.0);
-                    self.gfx.round(sw, 12.0, if *on { p.action } else { p.raised });
-                    if !*on {
-                        self.gfx.round_stroke(sw, 12.0, p.muted, 1.0);
-                    }
-                    let kx = if *on { sw.r() - 21.0 } else { sw.x + 3.0 };
-                    self.gfx.circle(kx + 9.0, sw.y + 12.0, if *on { 8.0 } else { 6.0 }, if *on { p.on_action } else { p.muted });
+                    let v = self.tween(&format!("sw:{}", r.label), if *on { 1.0 } else { 0.0 }, 0.16);
+                    self.gfx.round(sw, 12.0, p.raised);
+                    self.gfx.round_stroke(sw, 12.0, p.muted.alpha(1.0 - v), 1.0);
+                    self.gfx.round(sw, 12.0, p.action.alpha(v));
+                    let kx = sw.x + 3.0 + (sw.w - 24.0) * v;
+                    let knob = crate::theme::Rgba(p.muted.0 + (p.on_action.0 - p.muted.0) * v, p.muted.1 + (p.on_action.1 - p.muted.1) * v, p.muted.2 + (p.on_action.2 - p.muted.2) * v, 1.0);
+                    self.gfx.circle(kx + 9.0, sw.y + 12.0, 6.0 + 2.0 * v, knob);
                 }
                 Ctl::Button(text) => {
                     let bw = (self.gfx.measure(text, Font::UiBold) + 32.0).max(90.0);
@@ -370,6 +373,7 @@ impl App {
         if let Some(pg) = self.page.as_mut() {
             pg.scroll = pg.scroll.min((total - content.h).max(0.0));
         }
+        self.scrollbar(crate::scrollbars::Area::Page, Rect::new(content.x, content.y, content.w + 16.0, content.h), content.h, total, true);
         let _ = Rgba(0.0, 0.0, 0.0, 0.0);
     }
 

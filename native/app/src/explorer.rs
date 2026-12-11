@@ -872,8 +872,29 @@ fn extra_tree_text(root: &str, filter: rivet_win::fs::Filter) -> (String, usize)
 
 /// Load the New menu's document types in the background at startup (the registry scan takes
 /// a moment).
+/// Build one file menu and one folder menu in the background, so the installed shell
+/// extensions (7-Zip, WinRAR, Git, ...) are loaded before the first right-click instead of
+/// during it (about 0.5 s the first time, 0.1 s after).
+pub fn warm_context_menus(hwnd: isize) {
+    worker::spawn("rivet-warm-menus", move || {
+        std::thread::sleep(std::time::Duration::from_millis(800));
+        let dir = std::env::temp_dir().join("rivet-warm");
+        let _ = std::fs::create_dir_all(&dir);
+        let file = dir.join("warm.txt");
+        let _ = std::fs::write(&file, b"");
+        let (d, f) = (dir.to_string_lossy().to_string(), file.to_string_lossy().to_string());
+        let h = windows::Win32::Foundation::HWND(hwnd as *mut _);
+        // Token 0 never matches an open menu, so these results are dropped.
+        crate::shellmenu::build(0, h, vec![f], Some(d.clone()), false);
+        crate::shellmenu::build(0, h, vec![d.clone()], Some(d.clone()), false);
+        crate::shellmenu::build(0, h, Vec::new(), Some(d), false);
+    });
+}
+
 pub fn prefetch() {
     worker::spawn("rivet-shellnew", || {
         let _ = extra::shellnew_types();
+        // The Open with dialog's installed programs.
+        let _ = extra::installed_programs();
     });
 }

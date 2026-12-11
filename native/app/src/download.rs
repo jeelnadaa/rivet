@@ -160,7 +160,7 @@ impl App {
     pub fn paint_download(&mut self) {
         let Some(d) = self.dl.as_ref() else { return };
         let p = self.pal;
-        let t = (d.opened.elapsed().as_secs_f32() / 0.16).min(1.0);
+        let t = (d.opened.elapsed().as_secs_f32() / crate::paint::motion(0.16)).min(1.0);
         let e = if self.settings.reduce_motion { 1.0 } else { 1.0 - (1.0 - t).powi(3) };
         if e < 1.0 || d.probing {
             self.animating = true;

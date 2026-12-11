@@ -439,7 +439,9 @@ impl App {
         let paths = if on_item { self.selected_paths() } else { Vec::new() };
         let virtual_page = self.view().map(|v| v.virtual_page).unwrap_or(true);
         if on_item && !paths.is_empty() {
+            let t = std::time::Instant::now();
             let own = self.own_item_entries(&paths);
+            crate::app::perf("menu: own entries", t);
             self.modals.push(Modal::ShellMenu { pt, paths, folder: Some(path), own, extended: shift, then: Box::new(|app, c| app.handle_shell_choice(c)) });
         } else if !virtual_page && Self::is_fs_path(&path) {
             let own = self.own_background_entries();
@@ -697,6 +699,11 @@ impl App {
             "Show file name extensions" => self.exec(Cmd::ToggleExtensions),
             "Show protected operating system files" => self.exec(Cmd::ToggleProtected),
             "Item check boxes" => self.settings.show_checkboxes ^= true,
+            "Show files in the navigation pane" => {
+                self.settings.tree_files ^= true;
+                self.nav_children.clear();
+                self.rebuild_nav();
+            }
             "Hide temporary folders in the navigation pane" => {
                 self.settings.tidy_tree ^= true;
                 self.nav_children.clear();
