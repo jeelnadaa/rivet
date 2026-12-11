@@ -53,6 +53,12 @@ pub enum Hit {
     PropsDone,
     PropsToggle(u8),
     PropsButton(u8),
+    DlDest(usize),
+    DlExtract,
+    DlStart,
+    DlCancel,
+    DlPanel,
+    DlBackdrop,
     PropsCopy(String),
     MenuItem(usize, usize),
     MenuPanel,
@@ -189,6 +195,8 @@ pub enum OverlayKind {
     AddRule,
     /// Two-pane compare and sync.
     Compare,
+    MapDrive,
+    DriveLabel,
 }
 
 pub struct Overlay {
@@ -335,6 +343,11 @@ pub struct App {
     pub quick_text: Option<(String, Option<String>)>,
     pub storage: Option<crate::tools::Storage>,
     pub dups: Option<crate::tools::Dups>,
+    /// The last pop-up description worked out on a worker (path, text), and the one asked for.
+    pub tip: Option<(String, String)>,
+    pub tip_pending: Option<String>,
+    /// The download dialog, while open.
+    pub dl: Option<crate::download::Dl>,
 }
 
 /// Group heading for an item (virtual pages such as This PC group by their Shell type).
@@ -349,6 +362,9 @@ pub fn settings_path() -> PathBuf {
     let base = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
     base.join("Rivet").join("settings.json")
 }
+
+/// The Linux node: WSL distributions are shares on this server.
+pub const WSL: &str = r"\\wsl.localhost";
 
 pub fn vk(path: &str) -> String {
     path.trim_end_matches('\\').to_lowercase()
@@ -465,6 +481,9 @@ impl App {
             quick_text: None,
             storage: None,
             dups: None,
+            tip: None,
+            tip_pending: None,
+            dl: None,
         };
         app.nav_expanded.insert(THIS_PC.to_string());
         app.refresh_drives();
@@ -474,6 +493,8 @@ impl App {
             app.open_view(k, &p);
         }
         app.rebuild_nav();
+        crate::explorer::prefetch();
+        app.update_jump_list();
         // Daily background update check (no identifiers sent; see rivet-update).
         let now = rivet_win::now_filetime();
         if app.settings.auto_update && now.saturating_sub(app.settings.last_update_check) > 864_000_000_000 {
@@ -539,6 +560,7 @@ impl App {
             let _ = std::fs::rename(&tmp, &self.settings_path);
         }
         self.settings_dirty = false;
+        self.update_jump_list();
     }
 
     pub fn filter(&self) -> rivet_win::fs::Filter {
@@ -588,6 +610,12 @@ impl App {
         } else {
             0
         }
+    }
+
+    /// Drives to show: Folder Options can hide empty card readers and DVD drives.
+    pub fn visible_drives(&self) -> Vec<rivet_win::fs::Drive> {
+        use rivet_win::fs::DriveKind::*;
+        self.drives.iter().filter(|d| !(self.settings.hide_empty_drives && !d.ready && matches!(d.kind, Removable | Optical))).cloned().collect()
     }
 
     pub fn refresh_drives(&mut self) {
@@ -702,34 +730,39 @@ impl App {
         self.after_location_change();
     }
 
+    /// Expand the tree down to the open folder (Ctrl+Shift+E, or after each move when set).
+    pub fn expand_nav_to_current(&mut self) {
+        let p = self.cur_path();
+        if Self::is_fs_path(&p) {
+            let mut child = p.clone();
+            let mut cur = names::parent(&p);
+            while let Some(c) = cur {
+                self.nav_expanded.insert(vk(&c));
+                // A cached child list without the next step (a hidden folder, or one made
+                // since) is listed again.
+                if let Some(kids) = self.nav_children.get(&vk(&c)) {
+                    if !kids.iter().any(|k| k.0.eq_ignore_ascii_case(&child)) {
+                        self.nav_children.remove(&vk(&c));
+                    }
+                }
+                child = c.clone();
+                cur = names::parent(&c);
+            }
+            // Drive roots live under This PC unless the folder sits under a pinned folder.
+            let pinned = self.settings.pins.iter().any(|pin| names::is_within(&p, &pin.path));
+            if !pinned {
+                self.nav_expanded.insert(THIS_PC.to_string());
+            }
+            self.nav_reveal = true;
+        }
+    }
+
     pub(crate) fn after_location_change(&mut self) {
         self.loc_since = std::time::Instant::now();
         self.request_git();
         self.set_search_text("");
         if self.settings.expand_to_current {
-            let p = self.cur_path();
-            if Self::is_fs_path(&p) {
-                let mut child = p.clone();
-                let mut cur = names::parent(&p);
-                while let Some(c) = cur {
-                    self.nav_expanded.insert(vk(&c));
-                    // A cached child list without the next step (a hidden folder, or one made
-                    // since) is listed again.
-                    if let Some(kids) = self.nav_children.get(&vk(&c)) {
-                        if !kids.iter().any(|k| k.0.eq_ignore_ascii_case(&child)) {
-                            self.nav_children.remove(&vk(&c));
-                        }
-                    }
-                    child = c.clone();
-                    cur = names::parent(&c);
-                }
-                // Drive roots live under This PC unless the folder sits under a pinned folder.
-                let pinned = self.settings.pins.iter().any(|pin| names::is_within(&p, &pin.path));
-                if !pinned {
-                    self.nav_expanded.insert(THIS_PC.to_string());
-                }
-                self.nav_reveal = true;
-            }
+            self.expand_nav_to_current();
         }
         self.rebuild_nav();
         self.update_title();
@@ -738,7 +771,9 @@ impl App {
     }
 
     pub fn update_title(&self) {
-        let t = format!("{} - Rivet", self.label_for(&self.cur_path()));
+        let cur = self.cur_path();
+        let name = if self.settings.title_full_path && Self::is_fs_path(&cur) { cur.clone() } else { self.label_for(&cur) };
+        let t = format!("{name} - Rivet");
         let w = rivet_win::wide(&t);
         unsafe {
             let _ = windows::Win32::UI::WindowsAndMessaging::SetWindowTextW(self.hwnd, rivet_win::pcwstr(&w));
@@ -824,6 +859,12 @@ impl App {
             }
             Item::new(self.label_for(p), p.to_string(), ItemKind::Folder)
         };
+        for f in &self.settings.favorites {
+            if let Some(mut it) = rivet_win::fs::stat(f) {
+                it.origin = names::parent(f).map(|p| self.label_for(&p));
+                out.push(sec(it, "Favorites"));
+            }
+        }
         for p in &self.settings.pins {
             let mut i = Item::new(if p.label.is_empty() { names::leaf(&p.path).to_string() } else { p.label.clone() }, p.path.clone(), ItemKind::Folder);
             i.attributes = 0x10;
@@ -867,9 +908,9 @@ impl App {
             }
             out.push(i);
         }
-        for d in &self.drives {
+        for d in &self.visible_drives() {
             let mut i = d.to_item();
-            i.type_name = Some("Devices and drives".into());
+            i.type_name = Some(if d.kind == rivet_win::fs::DriveKind::Network { "Network locations".into() } else { "Devices and drives".into() });
             out.push(i);
         }
         out
@@ -897,7 +938,8 @@ impl App {
         }
         let fast = Self::is_fs_path(&path) && !path.starts_with("\\\\") && self.drives.iter().any(|d| path.to_lowercase().starts_with(&d.root.to_lowercase()) && d.kind == rivet_win::fs::DriveKind::Fixed) && !path.to_lowercase().contains(".zip\\") && !path.to_lowercase().ends_with(".zip");
         let list = move || -> Result<Vec<Item>, String> {
-            let r = if App::is_fs_path(&path) && !path.to_lowercase().ends_with(".zip") && !path.to_lowercase().contains(".zip\\") {
+            let bare_server = path.starts_with(r"\\") && !path.trim_start_matches('\\').trim_end_matches('\\').contains('\\');
+            let r = if App::is_fs_path(&path) && !bare_server && !path.to_lowercase().ends_with(".zip") && !path.to_lowercase().contains(".zip\\") {
                 rivet_win::fs::list(&path, filter).map_err(|e| e.message())
             } else {
                 shell::list_namespace(&path).map_err(|e| e.message())
@@ -1047,6 +1089,12 @@ impl App {
             self.invalidate();
             return;
         }
+        let newest = self.settings.recent_searches.first().map(|s| s.to_lowercase()).unwrap_or_default();
+        if !newest.is_empty() && (q.to_lowercase().starts_with(&newest) || newest.starts_with(&q.to_lowercase())) {
+            self.settings.recent_searches.remove(0);
+        }
+        self.remember_search(&q);
+        let Some(v) = self.views.get_mut(&key) else { return };
         if !Self::is_fs_path(&v.path) {
             // Virtual pages filter in place.
             v.filter = q.clone();
@@ -1212,6 +1260,7 @@ impl App {
             (None, n) => Err(format!("{n} failed: {}", o.failed[0].1)),
         });
         let (kind, record, cut_paste) = (j.kind.clone(), j.record, j.cut_paste);
+        let j_sources = j.sources.clone();
         let completed: Vec<(String, String)> = o.completed.clone();
         if record && !completed.is_empty() {
             let op = match &kind {
@@ -1245,6 +1294,20 @@ impl App {
             self.toast(e.clone(), true);
         } else if !o.failed.is_empty() {
             self.toast(format!("{} couldn't be processed: {}", rivet_core::format::items(o.failed.len()), o.failed[0].1), true);
+        }
+        // "File in use": say which app has it open (Restart Manager), as Explorer does.
+        let in_use: Vec<String> = o.failed.iter().filter(|f| crate::explorer::is_in_use_error(&f.1)).map(|f| f.0.clone()).collect();
+        let whole = o.error.as_deref().map(crate::explorer::is_in_use_error).unwrap_or(false);
+        if !in_use.is_empty() || whole {
+            let paths = if in_use.is_empty() { j_sources.clone() } else { in_use };
+            worker::spawn("rivet-inuse", move || {
+                let apps = rivet_win::extra::apps_using(&paths);
+                if let Some(a) = apps.first() {
+                    let what = if paths.len() == 1 { format!("'{}'", names::leaf(&paths[0])) } else { "These files".to_string() };
+                    let more = if apps.len() > 1 { format!(" (and {} more)", apps.len() - 1) } else { String::new() };
+                    post(Msg::Done { text: format!("{what} is open in {a}{more}. Close it and try again."), error: true, refresh: Vec::new() });
+                }
+            });
         }
         // Select what was created (rename target, pasted items).
         if let Some(first) = completed.first().map(|c| c.1.clone()).filter(|s| !s.is_empty()) {
@@ -1513,7 +1576,7 @@ impl App {
         }
     }
 
-    fn select_and_rename(&mut self, path: String) {
+    pub(crate) fn select_and_rename(&mut self, path: String) {
         let key = self.key();
         if let Some(v) = self.views.get_mut(&key) {
             v.pending_select = Some(path);
@@ -1737,6 +1800,11 @@ impl App {
     pub fn rebuild_nav(&mut self) {
         let mut out = Vec::new();
         out.push(NavNode { path: HOME.into(), label: "Home".into(), depth: 0, expandable: false, expanded: false, icon: NavIcon::Home, section: false });
+        // OneDrive sits under Home, as in Explorer.
+        for root in rivet_win::extra::cloud_roots() {
+            let leaf = names::leaf(root).to_string();
+            self.push_tree(&mut out, root, leaf, 0, NavIcon::Known(0xE753));
+        }
         for p in self.settings.pins.clone() {
             let label = if p.label.is_empty() { names::leaf(&p.path).to_string() } else { p.label.clone() };
             let icon = match label.as_str() {
@@ -1754,11 +1822,25 @@ impl App {
         let pc_open = self.nav_expanded.contains(THIS_PC);
         out.push(NavNode { path: THIS_PC.into(), label: "This PC".into(), depth: 0, expandable: true, expanded: pc_open, icon: NavIcon::Pc, section: false });
         if pc_open {
-            for d in self.drives.clone() {
+            for d in self.visible_drives() {
                 self.push_tree(&mut out, &d.root, d.display(), 1, NavIcon::Drive);
             }
         }
+        if self.settings.show_libraries {
+            out.push(NavNode { path: shell::LIBRARIES.into(), label: "Libraries".into(), depth: 0, expandable: false, expanded: false, icon: NavIcon::Known(0xE8F1), section: false });
+        }
         out.push(NavNode { path: shell::NETWORK.into(), label: "Network".into(), depth: 0, expandable: false, expanded: false, icon: NavIcon::Network, section: false });
+        if !rivet_win::extra::wsl_distros().is_empty() {
+            // Linux: the WSL distributions, each a share on \wsl.localhost.
+            let open = self.nav_expanded.contains(&vk(WSL));
+            out.push(NavNode { path: WSL.into(), label: "Linux".into(), depth: 0, expandable: true, expanded: open, icon: NavIcon::Known(0xE756), section: false });
+            if open {
+                for d in rivet_win::extra::wsl_distros() {
+                    let p = format!(r"{WSL}\{d}");
+                    self.push_tree(&mut out, &p, d.clone(), 1, NavIcon::Folder);
+                }
+            }
+        }
         out.push(NavNode { path: RECYCLE_BIN.into(), label: "Recycle Bin".into(), depth: 0, expandable: false, expanded: false, icon: NavIcon::Bin, section: false });
         self.nav_nodes = out;
         if self.nav_reveal {
@@ -1798,13 +1880,14 @@ impl App {
         let filter = self.filter();
         // Hidden folders on the way to the open folder stay in the tree so it can be revealed.
         let open = format!("{}\\", self.cur_path().to_lowercase());
+        let tidy = self.settings.tidy_tree;
         worker::spawn("rivet-tree", move || {
             let all = rivet_win::fs::Filter { hidden: true, protected: true };
             let mut kids: Vec<(String, String)> = rivet_win::fs::list(&p, all)
                 .unwrap_or_default()
                 .into_iter()
                 .filter(|i| i.kind == ItemKind::Folder)
-                .filter(|i| filter.allows(i.attributes) || open.starts_with(&format!("{}\\", i.path.to_lowercase())))
+                .filter(|i| (filter.allows(i.attributes) && !(tidy && names::is_temp_name(&i.name))) || open.starts_with(&format!("{}\\", i.path.to_lowercase())))
                 .map(|i| (i.path, i.name))
                 .collect();
             kids.sort_by(|a, b| rivet_core::sort::natural_cmp(&a.1, &b.1));
@@ -1830,7 +1913,7 @@ impl App {
             EditKind::Address => {
                 let t = crate::edits::get_text(self.edits.address);
                 crate::edits::hide(self.edits.address);
-                if commit {
+                if commit && !self.run_address(&t) {
                     if let Some(p) = self.resolve_input(&t) {
                         self.navigate(&p);
                     }
@@ -2208,6 +2291,15 @@ impl App {
             FindDuplicates => self.open_duplicates(),
             CompareFolders => self.start_compare(),
             ToggleTerminal => self.toggle_terminal(),
+            ExpandToCurrent => {
+                self.settings.show_nav_pane = true;
+                self.expand_nav_to_current();
+                self.rebuild_nav();
+                self.focus_nav = true;
+                if let Some(i) = self.nav_nodes.iter().position(|n| !n.section && n.path.eq_ignore_ascii_case(&self.cur_path())) {
+                    self.nav_focus = i;
+                }
+            }
             EditTags => self.edit_labels(OverlayKind::EditTags),
             EditNote => self.edit_labels(OverlayKind::EditNote),
             Rules => {

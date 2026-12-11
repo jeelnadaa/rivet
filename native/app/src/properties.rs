@@ -26,6 +26,12 @@ pub struct Props {
     drive: Option<rivet_win::fs::Drive>,
     opened: Instant,
     cancel: Arc<AtomicBool>,
+    /// Space taken on the drive (whole clusters, compression counted), once worked out.
+    on_disk: Option<u64>,
+    /// A shortcut's target.
+    target: Option<String>,
+    /// Downloaded from the internet (Mark of the Web), so Windows may block it.
+    blocked: bool,
 }
 
 impl Drop for Props {
@@ -76,7 +82,19 @@ impl App {
                 post(Msg::PropsSize { token, size: t, done: true });
             });
         }
-        self.props = Some(Props { paths, items, token, size, sizing, drive, opened: Instant::now(), cancel });
+        if drive.is_none() {
+            let (c, ps) = (cancel.clone(), paths.clone());
+            worker::spawn("rivet-props-disk", move || {
+                let n = rivet_win::extra::size_on_disk(&ps, &c);
+                if !c.load(Ordering::Relaxed) {
+                    post(Msg::PropsDisk { token, bytes: n });
+                }
+            });
+        }
+        let one_file = paths.len() == 1 && !items[0].is_container();
+        let target = (one_file && items[0].extension() == "lnk").then(|| rivet_win::shell::resolve_shortcut(&paths[0])).flatten();
+        let blocked = one_file && rivet_win::extra::is_blocked(&paths[0]);
+        self.props = Some(Props { paths, items, token, size, sizing, drive, opened: Instant::now(), cancel, on_disk: None, target, blocked });
         self.invalidate();
     }
 
@@ -88,6 +106,15 @@ impl App {
                 let picked = if p.items.len() > 1 { p.items.iter().filter(|i| i.is_container()).count() as u64 } else { 0 };
                 p.size = (size.0 + files_only.0, size.1 + files_only.1, size.2 + picked);
                 p.sizing = !done;
+                self.invalidate();
+            }
+        }
+    }
+
+    pub fn on_props_disk(&mut self, token: u64, bytes: u64) {
+        if let Some(p) = self.props.as_mut() {
+            if p.token == token {
+                p.on_disk = Some(bytes);
                 self.invalidate();
             }
         }
@@ -133,6 +160,27 @@ impl App {
                     let _ = rivet_win::shell::properties(hwnd, &paths);
                 })));
             }
+            Hit::PropsButton(1) => {
+                let path = self.props.as_ref().map(|p| p.paths[0].clone()).unwrap_or_default();
+                crate::explorer::forget_blocked();
+                if rivet_win::extra::unblock(&path) {
+                    if let Some(p) = self.props.as_mut() {
+                        p.blocked = false;
+                    }
+                    self.toast("Unblocked", false);
+                } else {
+                    self.toast("Couldn't unblock this file. You may need permission.", true);
+                }
+            }
+            Hit::PropsButton(2) => {
+                if let Some(t) = self.props.as_ref().and_then(|p| p.target.clone()) {
+                    self.close_properties();
+                    match names::parent(&t) {
+                        Some(dir) => self.navigate_select(&dir, Some(t)),
+                        None => self.navigate(&t),
+                    }
+                }
+            }
             Hit::PropsCopy(s) => {
                 rivet_win::clip::set_text(self.hwnd, s);
                 self.toast("Copied", false);
@@ -167,6 +215,7 @@ impl App {
         let first = pr.items[0].clone();
         let n = pr.items.len();
         let (size, sizing, drive) = (pr.size, pr.sizing, pr.drive.clone());
+        let (on_disk, target, blocked) = (pr.on_disk, pr.target.clone(), pr.blocked);
         let attrs: Vec<u32> = pr.items.iter().map(|i| i.attributes).collect();
         let any_folder = pr.items.iter().any(|i| i.is_container());
 
@@ -194,9 +243,16 @@ impl App {
         } else {
             let s = if sizing { format!("{}\u{2026} counting", format::size_short(size.0)) } else { format::size_long(size.0) };
             rows.push(("Size", s, false));
+            rows.push(("Size on disk", on_disk.map(format::size_long).unwrap_or_else(|| "…".into()), false));
             if any_folder || !one {
                 rows.push(("Contains", format!("{} file(s), {} folder(s)", format::group_digits(size.1), format::group_digits(size.2)), false));
             }
+        }
+        if let Some(t) = &target {
+            rows.push(("Target", t.clone(), true));
+        }
+        if blocked {
+            rows.push(("Security", "Downloaded from the internet; Windows may block it".into(), false));
         }
         if one && drive.is_none() {
             rows.push(("Created", rivet_win::dates::long(first.created), false));
@@ -305,6 +361,22 @@ impl App {
         }
         self.gfx.text(more_label, more, Font::Ui, p.text2, Align::Center);
         self.hit(more, Hit::PropsButton(0));
+        let mut bx = more.r() + 6.0;
+        for (i, label, show) in [(1u8, "Unblock", blocked), (2u8, "Open file location", target.is_some())] {
+            if !show {
+                continue;
+            }
+            let bw = self.gfx.measure(label, Font::Ui) + 28.0;
+            let b = Rect::new(bx, by, bw, 36.0);
+            if b.r() > done.x - 6.0 {
+                break;
+            }
+            let hit = Hit::PropsButton(i);
+            self.gfx.round(b, 9.0, if self.hovering(&hit) { p.hover } else { p.raised });
+            self.gfx.text(label, b, Font::Ui, p.text, Align::Center);
+            self.hit(b, hit);
+            bx = b.r() + 6.0;
+        }
         let _ = y;
         self.gfx.unclip();
         self.gfx.pop_opacity();

@@ -202,6 +202,30 @@ pub struct Settings {
     pub max_parallel_jobs: u32,
     /// Automation rules (see `rules`).
     pub rules: Vec<crate::rules::Rule>,
+    /// Folder Options: always show icons, never thumbnails.
+    pub icons_only: bool,
+    /// Folder Options: the full path in the title bar.
+    pub title_full_path: bool,
+    /// Folder Options: compressed files in blue, encrypted in green.
+    pub color_compressed: bool,
+    /// Folder Options: pop-up descriptions for items.
+    pub infotips: bool,
+    /// Folder Options: folder sizes in those pop-ups.
+    pub folder_tip_size: bool,
+    /// Folder Options: hide drives with no media (card readers, empty DVD drives).
+    pub hide_empty_drives: bool,
+    /// Typing in the list goes to the search box instead of selecting by name.
+    pub type_to_search: bool,
+    /// Libraries in the navigation pane.
+    pub show_libraries: bool,
+    /// Pinned files, shown as Favorites in Home.
+    pub favorites: Vec<String>,
+    /// Recent searches, newest first.
+    pub recent_searches: Vec<String>,
+    /// Keep temporary folders (*.tmp, ~..., random names) out of the navigation pane.
+    pub tidy_tree: bool,
+    /// Start Rivet (minimized) when the user signs in.
+    pub start_at_login: bool,
 }
 
 impl Default for Settings {
@@ -251,6 +275,18 @@ impl Default for Settings {
             touch_mode: false,
             max_parallel_jobs: 2,
             rules: Vec::new(),
+            icons_only: false,
+            title_full_path: false,
+            color_compressed: false,
+            infotips: true,
+            folder_tip_size: true,
+            hide_empty_drives: true,
+            type_to_search: false,
+            show_libraries: false,
+            favorites: Vec::new(),
+            recent_searches: Vec::new(),
+            tidy_tree: true,
+            start_at_login: false,
         }
     }
 }

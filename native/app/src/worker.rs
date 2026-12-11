@@ -20,7 +20,14 @@ pub enum Msg {
     CompareDone { token: u64, diffs: Vec<rivet_core::compare::Diff> },
     TermOutput(Option<Vec<u8>>),
     Alert { title: String, body: String },
+    /// A background action finished: say so, and reload these files' thumbnails.
+    Done { text: String, error: bool, refresh: Vec<String> },
+    /// A folder's pop-up description.
+    Tip { path: String, text: String },
+    Mapped { remote: String, result: Result<char, String> },
     PropsSize { token: u64, size: (u64, u64, u64), done: bool },
+    PropsDisk { token: u64, bytes: u64 },
+    Probed { token: u64, result: Result<(String, Option<u64>, Option<String>), String> },
     Connected { path: String, label: String, ok: bool },
     Git { path: String, root: Option<String>, status: Option<rivet_core::git::Status> },
     RuleHit { rule: usize, path: String },

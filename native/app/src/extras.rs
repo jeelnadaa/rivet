@@ -187,23 +187,20 @@ impl App {
         }
     }
 
-    pub fn start_download(&mut self, url: &str) {
+    /// Download `url` into `dir` (as `name` when given) as a transfer job; downloaded files
+    /// are marked as coming from the internet, as browsers do.
+    pub fn start_download_to(&mut self, url: &str, dir: &str, name: Option<String>, extract: bool) {
         let url = url.trim().to_string();
-        if !(url.starts_with("http://") || url.starts_with("https://")) {
-            self.toast("Enter an address starting with http:// or https://", true);
-            return;
-        }
-        let here = self.cur_path();
-        let dir = if Self::is_fs_path(&here) && self.can_write_here() { here } else { rivet_win::fs::downloads() };
+        let dir = dir.to_string();
         let id = self.next_token;
         self.next_token += 1;
         let progress = Arc::new(Progress::default());
-        let guess = rivet_update::fetch::name_from_url(&url);
+        let guess = name.clone().unwrap_or_else(|| rivet_update::fetch::name_from_url(&url));
         *progress.current.lock().unwrap() = guess.clone();
         self.jobs.push(Job { id, label: format!("Downloading {guess}"), progress: progress.clone(), started: std::time::Instant::now(), finished: None, kind: OpKind::Copy, sources: vec![url.clone()], dest: Some(dir.clone()), cut_paste: false, record: false });
         worker::spawn("rivet-download", move || {
             let p2 = progress.clone();
-            let r = rivet_update::fetch::fetch(&url, std::path::Path::new(&dir), &mut |d, t, name| {
+            let r = rivet_update::fetch::fetch_as(&url, std::path::Path::new(&dir), name.as_deref(), &mut |d, t, name| {
                 // Progress counts in KiB so large files fit.
                 p2.total.store((t / 1024).min(u32::MAX as u64) as u32, Ordering::Relaxed);
                 p2.done.store((d / 1024).min(u32::MAX as u64) as u32, Ordering::Relaxed);
@@ -217,7 +214,24 @@ impl App {
                 }
                 !p2.cancel.load(Ordering::Relaxed)
             });
-            post(Msg::ArchiveDone { id, result: r.map(|p| p.to_string_lossy().into_owned()) });
+            let r = r.map(|p| {
+                let host = url.split("://").nth(1).unwrap_or("").split('/').next().unwrap_or("");
+                let scheme = url.split("://").next().unwrap_or("https");
+                let _ = std::fs::write(format!("{}:Zone.Identifier", p.display()), format!("[ZoneTransfer]\r\nZoneId=3\r\nReferrerUrl={scheme}://{host}/\r\nHostUrl={url}\r\n"));
+                p
+            });
+            let r = match r {
+                Ok(p) if extract => {
+                    let dest = rivet_archive::default_destination(&p);
+                    match rivet_archive::extract(&p, &dest, false, Default::default(), &mut |_, _, _| true) {
+                        Ok(_) => Ok(dest.to_string_lossy().into_owned()),
+                        Err(e) => Err(format!("Downloaded, but couldn't extract: {e}")),
+                    }
+                }
+                Ok(p) => Ok(p.to_string_lossy().into_owned()),
+                Err(e) => Err(e),
+            };
+            post(Msg::ArchiveDone { id, result: r });
         });
         self.jobs_open = true;
         self.invalidate();

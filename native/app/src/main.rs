@@ -19,6 +19,8 @@ mod theme;
 mod tools;
 mod uia;
 mod updater;
+mod explorer;
+mod download;
 mod view;
 mod worker;
 
@@ -672,11 +674,22 @@ fn handle(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
 }
 
 fn main() {
+    // A crash leaves a note next to the settings (a GUI app has no console for the panic text).
+    std::panic::set_hook(Box::new(|info| {
+        let log = app::settings_path().with_file_name("crash.log");
+        let bt = std::backtrace::Backtrace::force_capture();
+        let line = format!("{:?} {info}\n{bt}\n\n", std::time::SystemTime::now());
+        let _ = std::fs::OpenOptions::new().create(true).append(true).open(log).and_then(|mut f| std::io::Write::write_all(&mut f, line.as_bytes()));
+    }));
     let args: Vec<String> = std::env::args().skip(1).collect();
     let updated = args.iter().any(|a| a == "--updated");
     let start = args.iter().find(|a| !a.starts_with("--")).map(|a| {
         let p = a.trim_matches('"').to_string();
-        if p.starts_with("shell:") || p.starts_with("::") { p } else { rivet_win::fs::normalize(&p) }
+        if p.starts_with("shell:") || p.starts_with("::") || p.starts_with("rivet:") {
+            p
+        } else {
+            rivet_win::fs::normalize(&p)
+        }
     });
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -742,10 +755,17 @@ fn main() {
         if updated {
             app.toast(format!("Updated to Rivet {}", updater::VERSION), false);
         }
+        // A browser or script hands a download to Rivet: rivet.exe --download=<url>
+        if let Some(u) = args.iter().find_map(|a| a.strip_prefix("--download=")) {
+            // rivet-download:https://... links arrive with the scheme in front.
+            let u = u.trim_start_matches("rivet-download:").trim_start_matches("//");
+            app.open_download_dialog(u);
+        }
         APP.with(|a| *a.borrow_mut() = Some(app));
         let _ = rivet_win::dnd::register(hwnd, Box::new(DropHost { hwnd }));
         SetTimer(Some(hwnd), TIMER_TICK, 100, None);
-        let _ = ShowWindow(hwnd, if maximize { SW_SHOWMAXIMIZED } else { SW_SHOWNORMAL });
+        let startup = args.iter().any(|a| a == "--startup");
+        let _ = ShowWindow(hwnd, if startup { SW_SHOWMINNOACTIVE } else if maximize { SW_SHOWMAXIMIZED } else { SW_SHOWNORMAL });
         let _ = SetFocus(Some(hwnd));
         // Snap the frame so WM_NCCALCSIZE takes effect immediately.
         let _ = SetWindowPos(hwnd, None, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);

@@ -32,7 +32,9 @@ pub struct Row {
 pub const RULES: usize = 4;
 pub const PLUGINS: usize = 7;
 
-const SECTIONS: [(&str, u32); 9] = [("Appearance", 0xE790), ("Layout", 0xE8A1), ("Files and folders", 0xE8B7), ("Home and search", 0xE721), ("Automation rules", 0xE945), ("Updates", 0xE895), ("Privacy and data", 0xE72E), ("Plugins", 0xEA86), ("About", 0xE946)];
+pub const WINDOWS: usize = 8;
+
+const SECTIONS: [(&str, u32); 10] = [("Appearance", 0xE790), ("Layout", 0xE8A1), ("Files and folders", 0xE8B7), ("Home and search", 0xE721), ("Automation rules", 0xE945), ("Updates", 0xE895), ("Privacy and data", 0xE72E), ("Plugins", 0xEA86), ("Windows", 0xE7F8), ("About", 0xE946)];
 
 fn row(label: &str, desc: &str, ctl: Ctl) -> Row {
     Row { label: label.to_string(), desc: desc.to_string(), ctl }
@@ -85,6 +87,7 @@ impl App {
                 row("Command bar", "New, cut, copy, paste, sort and view buttons.", Ctl::Toggle(s.show_command_bar)),
                 row("Item check boxes", "Select items with check boxes.", Ctl::Toggle(s.show_checkboxes)),
                 row("Expand navigation pane to the open folder", "Keep the open folder visible in the sidebar.", Ctl::Toggle(s.expand_to_current)),
+                row("Hide temporary folders in the navigation pane", "Leave out *.tmp, ~ and randomly named folders that apps leave behind.", Ctl::Toggle(s.tidy_tree)),
             ],
             2 => vec![
                 row("Show hidden items", "Files and folders marked hidden.", Ctl::Toggle(s.show_hidden)),
@@ -92,7 +95,14 @@ impl App {
                 row("Show protected operating system files", "Files Windows needs to start. Changing them can break Windows.", Ctl::Toggle(s.show_protected)),
                 row("Open items with a single click", "Point to select, click to open.", Ctl::Toggle(s.single_click_open)),
                 row("Confirm before moving to the Recycle Bin", "Ask before deleting. Deletes can be undone with Ctrl+Z either way.", Ctl::Toggle(s.confirm_recycle)),
-                row("Open folders and Win+E in Rivet", "Use Rivet instead of File Explorer for folders, drives and Win+E (this user only; turn off to undo).", Ctl::Toggle(self.default_fm)),
+                row("Always show icons, never thumbnails", "Faster in folders full of photos and videos.", Ctl::Toggle(s.icons_only)),
+                row("Display the full path in the title bar", r"C:\Users\you\Documents instead of Documents.", Ctl::Toggle(s.title_full_path)),
+                row("Show compressed or encrypted files in color", "Compressed in blue, encrypted in green.", Ctl::Toggle(s.color_compressed)),
+                row("Show pop-up description for items", "Type, size and dates when the pointer rests on an item.", Ctl::Toggle(s.infotips)),
+                row("Display file size information in folder tips", "Folder pop-ups add up the size of what is inside.", Ctl::Toggle(s.folder_tip_size)),
+                row("Hide empty drives", "Card readers and DVD drives with nothing in them.", Ctl::Toggle(s.hide_empty_drives)),
+                row("Typing in the list goes to the search box", "Instead of selecting the item whose name starts with what you type.", Ctl::Toggle(s.type_to_search)),
+                row("Show libraries in the navigation pane", "Documents, Music, Pictures and Videos libraries.", Ctl::Toggle(s.show_libraries)),
             ],
             3 => vec![
                 row("Open Rivet to", "Where a new window starts.", Ctl::Choice(vec!["Home", "This PC", "Downloads", "Last session"], match s.start {
@@ -149,6 +159,13 @@ impl App {
                 v.push(row("Reload plugins", "Read the plugins folder again after editing.", Ctl::Button("Reload".into())));
                 v
             }
+            WINDOWS => vec![
+                row("Open folders and Win+E in Rivet", "Use Rivet instead of File Explorer for folders, drives and Win+E (this user only; turn off to undo).", Ctl::Toggle(self.default_fm)),
+                row("Start Rivet when I sign in", "Rivet opens minimized in the taskbar, so the first window is instant.", Ctl::Toggle(rivet_win::extra::runs_at_login())),
+                row("Download links with Rivet", "Browsers and scripts can hand a link to rivet.exe --download=<address>; this registers the rivet-download: link type for this user.", Ctl::Toggle(rivet_win::extra::download_protocol_registered())),
+                row("Export settings", "Save Rivet's settings to Documents\\Rivet settings.json.", Ctl::Button("Export".into())),
+                row("Import settings", "Load them back from Documents\\Rivet settings.json.", Ctl::Button("Import".into())),
+            ],
             _ => Vec::new(),
         }
     }

@@ -41,7 +41,7 @@ impl App {
         self.hit_at(x, y).map(|(_, h)| h)
     }
 
-    fn pane_local(&self, pane: usize, x: f32, y: f32) -> Option<(f32, f32)> {
+    pub(crate) fn pane_local(&self, pane: usize, x: f32, y: f32) -> Option<(f32, f32)> {
         let pr = *self.pane_rects.get(pane)?;
         let v = self.views.get(&self.key_for_pane(pane))?;
         Some((x - pr.x + v.scroll_x, y - pr.y + v.scroll))
@@ -73,6 +73,15 @@ impl App {
                 self.props_click(&h);
             } else {
                 self.close_properties();
+            }
+            return;
+        }
+        if self.dl.is_some() {
+            match self.hit_at(x, y) {
+                Some((_, h)) => {
+                    self.dl_click(&h);
+                }
+                None => self.close_download_dialog(),
             }
             return;
         }
@@ -117,6 +126,9 @@ impl App {
             Hit::CompareAction(a) => self.compare_action(a),
             Hit::PropsPanel | Hit::PropsBackdrop | Hit::PropsClose | Hit::PropsDone | Hit::PropsToggle(_) | Hit::PropsButton(_) | Hit::PropsCopy(_) => {
                 self.props_click(&h);
+            }
+            Hit::DlDest(_) | Hit::DlExtract | Hit::DlStart | Hit::DlCancel | Hit::DlPanel | Hit::DlBackdrop => {
+                self.dl_click(&h);
             }
             Hit::TermPanel | Hit::TermClose | Hit::TermHide | Hit::TermCd | Hit::TermToggle => {
                 self.term_click(&h);
@@ -169,7 +181,16 @@ impl App {
                 self.crumb_menu(pt, p);
             }
             Hit::Address => self.begin_address(),
-            Hit::Search => crate::edits::focus(self.edits.search),
+            Hit::Search => {
+                let again = crate::edits::has_focus(self.edits.search);
+                crate::edits::focus(self.edits.search);
+                // A second click in the empty box lists recent searches.
+                if again && self.search_text().trim().is_empty() {
+                    let r = self.search_rect.unwrap_or_default();
+                    let pt = self.to_screen(r.x, r.b() + 4.0);
+                    self.recent_search_menu(pt);
+                }
+            }
             Hit::Cmd(c) => self.exec(c),
             Hit::NewMenu => {
                 let pt = self.menu_below(r);
@@ -387,6 +408,7 @@ impl App {
 
     pub fn right_up(&mut self, x: f32, y: f32, shift: bool) {
         let Some((r, h)) = self.hit_at(x, y) else { return };
+        let is_crumb = matches!(h, Hit::Crumb(_));
         let pt = self.to_screen(x, y);
         match h {
             Hit::Pane(p) => {
@@ -398,12 +420,13 @@ impl App {
             Hit::Nav(p) | Hit::Crumb(p) if !p.is_empty() => {
                 if App::is_fs_path(&p) {
                     let parent = rivet_core::names::parent(&p);
-                    let own = vec![
+                    let mut own = self.nav_extra_entries(&p, is_crumb);
+                    own.extend([
                         rivet_win::menu::Entry::item(crate::menus::cmd_id(Cmd::OpenInNewTab), "Open in new tab"),
                         rivet_win::menu::Entry::item(crate::menus::cmd_id(Cmd::OpenInNewWindow), "Open in new window"),
                         rivet_win::menu::Entry::item(crate::menus::cmd_id(Cmd::PinToQuickAccess), if self.settings.is_pinned(&p) { "Unpin from Quick access" } else { "Pin to Quick access" }),
                         rivet_win::menu::Entry::Separator,
-                    ];
+                    ]);
                     let target = p.clone();
                     self.modals.push(Modal::ShellMenu {
                         pt,
@@ -421,7 +444,9 @@ impl App {
                                     app.settings_dirty = true;
                                     app.rebuild_nav();
                                 }
-                                _ => {}
+                                _ => {
+                                    app.extra_menu(id, Some(&target));
+                                }
                             },
                             rivet_win::menu::Choice::Verb(v) if v == "properties" => app.open_properties(vec![target.clone()]),
                             rivet_win::menu::Choice::Verb(v) if v == "delete" => {
@@ -433,17 +458,42 @@ impl App {
                         }),
                     });
                 } else {
-                    let label = if p == RECYCLE_BIN { "Empty Recycle Bin" } else { "Open in new tab" };
-                    let entries = vec![rivet_win::menu::Entry::item(1, "Open in new tab"), rivet_win::menu::Entry::item(2, label)];
-                    let entries = if p == RECYCLE_BIN { entries } else { entries[..1].to_vec() };
+                    // Home, This PC, Network, Recycle Bin and Libraries each get their own menu.
+                    use crate::explorer::*;
+                    use rivet_win::menu::Entry;
+                    let mut entries = vec![Entry::item(1, "Open in new tab"), Entry::item(3, "Open in new window")];
+                    if p == RECYCLE_BIN {
+                        entries.push(Entry::Separator);
+                        entries.push(Entry::item(X_EMPTY_BIN, "Empty Recycle Bin"));
+                        entries.push(Entry::item(X_RESTORE_ALL, "Restore all items"));
+                    } else if p == rivet_win::shell::THIS_PC || p == rivet_win::shell::NETWORK {
+                        entries.push(Entry::Separator);
+                        entries.push(Entry::item(X_MAP, "Map network drive…"));
+                        if p == rivet_win::shell::NETWORK {
+                            entries.push(Entry::item(crate::menus::cmd_id(Cmd::ConnectNetwork), "Add a network location…"));
+                        }
+                    } else if p == HOME {
+                        entries.push(Entry::Separator);
+                        entries.push(Entry::item(4, "Clear recent folders"));
+                    }
                     let target = p.clone();
                     self.modals.push(Modal::Menu {
                         pt,
                         entries,
                         then: Box::new(move |app, id| match id {
                             1 => app.new_tab(Some(target.clone())),
-                            2 => app.empty_bin(),
-                            _ => {}
+                            3 => app.new_window(Some(target.clone())),
+                            4 => {
+                                app.settings.recent_folders.clear();
+                                app.settings.frequent.clear();
+                                app.settings_dirty = true;
+                                if app.cur_path() == HOME {
+                                    app.refresh();
+                                }
+                            }
+                            X_EMPTY_BIN => app.empty_bin(),
+                            X_RESTORE_ALL => app.restore_all(),
+                            other => app.handle_menu_id(other),
                         }),
                     });
                 }
@@ -746,7 +796,8 @@ impl App {
                     v.clamp_scroll(pr.w, pr.h);
                 }
                 // Keep marquee tracking while scrolling.
-                if let Some(Press::Marquee { pane, x0, y0, base, .. }) = self.press.take() {
+                // `take` only a marquee: any other press must survive.
+                if let Some(Press::Marquee { pane, x0, y0, base, .. }) = self.press.take_if(|p| matches!(p, Press::Marquee { .. })) {
                     self.update_marquee(pane, x0, y0, base.as_deref());
                     self.press = Some(Press::Marquee { pane, x0, y0, base, moved: true });
                 }
@@ -768,6 +819,9 @@ impl App {
         }
         if self.props.is_some() {
             return self.props_key(key);
+        }
+        if self.dl.is_some() {
+            return self.dl_key(key);
         }
         if self.page.is_some() && self.overlay.is_none() {
             // Plain keys stay on the page; shortcuts with Ctrl still work.
@@ -941,6 +995,25 @@ impl App {
                     }
                 }
             }
+            // Numpad + and - open and close a node; * opens it and every folder inside it.
+            0x6B | 0x6D => {
+                let nd = &self.nav_nodes[i];
+                if nd.expandable && nd.expanded == (key == 0x6D) {
+                    let p = nd.path.clone();
+                    self.toggle_nav(&p);
+                }
+            }
+            0x6A => {
+                let p = self.nav_nodes[i].path.clone();
+                let k = if p == rivet_win::shell::THIS_PC { p.clone() } else { crate::app::vk(&p) };
+                self.nav_expanded.insert(k.clone());
+                if let Some(kids) = self.nav_children.get(&k).cloned() {
+                    for (c, _) in kids {
+                        self.nav_expanded.insert(crate::app::vk(&c));
+                    }
+                }
+                self.rebuild_nav();
+            }
             vk::RETURN | vk::SPACE => {
                 let p = self.nav_nodes[i].path.clone();
                 if !p.is_empty() {
@@ -1086,6 +1159,18 @@ impl App {
         if ch.is_control() || self.overlay.is_some() || self.term_char(ch) {
             return;
         }
+        if self.focus_nav && matches!(ch, '*' | '+' | '-') {
+            return;
+        }
+        if self.settings.type_to_search && !self.focus_nav && !ch.is_whitespace() {
+            // Folder Options: typing in the list goes to the search box.
+            let t = format!("{}{ch}", self.search_text());
+            self.set_search_text(&t);
+            crate::edits::focus(self.edits.search);
+            crate::edits::select(self.edits.search, t.chars().count() as i32, t.chars().count() as i32);
+            self.search_due = Some(Instant::now() + std::time::Duration::from_millis(250));
+            return;
+        }
         let pane = self.ws.tab().active_pane;
         let pr = self.pane_rects.get(pane).copied().unwrap_or_default();
         let k = self.key();
@@ -1160,6 +1245,8 @@ impl App {
                 crate::edits::focus(self.hwnd);
             }
             (ID_SEARCH, vk::DOWN) | (ID_SEARCH, vk::TAB) => crate::edits::focus(self.hwnd),
+            (ID_FIELD, vk::RETURN) if self.dl.is_some() => self.dl_start(),
+            (ID_FIELD, vk::ESCAPE) if self.dl.is_some() => self.close_download_dialog(),
             (ID_FIELD, vk::RETURN) => self.overlay_accept(),
             (ID_FIELD, vk::ESCAPE) => self.close_overlay(),
             (ID_FIELD, k) => {
@@ -1256,6 +1343,8 @@ impl App {
     pub fn tick(&mut self) {
         let now = Instant::now();
         self.spring_fire();
+        self.update_taskbar();
+        self.drag_autoscroll();
         if self.jobs.iter().any(|j| j.finished.is_none()) {
             self.invalidate(); // progress cards and the jobs list move on their own
         }
@@ -1274,7 +1363,8 @@ impl App {
                 }
             }
         }
-        if let Some(Press::Marquee { pane, x0, y0, base, moved: true }) = self.press.take() {
+        // Only a moving marquee is taken here; a click held over this tick must not be lost.
+        if let Some(Press::Marquee { pane, x0, y0, base, moved: true }) = self.press.take_if(|p| matches!(p, Press::Marquee { moved: true, .. })) {
             // Auto-scroll while marquee-selecting near the pane edges.
             let pr = self.pane_rects.get(pane).copied().unwrap_or_default();
             let key = self.key_for_pane(pane);
@@ -1331,6 +1421,16 @@ impl App {
             Msg::Search { token, ev } => self.on_search(token, ev),
             Msg::CompareDone { token, diffs } => self.on_compare_done(token, diffs),
             Msg::TermOutput(o) => self.on_term_output(o),
+            Msg::Probed { token, result } => self.on_probed(token, result),
+            Msg::PropsDisk { token, bytes } => self.on_props_disk(token, bytes),
+            Msg::Done { text, error, refresh } => self.on_done(text, error, refresh),
+            Msg::Tip { path, text } => {
+                if self.tip_pending.as_deref() == Some(path.as_str()) {
+                    self.tip = Some((path, text));
+                    self.invalidate();
+                }
+            }
+            Msg::Mapped { remote, result } => self.on_mapped(remote, result),
             Msg::Alert { title, body } => self.dialog(title, body, Vec::new(), vec![("OK", crate::dialog::Style::Primary)], 0, |_, _| {}),
             Msg::PropsSize { token, size, done } => self.on_props_size(token, size, done),
             Msg::Connected { path, label, ok } => self.on_connected(path, label, ok),
@@ -1469,3 +1569,4 @@ impl App {
 fn vk_path(p: &str) -> String {
     crate::app::vk(p)
 }
+

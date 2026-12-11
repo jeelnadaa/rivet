@@ -23,6 +23,11 @@ browser engine. It works offline, collects no telemetry and has no AI features.
 - A built-in terminal (Ctrl+\`), Git status in lists and the status bar, colour labels, tags
   and notes, folder compare and sync, automation rules, downloads from a URL, network
   locations, and plugins defined in JSON.
+- Right-click menus that fit what you clicked: a drive, a folder, an image, a text file, several
+  items, an entry on Home, a file inside a ZIP, the Recycle Bin or a node in the tree.
+- Its own download dialog (`rivet.exe --download=<url>` or `rivet-download:` links) with the file's
+  type and size, a choice of folder, free space and extract-when-done.
+- Settings to open folders and Win+E in Rivet, start at sign-in, and export or import settings.
 - Graphite, Daylight, OLED and high contrast themes.
 
 ## Repository

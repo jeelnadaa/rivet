@@ -36,6 +36,7 @@ windows = { version = "0.62", features = [
   "Win32_UI_Input_Ime", "Win32_Security", "Win32_System_Ioctl", "Win32_System_Console",
   "Win32_System_Time", "Win32_System_Environment", "Win32_Globalization", "Win32_UI_Accessibility", "Win32_System_WindowsProgramming",
   "Win32_System_Diagnostics_Debug", "Win32_System_Pipes", "Win32_Storage_EnhancedStorage", "Win32_System_ProcessStatus", "Win32_System_Search",
+  "Win32_NetworkManagement_WNet", "Win32_System_RestartManager",
 ] }
 
 [profile.release]

@@ -122,6 +122,18 @@ pub fn is_within(path: &str, root: &str) -> bool {
 }
 
 /// Last component of a path for display (`C:\` -> `C:`).
+/// Names temporary-file tools make: *.tmp / *.temp, ~ or $ prefixes, and the random
+/// "abcd1234.x9z" names of Path.GetRandomFileName.
+pub fn is_temp_name(name: &str) -> bool {
+    let l = name.to_ascii_lowercase();
+    if l.ends_with(".tmp") || l.ends_with(".temp") || l.starts_with('~') || l.starts_with('$') {
+        return true;
+    }
+    // Random 8.3 names are all lowercase letters and digits ("gaenurdv.pdi", "x2kq0f3a.1bz").
+    let raw = name.as_bytes();
+    raw.len() == 12 && raw[8] == b'.' && raw.iter().enumerate().all(|(i, c)| i == 8 || c.is_ascii_lowercase() || c.is_ascii_digit())
+}
+
 pub fn leaf(path: &str) -> &str {
     let p = path.trim_end_matches('\\');
     match p.rfind('\\') {
@@ -231,5 +243,19 @@ mod tests {
         assert!(wildcard("img_??.png", "IMG_01.png"));
         assert!(!wildcard("*.pdf", "a.pdfx"));
         assert!(wildcard("*", ""));
+    }
+}
+
+#[cfg(test)]
+mod temp_name_tests {
+    use super::is_temp_name;
+    #[test]
+    fn temp_names() {
+        for n in ["a.tmp", "x.TEMP", "~build", "$Recycle", "gaenurdv.pdi", "x2kq0f3a.1bz"] {
+            assert!(is_temp_name(n), "{n}");
+        }
+        for n in ["Documents", "projects", "Program Files", "README.md", "Backup.2024", "notes.txt"] {
+            assert!(!is_temp_name(n), "{n}");
+        }
     }
 }

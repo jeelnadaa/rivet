@@ -1,7 +1,7 @@
 # Rivet progress
 
 Status of the native app against [SPEC.md](SPEC.md) and the
-[Explorer parity audit](EXPLORER-PARITY.md). Updated 2026-12-05.
+[Explorer parity audit](EXPLORER-PARITY.md) and the feature-by-feature [cross-check](cross-check.md). Updated 2026-12-11.
 
 Status codes:
 - **Done**: built and exercised on Windows 11 (26300), by automated tests or by driving the real window.
@@ -130,6 +130,14 @@ sizes, animation timers that run only while something moves. Release build: fat 
 | Plugins: JSON actions in the plugins folder, `{path}`, `{paths}`, `{folder}`, `{name}`, per type, wait-and-refresh | Done (Notepad example verified) |
 | Storage treemap and duplicate finder (recycle the marked copies, with undo) | Done |
 | Archives: ZIP/TAR create and extract; 7z/RAR through installed tools | Partial (7z/RAR need an installed handler) |
+| Context menus built for what was clicked: drives, folders, files by type, several items, Home entries, ZIP contents, Recycle Bin, each tree node | Done (checked in the window) |
+| Download dialog: name, type and size from the server, destination chips, free space, extract when done, Mark of the Web | Done |
+| `rivet-download:` links and `--download=<url>` open the download dialog | Done (setting turns the link type on and off) |
+| Start Rivet minimized when the user signs in | Done (Run key added and removed in testing) |
+| Export and import settings | Done (export checked) |
+| Copy folder tree as text | Done |
+| Hide temporary folders (*.tmp, ~, random names) in the navigation pane | Done (setting, on by default) |
+| Crash note: a panic writes `crash.log` next to the settings | Built |
 | Open folders and Win+E in Rivet (per user, reversible) | Done. Turned on and off in testing: a drive opened in Rivet, and turning it off kept the installer's "Open in Rivet" entry. |
 
 ## Not done

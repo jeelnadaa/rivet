@@ -116,7 +116,7 @@ impl App {
 
     fn icon_key(&self, it: &Item, dip: f32, thumbs: bool) -> IconKey {
         let px = self.icon_px(dip);
-        if thumbs && px >= 48 && !it.is_container() && matches!(category(it), Category::Image | Category::Video | Category::Document) && !it.is_online_only() {
+        if thumbs && !self.settings.icons_only && px >= 48 && !it.is_container() && matches!(category(it), Category::Image | Category::Video | Category::Document) && !it.is_online_only() {
             return IconKey::Thumb(it.path.clone(), px);
         }
         if it.kind == ItemKind::Drive || it.kind == ItemKind::Virtual || rivet_win::icons::needs_own_icon(&it.name) || !App::is_fs_path(&it.path) {
@@ -146,6 +146,77 @@ impl App {
     /// Draw an item's icon: folders are Rivet's folder objects, everything else Shell icons
     /// or thumbnails (falling back to the icon while a thumbnail loads).
     fn draw_icon(&mut self, it: &Item, r: Rect, thumbs: bool, hover: bool) {
+        self.draw_icon_body(it, r, thumbs, hover);
+        self.paint_badges(it, r);
+    }
+
+    /// Name colour: Folder Options can show compressed files in blue and encrypted ones in green.
+    fn name_col(&self, it: &Item, alpha: f32) -> Rgba {
+        let p = &self.pal;
+        let c = if self.settings.color_compressed && it.attributes & 0x4000 != 0 {
+            if p.dark { Rgba(0.45, 0.85, 0.5, 1.0) } else { Rgba(0.0, 0.5, 0.12, 1.0) }
+        } else if self.settings.color_compressed && it.attributes & 0x800 != 0 {
+            if p.dark { Rgba(0.5, 0.7, 1.0, 1.0) } else { Rgba(0.0, 0.3, 0.85, 1.0) }
+        } else {
+            p.text
+        };
+        c.alpha(alpha)
+    }
+
+    /// Rivet's overlay badges: a shortcut arrow on shortcuts and links, and the sync state of
+    /// files in OneDrive.
+    fn paint_badges(&mut self, it: &Item, r: Rect) {
+        if it.kind == ItemKind::Drive || it.kind == ItemKind::Virtual {
+            return;
+        }
+        let cloud = rivet_win::extra::cloud_state(&it.path, it.attributes);
+        let ext = it.extension();
+        let link = (!it.is_container() && (ext == "lnk" || ext == "url")) || (it.attributes & 0x400 != 0 && cloud.is_none() && App::is_fs_path(&it.path));
+        let s = (r.w * 0.42).clamp(8.0, 22.0);
+        let w = (s / 9.0).max(1.1);
+        if link {
+            let b = Rect::new(r.x, r.b() - s, s, s);
+            self.gfx.round(b, s * 0.22, Rgba(1.0, 1.0, 1.0, 0.97));
+            self.gfx.round_stroke(b, s * 0.22, Rgba(0.0, 0.0, 0.0, 0.25), 0.8);
+            let blue = Rgba(0.1, 0.42, 0.86, 1.0);
+            let (x0, y0, x1, y1) = (b.x + s * 0.28, b.y + s * 0.74, b.x + s * 0.72, b.y + s * 0.3);
+            self.gfx.line(x0, y0, x1, y1, blue, w);
+            self.gfx.line(x1, y1, x1 - s * 0.3, y1, blue, w);
+            self.gfx.line(x1, y1, x1, y1 + s * 0.3, blue, w);
+        }
+        if let Some(c) = cloud {
+            let cr = s * 0.5;
+            let (cx, cy) = (r.r() - cr, r.b() - cr);
+            let green = Rgba(0.13, 0.6, 0.27, 1.0);
+            let blue = Rgba(0.1, 0.42, 0.86, 1.0);
+            let check = |g: &crate::gfx::Gfx, col: Rgba| {
+                g.line(cx - cr * 0.45, cy + cr * 0.02, cx - cr * 0.1, cy + cr * 0.38, col, w);
+                g.line(cx - cr * 0.1, cy + cr * 0.38, cx + cr * 0.48, cy - cr * 0.32, col, w);
+            };
+            match c {
+                rivet_win::extra::CloudState::Pinned => {
+                    self.gfx.circle(cx, cy, cr, green);
+                    check(&self.gfx, Rgba(1.0, 1.0, 1.0, 1.0));
+                }
+                rivet_win::extra::CloudState::Local => {
+                    self.gfx.circle(cx, cy, cr, green);
+                    self.gfx.circle(cx, cy, cr - w, Rgba(1.0, 1.0, 1.0, 1.0));
+                    check(&self.gfx, green);
+                }
+                rivet_win::extra::CloudState::OnlineOnly => {
+                    self.gfx.circle(cx, cy, cr, Rgba(1.0, 1.0, 1.0, 1.0));
+                    // A small cloud: three bumps on a flat base.
+                    let k = cr * 0.62;
+                    self.gfx.circle(cx - k * 0.45, cy + k * 0.15, k * 0.38, blue);
+                    self.gfx.circle(cx + k * 0.1, cy - k * 0.12, k * 0.5, blue);
+                    self.gfx.circle(cx + k * 0.55, cy + k * 0.2, k * 0.33, blue);
+                    self.gfx.fill(Rect::new(cx - k * 0.45, cy + k * 0.15, k * 1.0, k * 0.38), blue);
+                }
+            }
+        }
+    }
+
+    fn draw_icon_body(&mut self, it: &Item, r: Rect, thumbs: bool, hover: bool) {
         let fs_folder = it.kind == ItemKind::Folder && App::is_fs_path(&it.path) && !it.path.to_lowercase().contains(".zip");
         if fs_folder {
             let (front, back) = folder_tint(&it.name, &self.pal);
@@ -317,9 +388,11 @@ impl App {
             self.paint_overlay();
         }
         self.paint_properties();
+        self.paint_download();
         self.paint_dialog();
         self.paint_toast();
         self.paint_popup();
+        self.paint_drop_label();
         self.paint_tooltip();
         self.place_edits();
     }
@@ -852,7 +925,7 @@ impl App {
                     self.draw_icon(&it, icon, false, hov);
                     if renaming.as_deref() != Some(it.path.as_str()) {
                         let name = display_name(&it, show_ext);
-                        self.gfx.text(&name, Rect::new(icon.r() + 10.0, rr.y, cell.r() - icon.r() - 18.0, rr.h), Font::Ui, p.text.alpha(alpha), Align::Left);
+                        self.gfx.text(&name, Rect::new(icon.r() + 10.0, rr.y, cell.r() - icon.r() - 18.0, rr.h), Font::Ui, self.name_col(&it, alpha), Align::Left);
                         let nw = self.gfx.measure(&name, Font::Ui);
                         let gm = self.git_mark(&it.path);
                         let lim = if gm.is_some() { cell.r() - 26.0 } else { cell.r() - 8.0 };
@@ -958,7 +1031,7 @@ impl App {
                     if is_renaming {
                         self.rename_rect = Some(Rect::new(tr.x, tr.y + 2.0, tr.w.max(140.0), tr.h - 4.0));
                     } else {
-                        self.gfx.text(&name, tr, Font::Ui, p.text.alpha(alpha), Align::Left);
+                        self.gfx.text(&name, tr, Font::Ui, self.name_col(&it, alpha), Align::Left);
                     }
                 }
                 ViewMode::Tiles | ViewMode::Content => {
@@ -969,7 +1042,7 @@ impl App {
                     if is_renaming {
                         self.rename_rect = Some(Rect::new(tx, cell.y + 8.0, tw.max(140.0), 26.0));
                     } else {
-                        self.gfx.text(&name, Rect::new(tx, cell.y + 8.0, tw, 22.0), Font::UiBold, p.text.alpha(alpha), Align::Left);
+                        self.gfx.text(&name, Rect::new(tx, cell.y + 8.0, tw, 22.0), Font::UiBold, self.name_col(&it, alpha), Align::Left);
                     }
                     if let (ItemKind::Drive, Some((free, total))) = (it.kind, it.capacity) {
                         let bar = Rect::new(tx, cell.y + 34.0, tw.min(220.0), 7.0);
@@ -1000,7 +1073,7 @@ impl App {
                     if is_renaming {
                         self.rename_rect = Some(Rect::new(tr.x, tr.y, tr.w, 26.0));
                     } else {
-                        self.gfx.text(&name, tr, Font::UiWrap, p.text.alpha(alpha), Align::Center);
+                        self.gfx.text(&name, tr, Font::UiWrap, self.name_col(&it, alpha), Align::Center);
                     }
                 }
             }
@@ -1110,6 +1183,9 @@ impl App {
                 let box_r = Rect::new(inner.x, y, inner.w, (inner.b() - y).max(0.0));
                 self.gfx.round(box_r, 10.0, p.panel);
                 match &self.handler_error {
+                    _ if crate::explorer::blocked_cached(&it.path) => {
+                        self.gfx.text(crate::explorer::BLOCKED_PREVIEW, box_r.inset(12.0, 12.0), Font::UiWrap, p.muted, Align::Left);
+                    }
                     Some((ep, msg)) if *ep == it.path => {
                         let msg = msg.clone();
                         self.gfx.text(&msg, box_r.inset(12.0, 12.0), Font::UiWrap, p.muted, Align::Left);
@@ -1347,6 +1423,9 @@ impl App {
         }
         if crate::preview::has_handler(&it.path) {
             match &self.handler_error {
+                _ if crate::explorer::blocked_cached(&it.path) => {
+                    self.gfx.text(crate::explorer::BLOCKED_PREVIEW, body.inset(40.0, 0.0), Font::UiWrap, p.muted, Align::Center);
+                }
                 Some((ep, msg)) if *ep == it.path => {
                     let msg = msg.clone();
                     self.gfx.text(&msg, body, Font::Ui, p.muted, Align::Center);
@@ -1388,14 +1467,16 @@ impl App {
             OverlayKind::EditTags => ("Edit tags", "Separate tags with commas, then press Enter"),
             OverlayKind::EditNote => ("Edit note", "A short note kept with the item; Enter saves"),
             OverlayKind::Download => ("Download from URL", "Saves into this folder (or Downloads); progress shows in Transfers"),
+            OverlayKind::MapDrive => ("Map network drive", "A folder on another computer gets a drive letter. Windows asks for a password if the share needs one."),
+            OverlayKind::DriveLabel => ("Rename drive", "Enter saves the new name"),
             OverlayKind::Connect => ("Add a network location", "\\\\server\\share, smb://server/share or a WebDAV https:// address"),
             OverlayKind::AddRule => ("Add an automation rule", "For example: *.pdf in Downloads -> move to D:\\Docs\\PDF   (also: copy to, tag, color)"),
             OverlayKind::Compare => ("Compare", ""),
             OverlayKind::QuickLook | OverlayKind::Storage | OverlayKind::Duplicates => ("", ""),
         };
-        let has_field = matches!(o.kind, OverlayKind::Palette | OverlayKind::SelectPattern | OverlayKind::BatchRename | OverlayKind::EditTags | OverlayKind::EditNote | OverlayKind::AddRule | OverlayKind::Download | OverlayKind::Connect);
+        let has_field = matches!(o.kind, OverlayKind::Palette | OverlayKind::SelectPattern | OverlayKind::BatchRename | OverlayKind::EditTags | OverlayKind::EditNote | OverlayKind::AddRule | OverlayKind::Download | OverlayKind::Connect | OverlayKind::MapDrive | OverlayKind::DriveLabel);
         // Field-only prompts are short cards, not full lists.
-        let prompt = matches!(o.kind, OverlayKind::EditTags | OverlayKind::EditNote | OverlayKind::AddRule | OverlayKind::Download | OverlayKind::Connect);
+        let prompt = matches!(o.kind, OverlayKind::EditTags | OverlayKind::EditNote | OverlayKind::AddRule | OverlayKind::Download | OverlayKind::Connect | OverlayKind::MapDrive | OverlayKind::DriveLabel);
         let w = 640.0f32.min(self.w - 40.0);
         let h = if prompt { (148.0 + o.items.len().min(6) as f32 * 34.0).min(self.h - 140.0) } else { (self.h - 140.0).min(560.0) };
         let r = Rect::new((self.w - w) / 2.0, 90.0, w, h);
@@ -1533,6 +1614,28 @@ impl App {
 
 impl App {
     /// Rivet's own tooltips: the name (and shortcut) of an icon button after a short hover.
+    /// While something is dragged over Rivet: where it will land, beside the pointer.
+    fn paint_drop_label(&mut self) {
+        let Some(f) = self.drop_hover.clone() else { return };
+        let p = self.pal;
+        let name = if f == RECYCLE_BIN { "Recycle Bin".to_string() } else { self.label_for(&f) };
+        let verb = if f == RECYCLE_BIN {
+            "Move to"
+        } else if matches!(rivet_core::item::extension_of(&f).as_str(), "exe" | "lnk") {
+            "Open with"
+        } else {
+            "Drop in"
+        };
+        let text = format!("{verb} {name}");
+        let w = (self.gfx.measure(&text, Font::Small) + 34.0).min(320.0);
+        let (mx, my) = self.mouse;
+        let r = Rect::new((mx + 18.0).min(self.w - w - 6.0).round(), (my + 26.0).min(self.h - 32.0).round(), w, 26.0);
+        self.gfx.round(Rect::new(r.x + 1.0, r.y + 3.0, r.w, r.h), 8.0, Rgba(0.0, 0.0, 0.0, 0.25));
+        self.gfx.round(r, 8.0, p.action);
+        self.gfx.glyph(0xE8DE, Rect::new(r.x + 6.0, r.y, 18.0, r.h), Font::IconSmall, p.on_action);
+        self.gfx.text(&text, Rect::new(r.x + 26.0, r.y, r.w - 32.0, r.h), Font::Small, p.on_action, Align::Left);
+    }
+
     fn paint_tooltip(&mut self) {
         use rivet_core::commands::{shortcut_text, Cmd};
         let Some(h) = self.hover.clone() else { return };
@@ -1551,7 +1654,40 @@ impl App {
             Hit::TermToggle => Some(Cmd::ToggleTerminal),
             _ => None,
         };
-        let wanted = cmd.is_some()
+        // Tabs show their full path; items show Explorer's pop-up description after a pause.
+        let mut special: Option<(String, f32)> = None;
+        match &h {
+            Hit::Tab(i) => {
+                if let Some(t) = self.ws.tabs.get(*i) {
+                    let p = t.path().to_string();
+                    if Self::is_fs_path(&p) {
+                        special = Some((p, self.hover_since.elapsed().as_secs_f32()));
+                    }
+                }
+            }
+            Hit::Pane(pn) => {
+                let (mx, my) = self.mouse;
+                let it = self.pane_local(*pn, mx, my).and_then(|(lx, ly)| self.views.get(&self.key_for_pane(*pn)).and_then(|v| v.hit(lx, ly).and_then(|i| v.item_at(i)).cloned()));
+                let el = crate::explorer::hover_item(it.as_ref().map(|i| i.path.as_str()).unwrap_or(""));
+                if let Some(it) = it.filter(|_| self.rename_target.is_none() && self.editing.is_none()) {
+                    const ITEM_DELAY: f32 = 0.9;
+                    if el < ITEM_DELAY + 0.12 {
+                        self.animating = true;
+                    }
+                    if el >= ITEM_DELAY {
+                        if let Some(t) = self.infotip_for(&it) {
+                            special = Some((t, el - ITEM_DELAY + 0.55));
+                        }
+                    }
+                }
+                if special.is_none() {
+                    return;
+                }
+            }
+            _ => {}
+        }
+        let wanted = special.is_some()
+            || cmd.is_some()
             || matches!(
                 h,
                 Hit::Min | Hit::Max | Hit::Close | Hit::History | Hit::NewMenu | Hit::SortMenu | Hit::ViewMenu | Hit::MoreMenu | Hit::StatusView(_) | Hit::SidebarToggle | Hit::TermClose | Hit::TermHide | Hit::TermCd | Hit::TabClose(_) | Hit::JobCancel(_) | Hit::JobPause(_) | Hit::OverlayClose | Hit::PropsClose | Hit::ToastClose
@@ -1559,7 +1695,7 @@ impl App {
         if !wanted {
             return;
         }
-        let since = self.hover_since.elapsed().as_secs_f32();
+        let since = special.as_ref().map(|s| s.1).unwrap_or_else(|| self.hover_since.elapsed().as_secs_f32());
         const DELAY: f32 = 0.55;
         if since < DELAY + 0.12 {
             self.animating = true;
@@ -1567,7 +1703,10 @@ impl App {
         if since < DELAY {
             return;
         }
-        let mut text = crate::uia::hit_name(self, &h, self.hwnd);
+        let mut text = match &special {
+            Some((t, _)) => t.clone(),
+            None => crate::uia::hit_name(self, &h, self.hwnd),
+        };
         if let Some(sc) = cmd.and_then(shortcut_text) {
             if !sc.is_empty() {
                 text = format!("{text}  \u{00B7}  {sc}");
@@ -1578,21 +1717,29 @@ impl App {
         }
         let p = self.pal;
         let a = if self.settings.reduce_motion { 1.0 } else { ((since - DELAY) / 0.12).min(1.0) };
-        let w = self.gfx.measure(&text, Font::Small) + 20.0;
+        let lines: Vec<String> = text.lines().map(|l| l.to_string()).collect();
+        let w = lines.iter().map(|l| self.gfx.measure(l, Font::Small)).fold(0.0f32, f32::max).min(460.0) + 20.0;
+        let hgt = if lines.len() > 1 { lines.len() as f32 * 18.0 + 12.0 } else { 26.0 };
         let (mx, my) = self.mouse;
         let mut x = (mx - w / 2.0).clamp(6.0, (self.w - w - 6.0).max(6.0));
         let mut y = my + 22.0;
-        if y + 28.0 > self.h - 4.0 {
-            y = my - 34.0;
+        if y + hgt + 2.0 > self.h - 4.0 {
+            y = my - hgt - 8.0;
         }
         x = x.round();
         y = y.round();
-        let r = Rect::new(x, y, w, 26.0);
+        let r = Rect::new(x, y, w, hgt);
         self.gfx.push_opacity(a);
         self.gfx.round(Rect::new(r.x + 1.0, r.y + 3.0, r.w, r.h), 7.0, Rgba(0.0, 0.0, 0.0, 0.25));
         self.gfx.round(r, 7.0, p.raised);
         self.gfx.round_stroke(r, 7.0, p.border, 1.0);
-        self.gfx.text(&text, r, Font::Small, p.text, Align::Center);
+        if lines.len() > 1 {
+            for (i, l) in lines.iter().enumerate() {
+                self.gfx.text(l, Rect::new(r.x + 10.0, r.y + 6.0 + i as f32 * 18.0, r.w - 20.0, 18.0), Font::Small, if i == 0 { p.text } else { p.text2 }, Align::Left);
+            }
+        } else {
+            self.gfx.text(&text, r, Font::Small, p.text, Align::Center);
+        }
         self.gfx.pop_opacity();
     }
 }

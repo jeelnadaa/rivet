@@ -73,6 +73,44 @@ fn glyph_for(id: u32) -> Option<u32> {
     if id == crate::menus::MENU_RESTORE {
         return Some(g::UNDO);
     }
+    {
+        use crate::explorer::*;
+        let gl = match id {
+            X_EJECT => Some(0xF847),
+            X_FORMAT => Some(0xEDA2),
+            X_LABEL => Some(g::RENAME),
+            X_DISCONNECT => Some(0xE8CD),
+            X_MAP => Some(0xE8CE),
+            X_WALLPAPER => Some(0xE7F4),
+            X_ROT_L => Some(0xE80C),
+            X_ROT_R => Some(0xE7AD),
+            X_RUNAS => Some(0xEA18),
+            X_MOUNT => Some(0xE958),
+            X_KEEP => Some(0xE896),
+            X_FREE => Some(0xE753),
+            X_OPEN_LOC => Some(0xE838),
+            X_SHARE => Some(0xE72D),
+            X_FAV => Some(0xE734),
+            X_COPY_ADDR => Some(g::COPY),
+            X_EDIT_ADDR => Some(g::RENAME),
+            X_PIN_UP => Some(0xE74A),
+            X_PIN_DOWN => Some(0xE74B),
+            X_UNBLOCK => Some(0xE785),
+            X_EDIT => Some(0xE70F),
+            X_PREVIEW => Some(0xE7B3),
+            X_INSTALL_FONT => Some(0xE8D2),
+            X_COPY_TREE => Some(0xE8B7),
+            X_OPEN_CODE => Some(0xE943),
+            X_REMOVE_RECENT => Some(0xE711),
+            X_EMPTY_BIN => Some(0xE74D),
+            X_RESTORE_ALL => Some(0xE777),
+            _ if (X_NEW..X_NEW_MAX).contains(&id) => Some(g::DOC),
+            _ => None,
+        };
+        if gl.is_some() {
+            return gl;
+        }
+    }
     Some(match crate::menus::cmd_from_id(id)? {
         Open => 0xE8E5,
         OpenInNewTab => 0xECCD,
