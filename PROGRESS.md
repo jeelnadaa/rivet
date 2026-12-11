@@ -144,6 +144,8 @@ sizes, animation timers that run only while something moves. Release build: fat 
 | Hide temporary folders (*.tmp, ~, random names) in the navigation pane | Done (setting, on by default) |
 | Files in the navigation pane under expanded folders, with their icons (setting, on by default; off shows folders only) | Done (checked in the window) |
 | A single click on a tree row opens it, even if the rows moved while the button was down | Done |
+| Navigation pane: "Add a file or folder" (any path, files included); your own groups (new, rename, reorder, remove; Move to group on any pinned item; add straight into a group) | Done (a folder and a file added to a new group in the window) |
+| Navigation pane follows the open folder without expanding: the nearest shown parent (a drive, a pin) is highlighted, and expanding moves the highlight one level down. "Expand navigation pane to the open folder" is now off by default | Done (checked on D:) |
 | Crash note: a panic writes `crash.log` next to the settings | Built |
 | Speed: a folder of 100,000 files lists, sorts and paints in about 250 ms (NTFS needs ~90 ms of that); sort keys are built once per item | Done (measured with RIVET_PERF) |
 | Speed: Rivet's own copy, move and permanent delete for plain local files (parallel CopyFileExW, rename for same-drive moves); links, cloud files, network and ZIP go to IFileOperation | Done. 10,000 files + 384 MB: copy 5.4 s vs 73.9 s with the Shell, move 11 ms vs 337 ms, delete 1.7 s vs 4.8 s |

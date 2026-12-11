@@ -21,6 +21,7 @@ browser engine. It works offline, collects no telemetry and has no AI features.
   and rename, move, copy, create and delete can be undone (Ctrl+Z / Ctrl+Y).
 - Third-party menu entries (7-Zip, WinRAR, ...) under "More options", Open with (Rivet's own
   app picker with Just once and Always), and drag and drop with other apps.
+- A navigation pane you arrange: pin any file or folder, and gather them into your own groups.
 - Optionally the default file manager: folders, drives and Win+E open in Rivet
   (Settings ▸ Windows, per user and reversible).
 - Instant search with filters such as `ext:pdf size:>10MB modified:week -draft`, batch rename,
@@ -58,7 +59,7 @@ Requirements:
 cd native
 cargo run -p rivet --release            # run the app
 cargo test --workspace                  # run the tests
-./tools/build-msi.ps1 -Version 0.2.0    # build dist/Rivet-0.2.0-x64.msi
+./tools/build-msi.ps1 -Version 0.3.0    # build dist/Rivet-0.3.0-x64.msi
 ```
 
 Rivet uses Satoshi when it is installed and falls back to Segoe UI Variable.

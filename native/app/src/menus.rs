@@ -257,6 +257,10 @@ impl App {
         if writable {
             e.push(Entry::item(cmd_id(Cmd::CreateShortcut), "Create shortcut"));
         }
+        if one && all_files {
+            let pinned = self.settings.is_pinned(&paths[0]);
+            e.push(Entry::item(cmd_id(Cmd::PinToQuickAccess), if pinned { "Remove from navigation pane" } else { "Add to navigation pane" }));
+        }
         if one && all_dirs {
             let pinned = self.settings.is_pinned(&paths[0]);
             e.push(Entry::item(cmd_id(Cmd::PinToQuickAccess), if pinned { "Unpin from Quick access" } else { "Pin to Quick access" }));
@@ -521,7 +525,7 @@ impl App {
 
     pub fn open_overlay(&mut self, kind: OverlayKind) {
         self.end_edit(false);
-        let needs_field = matches!(kind, OverlayKind::Palette | OverlayKind::SelectPattern | OverlayKind::BatchRename | OverlayKind::EditTags | OverlayKind::EditNote | OverlayKind::AddRule | OverlayKind::Download | OverlayKind::Connect | OverlayKind::MapDrive | OverlayKind::DriveLabel);
+        let needs_field = matches!(kind, OverlayKind::Palette | OverlayKind::SelectPattern | OverlayKind::BatchRename | OverlayKind::EditTags | OverlayKind::EditNote | OverlayKind::AddRule | OverlayKind::Download | OverlayKind::Connect | OverlayKind::MapDrive | OverlayKind::DriveLabel | OverlayKind::AddPin | OverlayKind::GroupName);
         let cue = match kind {
             OverlayKind::Palette | OverlayKind::SelectPattern => "Type to filter",
             OverlayKind::BatchRename => "New name pattern",
@@ -532,6 +536,8 @@ impl App {
             OverlayKind::Connect => "\\\\server\\share or https://",
             OverlayKind::MapDrive => "\\\\server\\share  (or Z: \\\\server\\share)",
             OverlayKind::DriveLabel => "Drive name",
+            OverlayKind::AddPin => "D:\\Working-Projects  or  C:\\Users\\me\\notes.txt",
+            OverlayKind::GroupName => "Group name, for example Client work",
             _ => "",
         };
         let kind_copy = matches!(kind, OverlayKind::Download).then_some(OverlayKind::Download);
@@ -895,6 +901,16 @@ impl App {
                 self.end_edit(false);
                 let q = o.query.clone();
                 self.map_drive_from(&q);
+            }
+            OverlayKind::AddPin => {
+                self.end_edit(false);
+                let q = o.query.clone();
+                self.add_pin_from(&q);
+            }
+            OverlayKind::GroupName => {
+                self.end_edit(false);
+                let q = o.query.clone();
+                self.group_name_entered(&q);
             }
             OverlayKind::DriveLabel => {
                 self.end_edit(false);

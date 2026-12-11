@@ -224,6 +224,8 @@ impl App {
                     self.restore_all();
                 }
             }
+            Hit::Nav(p) if p == crate::app::ADD_PIN => self.ask_add_pin(None),
+            Hit::Nav(p) if crate::navgroups::group_of_path(&p).is_some() => self.toggle_nav(&p),
             Hit::Nav(p) => {
                 if let Some(i) = self.nav_nodes.iter().position(|n| n.path == p) {
                     self.nav_focus = i;
@@ -426,10 +428,19 @@ impl App {
             }
             Hit::Tab(i) | Hit::TabClose(i) => self.tab_menu(pt, i),
             Hit::ColHeader(..) | Hit::ColResize(..) => self.column_menu(pt),
+            Hit::Nav(p) if p == crate::app::ADD_PIN => self.add_row_menu(pt),
+            Hit::Nav(p) if crate::navgroups::group_of_path(&p).is_some() => {
+                let g = crate::navgroups::group_of_path(&p).unwrap_or_default().to_string();
+                self.group_menu(pt, g);
+            }
             Hit::Nav(p) | Hit::Crumb(p) if !p.is_empty() => {
                 if App::is_fs_path(&p) {
                     let parent = rivet_core::names::parent(&p);
                     let mut own = self.nav_extra_entries(&p, is_crumb);
+                    if !is_crumb && self.settings.is_pinned(&p) {
+                        own.extend(self.group_entries(&p));
+                        own.push(rivet_win::menu::Entry::Separator);
+                    }
                     own.extend([
                         rivet_win::menu::Entry::item(crate::menus::cmd_id(Cmd::OpenInNewTab), "Open in new tab"),
                         rivet_win::menu::Entry::item(crate::menus::cmd_id(Cmd::OpenInNewWindow), "Open in new window"),
@@ -453,6 +464,7 @@ impl App {
                                     app.settings_dirty = true;
                                     app.rebuild_nav();
                                 }
+                                _ if app.group_entry_chosen(id, &target) => {}
                                 _ => {
                                     app.extra_menu(id, Some(&target));
                                 }
@@ -1038,7 +1050,11 @@ impl App {
             }
             vk::RETURN | vk::SPACE => {
                 let p = self.nav_nodes[i].path.clone();
-                if !p.is_empty() {
+                if p == crate::app::ADD_PIN {
+                    self.ask_add_pin(None);
+                } else if crate::navgroups::group_of_path(&p).is_some() {
+                    self.toggle_nav(&p);
+                } else if !p.is_empty() {
                     self.navigate(&p);
                 }
             }

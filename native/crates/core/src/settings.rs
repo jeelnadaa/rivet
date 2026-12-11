@@ -118,6 +118,8 @@ pub fn default_columns() -> Vec<ColumnState> {
 pub struct Pin {
     pub path: String,
     pub label: String,
+    /// The navigation pane group it sits in; empty = the top of the pane.
+    pub group: String,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -167,6 +169,8 @@ pub struct Settings {
     pub show_status_bar: bool,
     pub show_command_bar: bool,
     pub compact_rows: bool,
+    /// Expand the tree down to the open folder. Off: the nearest visible parent is highlighted.
+    #[serde(rename = "expand_tree_to_open")]
     pub expand_to_current: bool,
     pub folders_first: bool,
     pub confirm_recycle: bool,
@@ -179,6 +183,8 @@ pub struct Settings {
     pub default_view: FolderView,
     pub folder_views: HashMap<String, FolderView>,
     pub pins: Vec<Pin>,
+    /// Your own navigation pane groups, in order.
+    pub pin_groups: Vec<String>,
     pub recent_folders: Vec<String>,
     pub frequent: HashMap<String, u32>,
     pub last_tabs: Vec<String>,
@@ -247,7 +253,7 @@ impl Default for Settings {
             show_status_bar: true,
             show_command_bar: true,
             compact_rows: false,
-            expand_to_current: true,
+            expand_to_current: false,
             folders_first: true,
             confirm_recycle: false,
             single_click_open: false,
@@ -259,6 +265,7 @@ impl Default for Settings {
             default_view: FolderView::default(),
             folder_views: HashMap::new(),
             pins: Vec::new(),
+            pin_groups: Vec::new(),
             recent_folders: Vec::new(),
             frequent: HashMap::new(),
             last_tabs: Vec::new(),
@@ -352,7 +359,7 @@ impl Settings {
         if self.is_pinned(path) {
             self.pins.retain(|p| !p.path.eq_ignore_ascii_case(path));
         } else {
-            self.pins.push(Pin { path: path.into(), label: label.into() });
+            self.pins.push(Pin { path: path.into(), label: label.into(), group: String::new() });
         }
     }
 
@@ -363,7 +370,7 @@ impl Settings {
 
 impl Default for Pin {
     fn default() -> Self {
-        Pin { path: String::new(), label: String::new() }
+        Pin { path: String::new(), label: String::new(), group: String::new() }
     }
 }
 

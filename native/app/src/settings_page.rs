@@ -86,7 +86,7 @@ impl App {
                 row("Status bar", "Item counts and selection size at the bottom.", Ctl::Toggle(s.show_status_bar)),
                 row("Command bar", "New, cut, copy, paste, sort and view buttons.", Ctl::Toggle(s.show_command_bar)),
                 row("Item check boxes", "Select items with check boxes.", Ctl::Toggle(s.show_checkboxes)),
-                row("Expand navigation pane to the open folder", "Keep the open folder visible in the sidebar.", Ctl::Toggle(s.expand_to_current)),
+                row("Expand navigation pane to the open folder", "Off: the pane highlights the nearest shown parent (a drive, a pinned folder) and leaves it collapsed.", Ctl::Toggle(s.expand_to_current)),
                 row("Hide temporary folders in the navigation pane", "Leave out *.tmp, ~ and randomly named folders that apps leave behind.", Ctl::Toggle(s.tidy_tree)),
                 row("Show files in the navigation pane", "Expanded folders list their files under their subfolders. Off: folders only.", Ctl::Toggle(s.tree_files)),
             ],

@@ -734,13 +734,13 @@ impl App {
         let p = self.pal;
         self.gfx.fill(r, p.sidebar);
         let row_h = 30.0;
-        let cur = self.cur_path();
         let content_h = self.nav_nodes.len() as f32 * row_h + 16.0;
         self.nav_scroll = self.nav_scroll.min((content_h - r.h).max(0.0)).max(0.0);
         self.gfx.clip(r);
         let mut y = r.y + 8.0 - self.nav_scroll;
         let n = self.nav_nodes.len();
-        if let Some(ci) = self.nav_nodes.iter().position(|nd| !nd.section && nd.path.eq_ignore_ascii_case(&cur)) {
+        let cur_i = self.nav_current_index();
+        if let Some(ci) = cur_i {
             let target = ci as f32 * row_h;
             let cy = self.tween("nav-cur", target, 0.16);
             let rr = Rect::new(r.x + 6.0, r.y + 8.0 - self.nav_scroll + cy, r.w - 12.0, row_h - 2.0);
@@ -773,7 +773,7 @@ impl App {
             self.gfx.push_opacity(fade);
             let row_y = y - (1.0 - fade) * 6.0;
             let rr = Rect::new(r.x + 6.0, row_y, r.w - 12.0, row_h - 2.0);
-            let is_cur = path.eq_ignore_ascii_case(&cur);
+            let is_cur = cur_i == Some(i);
             let hit = Hit::Nav(path.clone());
             let drop = self.drop_hover.as_ref().map(|d| d.eq_ignore_ascii_case(&path)).unwrap_or(false);
             if drop && !is_cur {
@@ -1616,14 +1616,16 @@ impl App {
             OverlayKind::Download => ("Download from URL", "Saves into this folder (or Downloads); progress shows in Transfers"),
             OverlayKind::MapDrive => ("Map network drive", "A folder on another computer gets a drive letter. Windows asks for a password if the share needs one."),
             OverlayKind::DriveLabel => ("Rename drive", "Enter saves the new name"),
+            OverlayKind::AddPin => ("Add to the navigation pane", "Type or paste the path of a file or folder, then press Enter. Right-click an item > Pin / Add to navigation pane also adds it."),
+            OverlayKind::GroupName => ("Navigation pane group", "A name for the group; Enter saves. Right-click the group to add files and folders."),
             OverlayKind::Connect => ("Add a network location", "\\\\server\\share, smb://server/share or a WebDAV https:// address"),
             OverlayKind::AddRule => ("Add an automation rule", "For example: *.pdf in Downloads -> move to D:\\Docs\\PDF   (also: copy to, tag, color)"),
             OverlayKind::Compare => ("Compare", ""),
             OverlayKind::QuickLook | OverlayKind::Storage | OverlayKind::Duplicates => ("", ""),
         };
-        let has_field = matches!(o.kind, OverlayKind::Palette | OverlayKind::SelectPattern | OverlayKind::BatchRename | OverlayKind::EditTags | OverlayKind::EditNote | OverlayKind::AddRule | OverlayKind::Download | OverlayKind::Connect | OverlayKind::MapDrive | OverlayKind::DriveLabel);
+        let has_field = matches!(o.kind, OverlayKind::Palette | OverlayKind::SelectPattern | OverlayKind::BatchRename | OverlayKind::EditTags | OverlayKind::EditNote | OverlayKind::AddRule | OverlayKind::Download | OverlayKind::Connect | OverlayKind::MapDrive | OverlayKind::DriveLabel | OverlayKind::AddPin | OverlayKind::GroupName);
         // Field-only prompts are short cards, not full lists.
-        let prompt = matches!(o.kind, OverlayKind::EditTags | OverlayKind::EditNote | OverlayKind::AddRule | OverlayKind::Download | OverlayKind::Connect | OverlayKind::MapDrive | OverlayKind::DriveLabel);
+        let prompt = matches!(o.kind, OverlayKind::EditTags | OverlayKind::EditNote | OverlayKind::AddRule | OverlayKind::Download | OverlayKind::Connect | OverlayKind::MapDrive | OverlayKind::DriveLabel | OverlayKind::AddPin | OverlayKind::GroupName);
         let w = 640.0f32.min(self.w - 40.0);
         let h = if prompt { (148.0 + o.items.len().min(6) as f32 * 34.0).min(self.h - 140.0) } else { (self.h - 140.0).min(560.0) };
         let r = Rect::new((self.w - w) / 2.0, 90.0, w, h);
