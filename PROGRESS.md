@@ -152,6 +152,7 @@ sizes, animation timers that run only while something moves. Release build: fat 
 | Explorer's Quick access folders (Desktop, Downloads, Documents, Pictures, Music, Videos) pinned on first run, with Windows' icons and an unpin button on the right | Done (Gallery is not built) |
 | Navigation pane follows the open folder without expanding: the nearest shown parent (a drive, a pin) is highlighted, and expanding moves the highlight one level down. "Expand navigation pane to the open folder" is now off by default | Done (checked on D:) |
 | Crash note: a panic writes `crash.log` next to the settings | Built |
+| New logo, "Pinned R": an R drawn in one stroke with a rivet in its bowl. App icon at 16 to 256 px (a heavier cut at 24 px and below), installer, Settings ▸ About, site and favicon. Masters in `brand/` | Done (exe icon and About page checked) |
 | Speed: a folder of 100,000 files lists, sorts and paints in about 250 ms (NTFS needs ~90 ms of that); sort keys are built once per item | Done (measured with RIVET_PERF) |
 | Speed: Rivet's own copy, move and permanent delete for plain local files (parallel CopyFileExW, rename for same-drive moves); links, cloud files, network and ZIP go to IFileOperation | Done. 10,000 files + 384 MB: copy 5.4 s vs 73.9 s with the Shell, move 11 ms vs 337 ms, delete 1.7 s vs 4.8 s |
 | Watched folders re-list on a worker; changes during a re-list fold into one more pass | Done (40 files into a 100k folder: longest stall 125 ms) |

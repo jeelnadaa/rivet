@@ -134,7 +134,7 @@ impl App {
         IconKey::Ext(ext, px)
     }
 
-    fn bitmap_for(&mut self, key: &IconKey) -> Option<windows::Win32::Graphics::Direct2D::ID2D1Bitmap> {
+    pub(crate) fn bitmap_for(&mut self, key: &IconKey) -> Option<windows::Win32::Graphics::Direct2D::ID2D1Bitmap> {
         if self.bitmap_epoch != self.gfx.epoch {
             self.bitmaps.clear();
             self.icons.clear_pending();
