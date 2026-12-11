@@ -106,6 +106,7 @@ sizes, animation timers that run only while something moves. Release build: fat 
 | Feature | Status |
 |---|---|
 | Copy / move / recycle / delete via IFileOperation without Windows UI; conflicts asked by Rivet first | Done |
+| Operations window like Explorer's: its own window and taskbar entry, centred on the screen, percent in the title, speed graph, name, time and items left, pause and cancel per job, More / Fewer details; closing it cancels all operations (setting, on by default) | Done (4 GB copy: paused with no new files, resumed; closing stopped it) |
 | Undo / redo journal | Done |
 | Download from URL: resumable, progress, pause, cancel, clipboard pickup | Done |
 
@@ -145,12 +146,19 @@ sizes, animation timers that run only while something moves. Release build: fat 
 | Files in the navigation pane under expanded folders, with their icons (setting, on by default; off shows folders only) | Done (checked in the window) |
 | A single click on a tree row opens it, even if the rows moved while the button was down | Done |
 | Navigation pane: "Add a file or folder" (any path, files included); your own groups (new, rename, reorder, remove; Move to group on any pinned item; add straight into a group) | Done (a folder and a file added to a new group in the window) |
+| Groups inside groups, up to five levels; right-click the empty pane for Add / New group / Add the open folder; "Add to navigation pane ▸" on every file and folder, with every group and sub-group listed | Done (sub-group made and a file added to it from the list menu, in the window) |
+| Drag a group onto another group or onto "Add a file or folder" (the top); drag files from the list onto a group to pin them there | Done (group dragged out and back in; a file dropped on a group with a real mouse drag) |
+| Clicking a pinned file in the pane opens its folder with the file selected; double-click opens the file | Done (checked in the window) |
+| Explorer's Quick access folders (Desktop, Downloads, Documents, Pictures, Music, Videos) pinned on first run, with Windows' icons and an unpin button on the right | Done (Gallery is not built) |
 | Navigation pane follows the open folder without expanding: the nearest shown parent (a drive, a pin) is highlighted, and expanding moves the highlight one level down. "Expand navigation pane to the open folder" is now off by default | Done (checked on D:) |
 | Crash note: a panic writes `crash.log` next to the settings | Built |
 | Speed: a folder of 100,000 files lists, sorts and paints in about 250 ms (NTFS needs ~90 ms of that); sort keys are built once per item | Done (measured with RIVET_PERF) |
 | Speed: Rivet's own copy, move and permanent delete for plain local files (parallel CopyFileExW, rename for same-drive moves); links, cloud files, network and ZIP go to IFileOperation | Done. 10,000 files + 384 MB: copy 5.4 s vs 73.9 s with the Shell, move 11 ms vs 337 ms, delete 1.7 s vs 4.8 s |
 | Watched folders re-list on a worker; changes during a re-list fold into one more pass | Done (40 files into a 100k folder: longest stall 125 ms) |
 | Open folders and Win+E in Rivet (per user, reversible) | Done. Turned on and off in testing: a drive opened in Rivet, and turning it off kept the installer's "Open in Rivet" entry. |
+| Folders opened from inside File Explorer stay in Explorer: Rivet's default verb hands the folder back to the Explorer window in front and exits. The verb is a plain "Open", never hidden, so Explorer never falls back to another app's entry (such as VLC's "Play") | Done (Explorer window navigated, Rivet exited; old installs are migrated) |
+| Folder sizes in the list fill in without a click (three workers, cancelled when you leave the folder) | Done (checked on D:\Working-Projects) |
+| An extension set to "Always" open with an app shows that app's icon on its files | Done (.txt with VLC, in the window) |
 
 ## Not done
 - Remote providers that need their own protocol stack (SFTP, S3). Only Windows-reachable shares and WebDAV are supported.

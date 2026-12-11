@@ -120,6 +120,21 @@ impl Target {
         let c = self.client(pt);
         let folder = self.host.folder_at(c.x, c.y);
         let mut st = self.state.borrow_mut();
+        // Rivet's own targets ("rivet:..." such as navigation pane groups) take a link to the
+        // files: nothing is copied or moved.
+        if let Some(f) = folder.as_ref().filter(|f| f.starts_with("rivet:")) {
+            if let Some(t) = st.target.take() {
+                unsafe {
+                    let _ = t.DragLeave();
+                }
+            }
+            st.folder = Some(f.clone());
+            unsafe {
+                *effect = if st.data.is_some() { DROPEFFECT_LINK } else { DROPEFFECT_NONE };
+            }
+            self.host.hover(Some(f), c.x, c.y);
+            return;
+        }
         if folder != st.folder {
             if let Some(t) = st.target.take() {
                 unsafe {
@@ -212,6 +227,19 @@ impl IDropTarget_Impl for Target_Impl {
             (st.target.take(), st.folder.take(), st.right)
         };
         self.host.hover(None, 0, 0);
+        if let (Some(f), Some(d)) = (folder.as_ref().filter(|f| f.starts_with("rivet:")), data.as_ref()) {
+            let paths = data_paths(d);
+            if !paths.is_empty() && self.host.drop_files(f, paths, DROPEFFECT_LINK, false) {
+                unsafe {
+                    *effect = DROPEFFECT_LINK;
+                }
+            } else {
+                unsafe {
+                    *effect = DROPEFFECT_NONE;
+                }
+            }
+            return Ok(());
+        }
         if let (Some(t), Some(f), Some(d)) = (&target, &folder, data.as_ref()) {
             let paths = if crate::fs::is_dir(f) { data_paths(d) } else { Vec::new() };
             let eff = unsafe { *effect };

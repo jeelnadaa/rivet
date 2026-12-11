@@ -21,9 +21,17 @@ browser engine. It works offline, collects no telemetry and has no AI features.
   and rename, move, copy, create and delete can be undone (Ctrl+Z / Ctrl+Y).
 - Third-party menu entries (7-Zip, WinRAR, ...) under "More options", Open with (Rivet's own
   app picker with Just once and Always), and drag and drop with other apps.
-- A navigation pane you arrange: pin any file or folder, and gather them into your own groups.
+- A navigation pane you arrange: Desktop, Downloads, Documents, Pictures, Music and Videos
+  pinned to start with (unpin any of them), pin any file or folder, and gather them into
+  groups nested up to five levels. Right-click the pane, use "Add to navigation pane" on any
+  item, or drag files and groups onto a group.
+- A copy window like Explorer's: its own taskbar entry with progress, a speed graph, time and
+  items left, pause and cancel. Closing it cancels the operations.
+- Folder sizes fill in by themselves in the list.
+- An app you choose with "Always" puts its icon on every file of that type.
 - Optionally the default file manager: folders, drives and Win+E open in Rivet
-  (Settings ▸ Windows, per user and reversible).
+  (Settings ▸ Windows, per user and reversible). A folder opened from inside a File Explorer
+  window stays in that Explorer window.
 - Instant search with filters such as `ext:pdf size:>10MB modified:week -draft`, batch rename,
   select by pattern, folder sizes, and ZIP/TAR compress and extract.
 - A built-in terminal (Ctrl+\`), Git status in lists and the status bar, colour labels, tags
@@ -59,7 +67,7 @@ Requirements:
 cd native
 cargo run -p rivet --release            # run the app
 cargo test --workspace                  # run the tests
-./tools/build-msi.ps1 -Version 0.3.0    # build dist/Rivet-0.3.0-x64.msi
+./tools/build-msi.ps1 -Version 0.4.0    # build dist/Rivet-0.4.0-x64.msi
 ```
 
 Rivet uses Satoshi when it is installed and falls back to Segoe UI Variable.

@@ -29,6 +29,10 @@ pub const STATUS_H: f32 = 28.0;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Hit {
+    /// The pin at the end of a pinned row: unpin it.
+    NavUnpin(String),
+    /// The operations window's More / Fewer details.
+    OpsDetails,
     /// A scroll bar drawn by scrollbars.rs.
     ScrollBar(crate::scrollbars::Area),
     CompareAction(u8),
@@ -242,7 +246,6 @@ pub struct NavNode {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum NavIcon {
     Home,
-    Pin,
     Folder,
     Drive,
     Pc,
@@ -251,6 +254,8 @@ pub enum NavIcon {
     Known(u32),
     /// A file listed in the tree (its real icon is drawn).
     File,
+    /// A folder drawn with its own Windows icon (Desktop, Downloads, ...).
+    Shell,
 }
 
 pub struct Inspector {
@@ -378,7 +383,15 @@ pub struct App {
     /// The group the Add / group-name box acts on (empty: top of the pane / a new group).
     pub pin_group_target: String,
     /// A pinned item to move into the group being named.
-    pub pin_move_pending: Option<String>,
+    pub pin_move_pending: Vec<String>,
+    /// The group a new group goes inside ("" = top level).
+    pub pin_group_parent: String,
+    /// The group header being dragged in the navigation pane, and the row under the pointer.
+    pub group_drag: Option<(String, bool)>,
+    /// Cancels the background folder-size pass of the last folder opened.
+    pub size_pass: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
+    /// The file operations window, while something runs.
+    pub ops: Option<crate::opswin::OpsWin>,
     /// Where each scroll bar was drawn at the last paint (see scrollbars.rs).
     pub scroll_geo: HashMap<crate::scrollbars::Area, crate::scrollbars::Geo>,
     /// What to do with the Shell command the shell-menu thread is running.
@@ -451,11 +464,17 @@ impl App {
         let sp = settings_path();
         let mut settings = std::fs::read_to_string(&sp).map(|t| Settings::from_json(&t)).unwrap_or_default();
         let user_folders = rivet_win::fs::user_folders();
-        if settings.pins.is_empty() && !sp.exists() {
-            // First run: Explorer pins Desktop, Downloads, Documents, Pictures, Music, Videos.
+        if !settings.default_pins_added {
+            // Once: Explorer's Quick access pins (Desktop, Downloads, Documents, Pictures, Music,
+            // Videos) go at the top, before anything pinned already. Unpinning them later sticks.
+            let mut at = 0;
             for k in &user_folders {
-                settings.pins.push(rivet_core::settings::Pin { path: k.path.clone(), label: k.label.to_string(), group: String::new() });
+                if !settings.is_pinned(&k.path) {
+                    settings.pins.insert(at, rivet_core::settings::Pin { path: k.path.clone(), label: k.label.to_string(), group: String::new() });
+                    at += 1;
+                }
             }
+            settings.default_pins_added = true;
         }
         let start_path = start.clone().unwrap_or_else(|| match settings.start {
             StartLocation::Home | StartLocation::LastSession => HOME.to_string(),
@@ -499,7 +518,10 @@ impl App {
             term: None,
             term_open: false,
             git: None,
-            default_fm: rivet_win::system::is_default_file_manager(),
+            default_fm: {
+                rivet_win::system::migrate_default_file_manager();
+                rivet_win::system::is_default_file_manager()
+            },
             plugins: Vec::new(),
             plugin_errors: Vec::new(),
             props: None,
@@ -567,7 +589,11 @@ impl App {
             ow: None,
             shell_menu: None,
             pin_group_target: String::new(),
-            pin_move_pending: None,
+            pin_move_pending: Vec::new(),
+            pin_group_parent: String::new(),
+            group_drag: None,
+            size_pass: None,
+            ops: None,
             scroll_geo: HashMap::new(),
             shell_then: None,
         };
@@ -1064,6 +1090,13 @@ impl App {
     }
 
     pub fn apply_listing(&mut self, key: (TabId, usize), token: u64, result: Result<Vec<Item>, String>) {
+        self.apply_listing_inner(key, token, result);
+        if key == self.key() {
+            self.size_folders_in_view(key);
+        }
+    }
+
+    fn apply_listing_inner(&mut self, key: (TabId, usize), token: u64, result: Result<Vec<Item>, String>) {
         let hwnd = self.hwnd;
         let Some(v) = self.views.get_mut(&key) else { return };
         if v.token != token {
@@ -1554,6 +1587,11 @@ impl App {
     pub fn drop_transfer(&mut self, dest: String, paths: Vec<String>, effect: u32, ask: bool) -> bool {
         self.drop_hover = None;
         self.spring = None;
+        if dest.starts_with("rivet:") {
+            // A group, "Add a file or folder" or the empty pane: add them to the pane.
+            self.drop_on_nav(&dest, paths);
+            return true;
+        }
         if paths.iter().all(|p| names::parent(p).map(|x| x.eq_ignore_ascii_case(&dest)).unwrap_or(false)) {
             return true; // dropped back where they came from: nothing to do
         }
@@ -1948,34 +1986,16 @@ impl App {
                 continue;
             }
             let label = if p.label.is_empty() { names::leaf(&p.path).to_string() } else { p.label.clone() };
+            // Known folders use their Windows icon (as in Explorer); other pins a folder.
             let icon = match label.as_str() {
-                "Desktop" => NavIcon::Known(0xE7F4),
-                "Downloads" => NavIcon::Known(0xE896),
-                "Documents" => NavIcon::Known(0xE8A5),
-                "Pictures" => NavIcon::Known(0xE91B),
-                "Music" => NavIcon::Known(0xEC4F),
-                "Videos" => NavIcon::Known(0xE714),
-                _ => NavIcon::Pin,
+                "Desktop" | "Downloads" | "Documents" | "Pictures" | "Music" | "Videos" => NavIcon::Shell,
+                _ => NavIcon::Folder,
             };
             self.push_tree(&mut out, &p.path, label, 0, icon);
         }
         out.push(NavNode { path: ADD_PIN.into(), label: "Add a file or folder".into(), depth: 0, expandable: false, expanded: false, icon: NavIcon::Known(0xE710), section: false });
-        // Your groups, each a collapsible header over its files and folders.
-        for g in self.settings.pin_groups.clone() {
-            let key = format!("{}{g}", crate::navgroups::GROUP_PREFIX);
-            let open = self.nav_expanded.contains(&vk(&key));
-            out.push(NavNode { path: key, label: g.clone(), depth: 0, expandable: true, expanded: open, icon: NavIcon::Known(0xF168), section: false });
-            if open {
-                for p in self.settings.pins.clone().into_iter().filter(|p| p.group == g) {
-                    let label = if p.label.is_empty() { names::leaf(&p.path).to_string() } else { p.label.clone() };
-                    if rivet_win::fs::is_dir(&p.path) {
-                        self.push_tree(&mut out, &p.path, label, 1, NavIcon::Folder);
-                    } else {
-                        out.push(NavNode { path: p.path.clone(), label, depth: 1, expandable: false, expanded: false, icon: NavIcon::File, section: false });
-                    }
-                }
-            }
-        }
+        // Your groups (nested), each a collapsible header over its groups, files and folders.
+        self.push_groups(&mut out, "", 0);
         out.push(NavNode { path: String::new(), label: String::new(), depth: 0, expandable: false, expanded: false, icon: NavIcon::Folder, section: true });
         let pc_open = self.nav_expanded.contains(THIS_PC);
         out.push(NavNode { path: THIS_PC.into(), label: "This PC".into(), depth: 0, expandable: true, expanded: pc_open, icon: NavIcon::Pc, section: false });
@@ -2012,6 +2032,47 @@ impl App {
                     self.nav_scroll = (y - h / 3.0).max(0.0);
                 }
             }
+        }
+    }
+
+    pub fn push_tree_pub(&mut self, out: &mut Vec<NavNode>, path: &str, label: String, depth: u32) {
+        self.push_tree(out, path, label, depth, NavIcon::Folder);
+    }
+
+    /// Work out the sizes of the open folder's subfolders in the background, so the Size
+    /// column fills in without clicking each one. Cancelled when another folder opens.
+    pub fn size_folders_in_view(&mut self, key: (TabId, usize)) {
+        if !self.settings.list_folder_sizes {
+            return;
+        }
+        let Some(v) = self.views.get(&key) else { return };
+        if v.virtual_page || !Self::is_fs_path(&v.path) || v.path.starts_with("\\\\") {
+            return;
+        }
+        let folders: Vec<String> = v.items.iter().filter(|i| i.kind == ItemKind::Folder && !i.is_online_only()).map(|i| i.path.clone()).filter(|p| !self.sizes.contains_key(&p.to_lowercase())).collect();
+        if let Some(old) = self.size_pass.take() {
+            old.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+        if folders.is_empty() {
+            return;
+        }
+        let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        self.size_pass = Some(cancel.clone());
+        // A few threads share the list: small folders come back at once, big ones as they finish.
+        let queue = std::sync::Arc::new(std::sync::Mutex::new(folders));
+        for n in 0..3 {
+            let (q, c) = (queue.clone(), cancel.clone());
+            worker::spawn(if n == 0 { "rivet-sizes" } else { "rivet-sizes-n" }, move || loop {
+                if c.load(std::sync::atomic::Ordering::Relaxed) {
+                    return;
+                }
+                let Some(f) = q.lock().ok().and_then(|mut q| if q.is_empty() { None } else { Some(q.remove(0)) }) else { return };
+                let (b, fl, d) = rivet_win::fs::folder_size(&f, &c);
+                if c.load(std::sync::atomic::Ordering::Relaxed) {
+                    return;
+                }
+                post(Msg::FolderSize { path: f, bytes: b, files: fl, folders: d });
+            });
         }
     }
 

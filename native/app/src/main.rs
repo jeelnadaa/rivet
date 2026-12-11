@@ -25,6 +25,7 @@ mod openwith;
 mod shellmenu;
 mod scrollbars;
 mod navgroups;
+mod opswin;
 mod view;
 mod worker;
 
@@ -695,6 +696,14 @@ fn main() {
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         let _ = OleInitialize(None);
+        // A folder opened inside File Explorer (Rivet is the default) stays in File Explorer.
+        if args.iter().any(|a| a == "--from-shell") {
+            if let Some(p) = &start {
+                if rivet_win::system::hand_back_to_explorer(p) {
+                    return;
+                }
+            }
+        }
         let icc = INITCOMMONCONTROLSEX { dwSize: std::mem::size_of::<INITCOMMONCONTROLSEX>() as u32, dwICC: ICC_STANDARD_CLASSES };
         let _ = InitCommonControlsEx(&icc);
         let hinst = GetModuleHandleW(None).unwrap_or_default();

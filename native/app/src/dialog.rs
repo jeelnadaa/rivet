@@ -180,7 +180,8 @@ impl App {
     /// Running transfers as cards in the bottom corner: what is being copied, how far it is,
     /// time left, pause and cancel. Clicking a card opens the full jobs list.
     pub fn paint_progress(&mut self) {
-        if self.jobs_open {
+        self.ops_sync();
+        if self.jobs_open || self.ops.is_some() {
             return;
         }
         let running: Vec<(u64, String, f32, String, bool, std::time::Duration)> = self

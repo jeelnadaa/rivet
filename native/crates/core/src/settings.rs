@@ -185,6 +185,9 @@ pub struct Settings {
     pub pins: Vec<Pin>,
     /// Your own navigation pane groups, in order.
     pub pin_groups: Vec<String>,
+    /// Desktop, Downloads, Documents, Pictures, Music and Videos were pinned once (as in File
+    /// Explorer); removing any of them afterwards sticks.
+    pub default_pins_added: bool,
     pub recent_folders: Vec<String>,
     pub frequent: HashMap<String, u32>,
     pub last_tabs: Vec<String>,
@@ -232,6 +235,12 @@ pub struct Settings {
     pub tidy_tree: bool,
     /// List files under folders in the navigation pane, not only folders.
     pub tree_files: bool,
+    /// Work out folder sizes for the Size column when a folder opens.
+    pub list_folder_sizes: bool,
+    /// Show copies, moves and deletes in their own window (as File Explorer does).
+    pub ops_window: bool,
+    /// That window shows the speed graph and details.
+    pub ops_details: bool,
     /// Start Rivet (minimized) when the user signs in.
     pub start_at_login: bool,
     /// "Always" from Rivet's Open with dialog: extension -> (app name, app id).
@@ -266,6 +275,7 @@ impl Default for Settings {
             folder_views: HashMap::new(),
             pins: Vec::new(),
             pin_groups: Vec::new(),
+            default_pins_added: false,
             recent_folders: Vec::new(),
             frequent: HashMap::new(),
             last_tabs: Vec::new(),
@@ -298,6 +308,9 @@ impl Default for Settings {
             recent_searches: Vec::new(),
             tidy_tree: true,
             tree_files: true,
+            list_folder_sizes: true,
+            ops_window: true,
+            ops_details: true,
             start_at_login: false,
             open_with: Default::default(),
         }
