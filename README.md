@@ -67,7 +67,7 @@ Requirements:
 cd native
 cargo run -p rivet --release            # run the app
 cargo test --workspace                  # run the tests
-./tools/build-msi.ps1 -Version 0.4.0    # build dist/Rivet-0.4.0-x64.msi
+./tools/build-msi.ps1 -Version 0.4.1    # build dist/Rivet-0.4.1-x64.msi
 ```
 
 Rivet uses Satoshi when it is installed and falls back to Segoe UI Variable.

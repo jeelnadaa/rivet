@@ -381,19 +381,28 @@ impl App {
 
     fn paint_about(&mut self, content: Rect, y: f32) {
         let p = self.pal;
-        let card = Rect::new(content.x, y, content.w, 180.0);
+        let card = Rect::new(content.x, y, content.w, 196.0);
         self.gfx.round(card, 12.0, p.panel);
         self.gfx.round_stroke(card, 12.0, p.border, 1.0);
-        self.gfx.text(&format!("Rivet {}", crate::updater::VERSION), Rect::new(card.x + 20.0, card.y + 16.0, card.w - 40.0, 30.0), Font::Title, p.text, Align::Left);
+        // The app's own icon, from the exe (the same image as the taskbar and Start).
+        let logo = Rect::new(card.x + 20.0, card.y + 20.0, 56.0, 56.0);
+        if let Ok(exe) = std::env::current_exe() {
+            let key = crate::worker::IconKey::Own(exe.to_string_lossy().into_owned(), self.icon_px(56.0));
+            if let Some(b) = self.bitmap_for(&key) {
+                self.gfx.bitmap(&b, logo, 1.0);
+            }
+        }
+        let tx = logo.x + logo.w + 18.0;
+        self.gfx.text(&format!("Rivet {}", crate::updater::VERSION), Rect::new(tx, card.y + 22.0, card.w - (tx - card.x) - 20.0, 30.0), Font::Title, p.text, Align::Left);
         let lines = [
             "A fast file manager for Windows, written in Rust on Direct2D.",
             "Works offline. No accounts, no telemetry, no AI.",
             "Updates are signed and checked before they are installed.",
             "Press F1 or Ctrl+Shift+P for every command and shortcut.",
         ];
-        let mut ly = card.y + 54.0;
+        let mut ly = card.y + 56.0;
         for l in lines {
-            self.gfx.text(l, Rect::new(card.x + 20.0, ly, card.w - 40.0, 24.0), Font::Ui, p.text2, Align::Left);
+            self.gfx.text(l, Rect::new(tx, ly, card.w - (tx - card.x) - 20.0, 24.0), Font::Ui, p.text2, Align::Left);
             ly += 28.0;
         }
     }
