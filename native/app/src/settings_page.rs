@@ -88,6 +88,8 @@ impl App {
                 row("Item check boxes", "Select items with check boxes.", Ctl::Toggle(s.show_checkboxes)),
                 row("Expand navigation pane to the open folder", "Off: the pane highlights the nearest shown parent (a drive, a pinned folder) and leaves it collapsed.", Ctl::Toggle(s.expand_to_current)),
                 row("Hide temporary folders in the navigation pane", "Leave out *.tmp, ~ and randomly named folders that apps leave behind.", Ctl::Toggle(s.tidy_tree)),
+                row("File operations in their own window", "Copies, moves and deletes show in a separate window with speed, time left, pause and cancel. Off: cards in the corner.", Ctl::Toggle(s.ops_window)),
+                row("Folder sizes in the list", "Work out each folder's size in the background when a folder opens, so the Size column fills in.", Ctl::Toggle(s.list_folder_sizes)),
                 row("Show files in the navigation pane", "Expanded folders list their files under their subfolders. Off: folders only.", Ctl::Toggle(s.tree_files)),
             ],
             2 => vec![

@@ -21,6 +21,7 @@ pub mod g {
     pub const REFRESH: u32 = 0xE72C;
     pub const CHEVRON_R: u32 = 0xE76C;
     pub const CHEVRON_D: u32 = 0xE70D;
+    pub const CHEVRON_U: u32 = 0xE70E;
     pub const SEARCH: u32 = 0xE721;
     pub const ADD: u32 = 0xE710;
     pub const CLOSE: u32 = 0xE711;
@@ -125,7 +126,12 @@ impl App {
         if it.is_container() {
             return IconKey::Ext("<dir>".into(), px);
         }
-        IconKey::Ext(it.extension(), px)
+        // An extension Rivet always opens with a chosen app shows that app's icon.
+        let ext = it.extension();
+        if let Some((_, id)) = self.settings.open_with.get(&ext) {
+            return IconKey::App(ext, id.clone(), px);
+        }
+        IconKey::Ext(ext, px)
     }
 
     fn bitmap_for(&mut self, key: &IconKey) -> Option<windows::Win32::Graphics::Direct2D::ID2D1Bitmap> {
@@ -736,6 +742,11 @@ impl App {
         let row_h = 30.0;
         let content_h = self.nav_nodes.len() as f32 * row_h + 16.0;
         self.nav_scroll = self.nav_scroll.min((content_h - r.h).max(0.0)).max(0.0);
+        // The whole pane answers right-clicks and drops; rows drawn after it take precedence.
+        self.hit(r, Hit::Nav(crate::navgroups::NAV_BLANK.to_string()));
+        if self.drop_hover.as_deref() == Some(crate::navgroups::NAV_BLANK) {
+            self.gfx.stroke(r.inset(3.0, 3.0), p.action.alpha(0.6), 1.5);
+        }
         self.gfx.clip(r);
         let mut y = r.y + 8.0 - self.nav_scroll;
         let n = self.nav_nodes.len();
@@ -808,6 +819,16 @@ impl App {
             }
             let ir = Rect::new(indent + 20.0, rr.y + (rr.h - 18.0) / 2.0, 18.0, 18.0);
             match icon {
+                NavIcon::Shell => {
+                    let key = IconKey::Own(path.clone(), self.icon_px(18.0));
+                    match self.bitmap_for(&key) {
+                        Some(b) => self.gfx.bitmap(&b, ir, 1.0),
+                        None => {
+                            let (f, b) = folder_tint(&label, &p);
+                            self.gfx.folder(ir, f, b, Rgba(0.98, 0.97, 0.93, 1.0), 0.0);
+                        }
+                    }
+                }
                 NavIcon::File => {
                     // The file type's own icon, from the same cache as the file list.
                     let ext = path.rsplit_once('.').map(|(_, e)| e.to_lowercase()).filter(|e| !e.contains('\\')).unwrap_or_default();
@@ -824,7 +845,6 @@ impl App {
                 other => {
                     let gl = match other {
                         NavIcon::Home => g::HOME,
-                        NavIcon::Pin => g::PIN,
                         NavIcon::Drive => g::DRIVE,
                         NavIcon::Pc => g::PC,
                         NavIcon::Network => g::NETWORK,
@@ -832,11 +852,26 @@ impl App {
                         NavIcon::Known(c) => c,
                         NavIcon::Folder => g::FOLDER,
                         NavIcon::File => g::DOC,
+                        NavIcon::Shell => g::FOLDER,
                     };
                     self.gfx.glyph(gl, ir, Font::Icon, if is_cur { p.action } else { p.text2 });
                 }
             }
-            self.gfx.text(&label, Rect::new(ir.r() + 8.0, rr.y, rr.r() - ir.r() - 12.0, rr.h), if is_cur { Font::UiBold } else { Font::Ui }, p.text, Align::Left);
+            // Pinned rows at the top carry a pin, as in Explorer: click it to unpin.
+            let pinned_top = depth == 0 && self.settings.pins.iter().any(|pn| pn.group.is_empty() && pn.path.eq_ignore_ascii_case(&path));
+            let text_r = if pinned_top { rr.r() - 34.0 } else { rr.r() - 12.0 };
+            self.gfx.text(&label, Rect::new(ir.r() + 8.0, rr.y, text_r - ir.r(), rr.h), if is_cur { Font::UiBold } else { Font::Ui }, p.text, Align::Left);
+            if pinned_top {
+                let pr = Rect::new(rr.r() - 30.0, rr.y + 2.0, 26.0, rr.h - 4.0);
+                let uh = Hit::NavUnpin(path.clone());
+                let on = self.hovering(&uh);
+                if on {
+                    let c = self.hover_col();
+                    self.gfx.round(pr, 6.0, c);
+                }
+                self.gfx.glyph(g::PIN, pr, Font::IconSmall, if on { p.text } else { p.muted.alpha(0.8) });
+                self.hit(pr, uh);
+            }
             self.gfx.pop_opacity();
             y += row_h;
         }

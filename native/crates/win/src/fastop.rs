@@ -147,8 +147,11 @@ struct Shared<'a> {
 
 impl Shared<'_> {
     fn publish(&self) {
-        let units = self.files_done.load(Ordering::Relaxed) + self.bytes_done.load(Ordering::Relaxed) / UNIT;
+        let (f, b) = (self.files_done.load(Ordering::Relaxed), self.bytes_done.load(Ordering::Relaxed));
+        let units = f + b / UNIT;
         self.progress.done.store(units.min(u32::MAX as u64) as u32, Ordering::Relaxed);
+        self.progress.items_done.store(f, Ordering::Relaxed);
+        self.progress.bytes_done.store(b, Ordering::Relaxed);
     }
     /// Wait while paused; true when cancelled.
     fn stop(&self) -> bool {
@@ -427,6 +430,8 @@ pub fn run(req: &Request, progress: &Progress) -> Option<Outcome> {
                 }
                 let units = plan.files.len() as u64 + plan.bytes / UNIT;
                 progress.total.store(units.clamp(1, u32::MAX as u64) as u32, Ordering::Relaxed);
+                progress.items_total.store(plan.files.len() as u64, Ordering::Relaxed);
+                progress.bytes_total.store(plan.bytes, Ordering::Relaxed);
                 let errs = copy_plan(&plan, req.sources.len(), &shared);
                 for (i, (s, t)) in req.sources.iter().zip(&targets).enumerate() {
                     if shared.aborted.load(Ordering::Relaxed) {

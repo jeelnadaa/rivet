@@ -47,6 +47,11 @@ pub struct Progress {
     pub cancel: AtomicBool,
     pub paused: AtomicBool,
     pub current: Mutex<String>,
+    /// Bytes and files, when the engine knows them (Rivet's own engine does; 0 = unknown).
+    pub bytes_total: std::sync::atomic::AtomicU64,
+    pub bytes_done: std::sync::atomic::AtomicU64,
+    pub items_total: std::sync::atomic::AtomicU64,
+    pub items_done: std::sync::atomic::AtomicU64,
 }
 
 #[derive(Clone, Debug, Default)]

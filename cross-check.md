@@ -128,7 +128,7 @@ Checked on 2026-12-11 against branch `native-app`, from the code and the running
 | Home | Same | Done |
 | Gallery (photo timeline) | Missing | Missing |
 | OneDrive node | OneDrive roots below Home with cloud-state badges | Done |
-| Quick access: pinned and frequent folders | Pinned section (files too), your own groups, frequent folders on Home | Done |
+| Quick access: pinned and frequent folders | Desktop, Downloads, Documents, Pictures, Music and Videos pinned by default with an unpin button; files too; nested groups; frequent folders on Home | Done |
 | Pin by dragging a folder onto the pane, reorder pins | Pins: Move up / Move down in the pane menu | Done |
 | Desktop, Downloads, Documents, Pictures, Music, Videos | Same (known folders) | Done |
 | This PC with drives | Same | Done |
@@ -294,12 +294,13 @@ Checked on 2026-12-11 against branch `native-app`, from the code and the running
 | Auto-scroll near the edge while dragging | Auto-scroll near the edge while dragging | Done |
 | Drop label "Move to Documents" by the cursor | Drop label by the cursor (Move to / Copy to <folder>) | Done |
 | Drag files onto a program file to open them with it | Missing | Missing |
+| Drag a folder or file onto the navigation pane to pin it | Drop on a group or the top of the pane; groups drag into other groups | Done |
 
 ## 15. Copying, moving and deleting
 
 | Feature | Rivet | Status |
 |---|---|---|
-| Progress with speed, ETA, items left | Rivet progress cards and Transfers panel | Done |
+| Progress with speed, ETA, items left | Rivet operations window (own taskbar entry, speed graph, closing cancels), plus the Transfers panel | Done |
 | Pause, cancel | Same | Done |
 | Several jobs at once | Same (parallel limit setting) | Done |
 | Conflict: Replace, Skip, Keep both, apply to all | Rivet dialog | Done |

@@ -82,6 +82,14 @@ fn get_named(sub: &str, name: &str) -> Option<String> {
     Some(crate::from_wide(&buf))
 }
 
+fn delete_named(sub: &str, name: &str) {
+    let k = wide(&format!(r"Software\Classes\{sub}"));
+    let n = wide(name);
+    unsafe {
+        let _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, PCWSTR(k.as_ptr()), PCWSTR(n.as_ptr()));
+    }
+}
+
 fn delete_default(sub: &str) {
     let k = wide(&format!("Software\\Classes\\{sub}"));
     unsafe {
@@ -93,40 +101,59 @@ fn delete_default(sub: &str) {
 const WIN_E: &str = "CLSID\\{52205fd8-5dfb-447d-801a-d0b52f2e83e1}";
 
 /// Is Rivet set to open folders (per user)?
+/// The verb the default switch adds. It is separate from the installer's "Open in Rivet" entry
+/// and passes `--from-shell`, so Rivet can tell "a folder was opened" from "the user picked
+/// Open in Rivet" and hand folders opened inside File Explorer back to File Explorer.
+const DEFAULT_VERB: &str = "rivetdefault";
+
 pub fn is_default_file_manager() -> bool {
-    get("Directory\\shell").is_some_and(|v| v.eq_ignore_ascii_case("rivet"))
+    get("Directory\\shell").is_some_and(|v| v.eq_ignore_ascii_case(DEFAULT_VERB) || v.eq_ignore_ascii_case("rivet"))
+}
+
+/// Versions before 0.4 made the installer's verb the default (so folders opened inside File
+/// Explorer also went to Rivet). Move such a setup to the separate verb.
+/// The exe is the one already registered, so a copy of Rivet run from elsewhere never takes
+/// the registration over.
+pub fn migrate_default_file_manager() {
+    if !get("Directory\\shell").is_some_and(|v| v.eq_ignore_ascii_case("rivet")) {
+        return;
+    }
+    let Some(cmd) = get("Directory\\shell\\rivet\\command") else { return };
+    let Some(exe) = cmd.trim().strip_prefix('"').and_then(|c| c.split('"').next()).map(|e| e.to_string()) else { return };
+    set_default_file_manager(false, &exe);
+    set_default_file_manager(true, &exe);
 }
 
 /// Make Rivet open folders, drives and Win+E for this user, or undo it. Only the current
-/// user's registry (HKCU) is touched; undoing restores File Explorer.
+/// user's registry (HKCU) is touched; undoing restores File Explorer. Folders opened from
+/// inside a File Explorer window still open there (see `hand_back_to_explorer`).
 pub fn set_default_file_manager(on: bool, exe: &str) -> bool {
-    // The verb shares its key with the installer's "Open in Rivet" entry (registry names ignore
-    // case). A marker value records that this switch created it, so turning the switch off
-    // leaves the installer's entry in place.
+    // Older versions put the default on the installer's verb, marked with this value.
     const MARK: &str = "RivetDefaultSwitch";
     if on {
-        let cmd = format!("\"{exe}\" \"%1\"");
+        let cmd = format!("\"{exe}\" --from-shell \"%1\"");
         let mut ok = true;
         for c in ["Directory", "Drive"] {
-            let verb = format!("{c}\\shell\\rivet");
-            if get(&format!("{verb}\\command")).is_none() {
-                ok &= set(&verb, None, "Open in Rivet");
-                ok &= set(&format!("{verb}\\command"), None, &cmd);
-                ok &= set(&verb, Some(MARK), "1");
-            }
-            ok &= set(&format!("{c}\\shell"), None, "rivet");
+            let verb = format!("{c}\\shell\\{DEFAULT_VERB}");
+            // Plain "Open", and never "Extended" or otherwise hidden: File Explorer skips a hidden
+            // default verb and falls back to the next one (an app's "Play with ..." entry).
+            ok &= set(&verb, None, "Open");
+            delete_named(&verb, "Extended");
+            ok &= set(&format!("{verb}\\command"), None, &cmd);
+            ok &= set(&format!("{c}\\shell"), None, DEFAULT_VERB);
         }
         ok &= set(&format!("{WIN_E}\\shell\\opennewwindow\\command"), None, &format!("\"{exe}\""));
         ok &= set(&format!("{WIN_E}\\shell\\opennewwindow\\command"), Some("DelegateExecute"), "");
         ok
     } else {
         for c in ["Directory", "Drive"] {
-            if get(&format!("{c}\\shell")).is_some_and(|v| v.eq_ignore_ascii_case("rivet")) {
+            if get(&format!("{c}\\shell")).is_some_and(|v| v.eq_ignore_ascii_case(DEFAULT_VERB) || v.eq_ignore_ascii_case("rivet")) {
                 delete_default(&format!("{c}\\shell"));
             }
-            let verb = format!("{c}\\shell\\rivet");
-            if get_named(&verb, MARK).is_some() {
-                delete_tree(&verb);
+            delete_tree(&format!("{c}\\shell\\{DEFAULT_VERB}"));
+            let old = format!("{c}\\shell\\rivet");
+            if get_named(&old, MARK).is_some() {
+                delete_tree(&old);
             }
         }
         // Only what the switch added: the Win+E command, then its parents if nothing else is left.
@@ -134,6 +161,44 @@ pub fn set_default_file_manager(on: bool, exe: &str) -> bool {
         delete_if_empty(&format!("{WIN_E}\\shell"));
         delete_if_empty(WIN_E);
         true
+    }
+}
+
+/// When a folder was opened from inside a File Explorer window (double-click, Enter), send that
+/// window to the folder instead of opening Rivet. Returns true when File Explorer took it.
+pub fn hand_back_to_explorer(path: &str) -> bool {
+    use windows::core::Interface;
+    use windows::Win32::System::Com::{CoCreateInstance, IServiceProvider, CLSCTX_ALL};
+    use windows::Win32::UI::Shell::*;
+    use windows::Win32::UI::WindowsAndMessaging::{GetAncestor, GetClassNameW, GetForegroundWindow, GA_ROOT};
+    unsafe {
+        let fg = GetForegroundWindow();
+        let mut cls = [0u16; 64];
+        let n = GetClassNameW(fg, &mut cls) as usize;
+        let class = String::from_utf16_lossy(&cls[..n]);
+        if class != "CabinetWClass" && class != "ExploreWClass" {
+            return false; // the desktop, another app, Win+R: Rivet opens it
+        }
+        let Ok(windows) = CoCreateInstance::<_, IShellWindows>(&ShellWindows, None, CLSCTX_ALL) else { return false };
+        let count = windows.Count().unwrap_or(0);
+        for i in 0..count {
+            let Ok(d) = windows.Item(&windows::Win32::System::Variant::VARIANT::from(i)) else { continue };
+            let Ok(sp) = d.cast::<IServiceProvider>() else { continue };
+            let Ok(sb) = sp.QueryService::<IShellBrowser>(&SID_STopLevelBrowser) else { continue };
+            let Ok(h) = sb.GetWindow() else { continue };
+            if GetAncestor(h, GA_ROOT) != fg {
+                continue;
+            }
+            let w = wide(path);
+            let pidl = ILCreateFromPathW(PCWSTR(w.as_ptr()));
+            if pidl.is_null() {
+                return false;
+            }
+            let ok = sb.BrowseObject(pidl, SBSP_SAMEBROWSER | SBSP_ABSOLUTE).is_ok();
+            ILFree(Some(pidl));
+            return ok;
+        }
+        false
     }
 }
 

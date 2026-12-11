@@ -257,10 +257,7 @@ impl App {
         if writable {
             e.push(Entry::item(cmd_id(Cmd::CreateShortcut), "Create shortcut"));
         }
-        if one && all_files {
-            let pinned = self.settings.is_pinned(&paths[0]);
-            e.push(Entry::item(cmd_id(Cmd::PinToQuickAccess), if pinned { "Remove from navigation pane" } else { "Add to navigation pane" }));
-        }
+        e.extend(self.add_to_entries(paths));
         if one && all_dirs {
             let pinned = self.settings.is_pinned(&paths[0]);
             e.push(Entry::item(cmd_id(Cmd::PinToQuickAccess), if pinned { "Unpin from Quick access" } else { "Pin to Quick access" }));
@@ -358,6 +355,10 @@ impl App {
         }
         let key = self.key();
         if self.label_menu(id) || self.plugin_menu(id) || self.extra_menu(id, None) {
+            return;
+        }
+        let sel = self.selected_paths();
+        if self.add_to_chosen(id, &sel) {
             return;
         }
         if id == MENU_RESTORE {
@@ -705,6 +706,12 @@ impl App {
             "Show file name extensions" => self.exec(Cmd::ToggleExtensions),
             "Show protected operating system files" => self.exec(Cmd::ToggleProtected),
             "Item check boxes" => self.settings.show_checkboxes ^= true,
+            "File operations in their own window" => self.settings.ops_window ^= true,
+            "Folder sizes in the list" => {
+                self.settings.list_folder_sizes ^= true;
+                let k = self.key();
+                self.size_folders_in_view(k);
+            }
             "Show files in the navigation pane" => {
                 self.settings.tree_files ^= true;
                 self.nav_children.clear();

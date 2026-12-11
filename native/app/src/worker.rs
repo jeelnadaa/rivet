@@ -93,6 +93,8 @@ pub enum IconKey {
     Own(String, u32),
     /// Thumbnail of a file.
     Thumb(String, u32),
+    /// The icon of the app Rivet always opens an extension with: (extension, app id, size).
+    App(String, String, u32),
 }
 
 struct Queue {
@@ -125,6 +127,11 @@ fn worker(q: Arc<Queue>, thumbs: bool) {
                 let idx = rivet_win::icons::icon_index(&probe, dir, true);
                 index_cache.entry((idx, *s)).or_insert_with(|| rivet_win::icons::icon_pixels(idx, *s)).clone()
             }
+            IconKey::App(ext, id, _) => match id.strip_prefix("exe:") {
+                Some(exe) => rivet_win::extra::exe_icon(exe),
+                // A registered handler: its icon as the Open with list shows it.
+                None => rivet_win::extra::apps_for(&format!(r"C:\x.{ext}")).into_iter().find(|a| a.id == *id).and_then(|a| a.icon),
+            },
             IconKey::Own(p, s) => {
                 if *s > 48 && !thumbs {
                     rivet_win::icons::thumbnail(p, *s, false)

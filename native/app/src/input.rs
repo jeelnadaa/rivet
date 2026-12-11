@@ -129,7 +129,7 @@ impl App {
             return;
         }
         match h {
-            Hit::Caption | Hit::Min | Hit::Max | Hit::Close | Hit::MenuItem(..) | Hit::MenuPanel | Hit::DialogButton(_) | Hit::DialogPanel | Hit::DialogBackdrop | Hit::PageBack => {}
+            Hit::Caption | Hit::Min | Hit::Max | Hit::Close | Hit::MenuItem(..) | Hit::MenuPanel | Hit::DialogButton(_) | Hit::DialogPanel | Hit::DialogBackdrop | Hit::PageBack | Hit::OpsDetails => {}
             Hit::CompareAction(a) => self.compare_action(a),
             Hit::PropsPanel | Hit::PropsBackdrop | Hit::PropsClose | Hit::PropsDone | Hit::PropsToggle(_) | Hit::PropsButton(_) | Hit::PropsCopy(_) => {
                 self.props_click(&h);
@@ -224,8 +224,30 @@ impl App {
                     self.restore_all();
                 }
             }
+            Hit::NavUnpin(p) => {
+                let label = rivet_core::names::leaf(&p).to_string();
+                self.settings.pins.retain(|x| !x.path.eq_ignore_ascii_case(&p));
+                self.settings_dirty = true;
+                self.rebuild_nav();
+                self.toast(format!("Unpinned {label}. Right-click any folder > Pin to Quick access to pin it again."), false);
+            }
             Hit::Nav(p) if p == crate::app::ADD_PIN => self.ask_add_pin(None),
-            Hit::Nav(p) if crate::navgroups::group_of_path(&p).is_some() => self.toggle_nav(&p),
+            Hit::Nav(p) if p == crate::navgroups::NAV_BLANK => {}
+            Hit::Nav(p) if crate::navgroups::group_of_path(&p).is_some() => {
+                // Toggles on release; dragging moves the group into another one.
+                if let Some(i) = self.nav_nodes.iter().position(|n| n.path == p) {
+                    self.nav_focus = i;
+                }
+                self.group_drag = Some((p.clone(), false));
+                self.press = Some(Press::Location { path: p, x0: x, y0: y });
+            }
+            Hit::Nav(p) if dbl && !p.is_empty() && App::is_fs_path(&p) && !rivet_win::fs::is_dir(&p) => {
+                // Double-click a file in the pane: open it.
+                let hwnd = self.hwnd;
+                self.modals.push(Modal::Run(Box::new(move |_| {
+                    let _ = rivet_win::shell::open(hwnd, &p);
+                })));
+            }
             Hit::Nav(p) => {
                 if let Some(i) = self.nav_nodes.iter().position(|n| n.path == p) {
                     self.nav_focus = i;
@@ -275,18 +297,7 @@ impl App {
             }
             Hit::StatusView(m) => self.set_mode(m),
             Hit::Jobs => self.jobs_open = !self.jobs_open,
-            Hit::JobCancel(id) => {
-                if let Some(j) = self.jobs.iter().find(|j| j.id == id) {
-                    j.progress.cancel.store(true, Ordering::Relaxed);
-                    j.progress.paused.store(false, Ordering::Relaxed);
-                }
-            }
-            Hit::JobPause(id) => {
-                if let Some(j) = self.jobs.iter().find(|j| j.id == id) {
-                    let p = j.progress.paused.load(Ordering::Relaxed);
-                    j.progress.paused.store(!p, Ordering::Relaxed);
-                }
-            }
+            h @ (Hit::JobCancel(_) | Hit::JobPause(_)) => self.job_hit(h),
             Hit::JobsClear => self.jobs.retain(|j| j.finished.is_none()),
             Hit::UpdateNow => self.install_update_now(),
             Hit::UpdateLater => self.update_banner = false,
@@ -428,7 +439,7 @@ impl App {
             }
             Hit::Tab(i) | Hit::TabClose(i) => self.tab_menu(pt, i),
             Hit::ColHeader(..) | Hit::ColResize(..) => self.column_menu(pt),
-            Hit::Nav(p) if p == crate::app::ADD_PIN => self.add_row_menu(pt),
+            Hit::Nav(p) if p == crate::app::ADD_PIN || p == crate::navgroups::NAV_BLANK => self.add_row_menu(pt),
             Hit::Nav(p) if crate::navgroups::group_of_path(&p).is_some() => {
                 let g = crate::navgroups::group_of_path(&p).unwrap_or_default().to_string();
                 self.group_menu(pt, g);
@@ -439,6 +450,10 @@ impl App {
                     let mut own = self.nav_extra_entries(&p, is_crumb);
                     if !is_crumb && self.settings.is_pinned(&p) {
                         own.extend(self.group_entries(&p));
+                        own.push(rivet_win::menu::Entry::item(crate::navgroups::ADD_REMOVE, "Remove from navigation pane"));
+                        own.push(rivet_win::menu::Entry::Separator);
+                    } else {
+                        own.extend(self.add_to_entries(std::slice::from_ref(&p)));
                         own.push(rivet_win::menu::Entry::Separator);
                     }
                     own.extend([
@@ -464,7 +479,7 @@ impl App {
                                     app.settings_dirty = true;
                                     app.rebuild_nav();
                                 }
-                                _ if app.group_entry_chosen(id, &target) => {}
+                                _ if app.add_to_chosen(id, std::slice::from_ref(&target)) => {}
                                 _ => {
                                     app.extra_menu(id, Some(&target));
                                 }
@@ -559,6 +574,22 @@ impl App {
             Press::TermResize { y0, h0 } => {
                 self.term_resize_to(h0, y0, y);
                 Press::TermResize { y0, h0 }
+            }
+            Press::Location { path, x0, y0 } if crate::navgroups::group_of_path(&path).is_some() => {
+                if (x - x0).abs() > DRAG_THRESHOLD || (y - y0).abs() > DRAG_THRESHOLD {
+                    self.group_drag = Some((path.clone(), true));
+                }
+                if matches!(self.group_drag, Some((_, true))) {
+                    let over = match self.hit_at(x, y).map(|h| h.1) {
+                        Some(Hit::Nav(t)) | Some(Hit::NavToggle(t)) => self.nav_drop_group(&t).or_else(|| self.pinned_group_of(&t)).map(|g| if g.is_empty() { crate::app::ADD_PIN.to_string() } else { crate::navgroups::group_key(&g) }),
+                        _ => None,
+                    };
+                    if self.drop_hover != over {
+                        self.drop_hover = over;
+                        self.invalidate();
+                    }
+                }
+                Press::Location { path, x0, y0 }
             }
             Press::Location { path, x0, y0 } => {
                 if ((x - x0).abs() > DRAG_THRESHOLD || (y - y0).abs() > DRAG_THRESHOLD) && rivet_win::fs::exists(&path) {
@@ -730,11 +761,34 @@ impl App {
             return;
         }
         match self.press.take() {
+            Some(Press::Location { path, .. }) if crate::navgroups::group_of_path(&path).is_some() => {
+                let drag = self.group_drag.take();
+                let target = self.drop_hover.take();
+                match (drag, target) {
+                    (Some((_, true)), Some(t)) => {
+                        let g = crate::navgroups::group_of_path(&path).unwrap_or_default().to_string();
+                        let into = self.nav_drop_group(&t).unwrap_or_default();
+                        if into != g {
+                            self.move_group(&g, &into);
+                        }
+                    }
+                    (Some((_, true)), None) => {}
+                    _ => self.toggle_nav(&path),
+                }
+                self.invalidate();
+            }
             Some(Press::Location { path, .. }) => {
                 // Still pressed means it never became a drag (mouse_move turns a move past the
                 // threshold into one), so this is a click: open it even if the tree moved under
-                // the pointer meanwhile (children loading, rows animating).
-                self.navigate(&path);
+                // the pointer meanwhile (children loading, rows animating). A file shows in the
+                // main window, selected in its folder; a double-click opens it.
+                if App::is_fs_path(&path) && !rivet_win::fs::is_dir(&path) && rivet_win::fs::exists(&path) {
+                    if let Some(dir) = rivet_core::names::parent(&path) {
+                        self.navigate_select(&dir, Some(path.clone()));
+                    }
+                } else {
+                    self.navigate(&path);
+                }
             }
             Some(Press::Item { pane, pos, ctrl, shift, was_selected, .. }) => {
                 if was_selected && !ctrl && !shift {
@@ -1382,7 +1436,28 @@ impl App {
         self.invalidate();
     }
 
+    /// Pause / resume or cancel a job (from a card, the jobs list or the operations window).
+    pub fn job_hit(&mut self, h: Hit) {
+        match h {
+            Hit::JobCancel(id) => {
+                if let Some(j) = self.jobs.iter().find(|j| j.id == id) {
+                    j.progress.cancel.store(true, Ordering::Relaxed);
+                    j.progress.paused.store(false, Ordering::Relaxed);
+                }
+            }
+            Hit::JobPause(id) => {
+                if let Some(j) = self.jobs.iter().find(|j| j.id == id) {
+                    let p = j.progress.paused.load(Ordering::Relaxed);
+                    j.progress.paused.store(!p, Ordering::Relaxed);
+                }
+            }
+            _ => {}
+        }
+        self.invalidate();
+    }
+
     pub fn tick(&mut self) {
+        self.ops_sync();
         let now = Instant::now();
         self.spring_fire();
         self.update_taskbar();
