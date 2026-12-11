@@ -1522,6 +1522,11 @@ impl App {
 
     pub fn on_msg(&mut self, m: Msg) {
         match m {
+            Msg::Partial { token, items } => {
+                if let Some(key) = self.find_view_by_token(token) {
+                    self.apply_partial(key, token, items);
+                }
+            }
             Msg::Listed { token, result } => {
                 if let Some(key) = self.find_view_by_token(token) {
                     self.apply_listing(key, token, result);
@@ -1575,6 +1580,20 @@ impl App {
             Msg::JobDone { id, outcome } => self.on_job_done(id, outcome),
             Msg::ArchiveDone { id, result } => self.on_archive_done(id, result),
             Msg::FolderSize { path, bytes, files, folders } => self.on_folder_size(path, bytes, files, folders),
+            Msg::Devices(d) => {
+                for i in &d {
+                    self.shell_names.insert(i.path.clone(), i.name.clone());
+                }
+                let changed = d.len() != self.devices.len() || d.iter().zip(&self.devices).any(|(a, b)| a.path != b.path);
+                self.devices = d;
+                if changed {
+                    self.rebuild_nav();
+                    if self.cur_path() == rivet_win::shell::THIS_PC {
+                        let k = self.key();
+                        self.load(k, true);
+                    }
+                }
+            }
             Msg::Drives(d) => {
                 self.drives = d;
                 self.rebuild_nav();
@@ -1594,7 +1613,25 @@ impl App {
             }
             Msg::Update(ev) => self.on_update(ev),
             m @ (Msg::StorageProgress { .. } | Msg::StorageDone { .. } | Msg::DupProgress { .. } | Msg::DupDone { .. }) => self.on_tool_msg(m),
+            Msg::ShellOpen { folder, select } => {
+                // "Show in folder" from another app: come to the front with the item selected.
+                unsafe {
+                    use windows::Win32::UI::WindowsAndMessaging::*;
+                    if IsIconic(self.hwnd).as_bool() {
+                        let _ = ShowWindow(self.hwnd, SW_RESTORE);
+                    }
+                    let _ = SetForegroundWindow(self.hwnd);
+                }
+                self.navigate_select(&folder, select);
+            }
+            Msg::ShellNames(names) => {
+                self.shell_names.extend(names);
+                self.invalidate();
+            }
             Msg::TreeChildren { path, children } => {
+                for (p, l, _) in children.iter().filter(|c| !Self::is_fs_path(&c.0)) {
+                    self.shell_names.insert(p.clone(), l.clone());
+                }
                 self.nav_children.insert(vk_path(&path), children);
                 self.rebuild_nav();
             }

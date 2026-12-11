@@ -67,6 +67,12 @@ pub fn hdrop_bytes(paths: &[String]) -> Vec<u8> {
 
 /// Put files on the clipboard for Copy (`cut` false) or Cut (`cut` true).
 pub fn set_files(hwnd: HWND, paths: &[String], cut: bool) -> bool {
+    // Items with no disk path (files on a phone over USB) go on the clipboard as the Shell's
+    // own data object, which every file manager and Explorer can paste.
+    if paths.iter().any(|p| p.starts_with("::")) {
+        let Ok(d) = crate::shell::data_object(paths) else { return false };
+        return unsafe { windows::Win32::System::Ole::OleSetClipboard(&d) }.is_ok();
+    }
     let Some(_o) = Open::new(hwnd) else { return false };
     unsafe {
         let _ = EmptyClipboard();
@@ -118,7 +124,10 @@ pub fn paths_from_hdrop(h: HDROP) -> Vec<String> {
 pub fn get_files(hwnd: HWND) -> Option<(Vec<String>, bool)> {
     unsafe {
         if IsClipboardFormatAvailable(CF_HDROP.0 as u32).is_err() {
-            return None;
+            // Shell items without disk paths (copied from a phone in Rivet or Explorer).
+            let d = windows::Win32::System::Ole::OleGetClipboard().ok()?;
+            let paths = crate::dnd::data_paths(&d);
+            return if paths.is_empty() { None } else { Some((paths, false)) };
         }
         let _o = Open::new(hwnd)?;
         let h = GetClipboardData(CF_HDROP.0 as u32).ok()?;
@@ -136,7 +145,8 @@ pub fn get_files(hwnd: HWND) -> Option<(Vec<String>, bool)> {
 }
 
 pub fn has_files() -> bool {
-    unsafe { IsClipboardFormatAvailable(CF_HDROP.0 as u32).is_ok() }
+    let idlist = wide("Shell IDList Array");
+    unsafe { IsClipboardFormatAvailable(CF_HDROP.0 as u32).is_ok() || IsClipboardFormatAvailable(RegisterClipboardFormatW(PCWSTR(idlist.as_ptr()))).is_ok() }
 }
 
 pub fn get_text(hwnd: HWND) -> Option<String> {

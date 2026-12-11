@@ -47,6 +47,8 @@ Checked on 2026-12-11 against branch `native-app`, from the code and the running
 | Reopen tabs from last time | "Restore tabs" setting | Done |
 | Full screen (F11) | Same | Done |
 | Win+E opens the file manager | Optional switch "Open folders and Win+E in Rivet" | Done |
+| Another app's "Show in folder" (browser downloads, Electron apps) opens the folder with the file selected | With the switch on, Rivet is one of Windows' folder windows: an open Rivet window showing the folder selects the file, otherwise a new Rivet window opens there and selects it | Done (SHOpenFolderAndSelectItems: selected in 0.8 s with Rivet closed) |
+| Apps that run `explorer.exe /select,<file>` themselves | File Explorer opens | Not handled: explorer.exe ignores the default file manager |
 
 ## 2. Command bar (toolbar)
 
@@ -396,7 +398,8 @@ Checked on 2026-12-11 against branch `native-app`, from the code and the running
 | BitLocker, Optimize, Disk Cleanup | "More options" / Windows sheet | Done (Windows) |
 | Map network drive / Disconnect | Map network drive / Disconnect | Done |
 | Mapped drives listed | Same | Done |
-| Phones and cameras (MTP) | Through the Shell namespace | Partial (browse only) |
+| Phones and cameras (MTP) | Listed in This PC and the navigation pane with capacity; browse storage and folders with names in the breadcrumbs, tab and title; copy and paste from and into the phone through Windows' engine | Done (Pixel 8 over USB: 626-photo folder listed in 0.66 s, first items after 60 ms; a 2 MB file copied in 0.25 s) |
+| Other Shell locations under This PC (network locations, Wi-Fi devices) | Listed with the devices | Built |
 | CD/DVD burning | "More options" | Done (Windows) |
 | Mount ISO/VHD | Mount in the item menu | Done |
 

@@ -67,11 +67,63 @@ pub trait DropHost {
 pub fn data_paths(d: &IDataObject) -> Vec<String> {
     let fe = FORMATETC { cfFormat: CF_HDROP.0, ptd: std::ptr::null_mut(), dwAspect: DVASPECT_CONTENT.0, lindex: -1, tymed: TYMED_HGLOBAL.0 as u32 };
     unsafe {
-        let Ok(mut m) = d.GetData(&fe) else { return Vec::new() };
+        let Ok(mut m) = d.GetData(&fe) else { return shell_item_paths(d) };
         let paths = crate::clip::paths_from_hdrop(HDROP(m.u.hGlobal.0));
         ReleaseStgMedium(&mut m);
         paths
     }
+}
+
+/// Items with no disk path (a phone's files): their Shell parsing names, read from the
+/// "Shell IDList Array" (CIDA: a parent ID list and one relative ID list per item).
+fn shell_item_paths(d: &IDataObject) -> Vec<String> {
+    let v = cida_paths(d);
+    if !v.is_empty() {
+        return v;
+    }
+    shell_array_paths(d)
+}
+
+fn cida_paths(d: &IDataObject) -> Vec<String> {
+    use windows::Win32::UI::Shell::Common::ITEMIDLIST;
+    use windows::Win32::UI::Shell::{ILCombine, ILFree, IShellItem, SHCreateItemFromIDList, SIGDN_DESKTOPABSOLUTEPARSING};
+    let name = crate::wide("Shell IDList Array");
+    let cf = unsafe { windows::Win32::System::DataExchange::RegisterClipboardFormatW(windows::core::PCWSTR(name.as_ptr())) };
+    let fe = FORMATETC { cfFormat: cf as u16, ptd: std::ptr::null_mut(), dwAspect: DVASPECT_CONTENT.0, lindex: -1, tymed: TYMED_HGLOBAL.0 as u32 };
+    let mut out = Vec::new();
+    unsafe {
+        let Ok(mut m) = d.GetData(&fe) else { return out };
+        let g = m.u.hGlobal;
+        let base = windows::Win32::System::Memory::GlobalLock(g) as *const u8;
+        if !base.is_null() {
+            let count = *(base as *const u32) as usize;
+            let offs = base.add(4) as *const u32;
+            let parent = base.add(*offs as usize) as *const ITEMIDLIST;
+            for i in 0..count {
+                let child = base.add(*offs.add(i + 1) as usize) as *const ITEMIDLIST;
+                let full = ILCombine(Some(parent), Some(child));
+                if !full.is_null() {
+                    if let Ok(it) = SHCreateItemFromIDList::<IShellItem>(full) {
+                        let p = crate::shell::display_name(&it, SIGDN_DESKTOPABSOLUTEPARSING);
+                        if !p.is_empty() {
+                            out.push(p);
+                        }
+                    }
+                    ILFree(Some(full));
+                }
+            }
+            let _ = windows::Win32::System::Memory::GlobalUnlock(g);
+        }
+        ReleaseStgMedium(&mut m);
+    }
+    out
+}
+
+fn shell_array_paths(d: &IDataObject) -> Vec<String> {
+    use windows::Win32::UI::Shell::{IShellItemArray, SHCreateShellItemArrayFromDataObject, SIGDN_DESKTOPABSOLUTEPARSING};
+    let Ok(arr) = (unsafe { SHCreateShellItemArrayFromDataObject::<_, IShellItemArray>(d) }) else { return Vec::new() };
+    let n = unsafe { arr.GetCount() }.unwrap_or(0);
+    (0..n).filter_map(|i| unsafe { arr.GetItemAt(i) }.ok()).map(|it| crate::shell::display_name(&it, SIGDN_DESKTOPABSOLUTEPARSING)).filter(|p| !p.is_empty()).collect()
 }
 
 struct State {

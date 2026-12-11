@@ -120,6 +120,11 @@ impl App {
         if thumbs && !self.settings.icons_only && px >= 48 && !it.is_container() && matches!(category(it), Category::Image | Category::Video | Category::Document) && !it.is_online_only() {
             return IconKey::Thumb(it.path.clone(), px);
         }
+        // Files and folders on a phone: the type's icon from the cache. Asking the device for
+        // every item's own icon would cost a round trip each.
+        if rivet_win::shell::device_levels(&it.path).map(|l| l.len() > 2).unwrap_or(false) {
+            return if it.is_container() { IconKey::Ext("<dir>".into(), px) } else { IconKey::Ext(it.extension(), px) };
+        }
         if it.kind == ItemKind::Drive || it.kind == ItemKind::Virtual || rivet_win::icons::needs_own_icon(&it.name) || !App::is_fs_path(&it.path) {
             return IconKey::Own(it.path.clone(), px);
         }
@@ -611,7 +616,15 @@ impl App {
             self.hit(addr, Hit::Address);
             let icon = Rect::new(addr.x + 10.0, addr.y + 9.0, 16.0, 16.0);
             self.paint_location_icon(&cur, icon);
-            let mut segs: Vec<(String, String)> = if rivet_win::shell::is_virtual(&cur) {
+            let mut segs: Vec<(String, String)> = if let Some(levels) = rivet_win::shell::device_levels(&cur) {
+                // A phone or camera: This PC > Pixel 8 > Internal shared storage > DCIM.
+                let mut s = vec![(THIS_PC.to_string(), "This PC".to_string())];
+                s.extend(levels.into_iter().map(|p| {
+                    let l = self.label_for(&p);
+                    (p, l)
+                }));
+                s
+            } else if rivet_win::shell::is_virtual(&cur) {
                 vec![(cur.clone(), self.label_for(&cur))]
             } else {
                 let mut s = vec![(THIS_PC.to_string(), "This PC".to_string())];

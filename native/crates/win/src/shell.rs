@@ -199,7 +199,11 @@ impl Pidls {
         for p in paths {
             let w = wide(p);
             let mut pidl = std::ptr::null_mut();
-            unsafe { SHParseDisplayName(PCWSTR(w.as_ptr()), None, &mut pidl, 0, None)? };
+            if let Err(e) = unsafe { SHParseDisplayName(PCWSTR(w.as_ptr()), None, &mut pidl, 0, None) } {
+                // Folders on a phone: resolve level by level, then take the item's ID list.
+                let it = item_for(p).map_err(|_| e)?;
+                pidl = unsafe { SHGetIDListFromObject(&it)? };
+            }
             v.0.push(pidl);
         }
         Ok(v)
@@ -219,7 +223,43 @@ impl Drop for Pidls {
 
 pub fn item_for(path: &str) -> windows::core::Result<IShellItem> {
     let w = wide(path);
-    unsafe { SHCreateItemFromParsingName(PCWSTR(w.as_ptr()), None) }
+    let r = unsafe { SHCreateItemFromParsingName(PCWSTR(w.as_ptr()), None) };
+    if r.is_ok() {
+        return r;
+    }
+    // Phones and cameras (MTP): Windows parses the device but not the folders inside it in one
+    // go. Walk down from the device, one level at a time, as Explorer's own navigation does.
+    match device_levels(path) {
+        Some(levels) if levels.len() > 1 => device_item(&levels).ok_or_else(|| r.err().unwrap()),
+        _ => r,
+    }
+}
+
+fn device_item(levels: &[String]) -> Option<IShellItem> {
+    let w = wide(&levels[0]);
+    let mut cur: IShellItem = unsafe { SHCreateItemFromParsingName(PCWSTR(w.as_ptr()), None) }.ok()?;
+    for full in &levels[1..] {
+        let name = full.rsplit('\\').next()?;
+        let n = wide(name);
+        // The child's own name relative to its parent, then (if the handler refuses) a match
+        // on the full parsing name among the parent's children.
+        let next: Option<IShellItem> = unsafe { SHCreateItemFromRelativeName(&cur, PCWSTR(n.as_ptr()), None) }.ok().or_else(|| {
+            let en: IEnumShellItems = unsafe { cur.BindToHandler(None, &BHID_EnumItems) }.ok()?;
+            loop {
+                let mut buf: [Option<IShellItem>; 1] = Default::default();
+                let mut got = 0u32;
+                if unsafe { en.Next(&mut buf, Some(&mut got)) }.is_err() || got == 0 {
+                    return None;
+                }
+                let it = buf[0].take()?;
+                if display_name(&it, SIGDN_DESKTOPABSOLUTEPARSING).eq_ignore_ascii_case(full) {
+                    return Some(it);
+                }
+            }
+        });
+        cur = next?;
+    }
+    Some(cur)
 }
 
 pub fn item_array(paths: &[String]) -> windows::core::Result<IShellItemArray> {
@@ -240,6 +280,12 @@ pub fn data_object(paths: &[String]) -> windows::core::Result<IDataObject> {
 /// Enumerate a Shell namespace folder (Recycle Bin, Network, Libraries, phones over MTP).
 /// Items keep their parsing name as path so Shell verbs and context menus work on them.
 pub fn list_namespace(path: &str) -> windows::core::Result<Vec<Item>> {
+    list_namespace_with(path, |_| {})
+}
+
+/// Like `list_namespace`, calling `partial` with the items so far after every batch, so a
+/// phone or a slow network folder shows its first items while the rest are still coming.
+pub fn list_namespace_with(path: &str, mut partial: impl FnMut(&Vec<Item>)) -> windows::core::Result<Vec<Item>> {
     let folder = item_for(path)?;
     let en: IEnumShellItems = unsafe { folder.BindToHandler(None, &BHID_EnumItems)? };
     let mut out = Vec::new();
@@ -268,8 +314,62 @@ pub fn list_namespace(path: &str) -> windows::core::Result<Vec<Item>> {
         if r.is_err() || n == 0 {
             break;
         }
+        partial(&out);
     }
     Ok(out)
+}
+
+/// Windows' This PC folder.
+pub const COMPUTER: &str = "::{20D04FE0-3AEA-1069-A2D8-08002B30309D}";
+
+/// The levels of a device path under This PC, outermost first:
+/// `::{This PC}\\?\usb#...#{...}\SID-{...}\{...}` -> [device, storage, folder].
+/// The device id itself contains backslashes (`\\?\`), so it can't be split naively.
+pub fn device_levels(path: &str) -> Option<Vec<String>> {
+    let rest = path.strip_prefix(COMPUTER)?.strip_prefix('\\')?;
+    let (dev, tail) = if let Some(r) = rest.strip_prefix(r"\\?\") {
+        match r.find('\\') {
+            Some(i) => (format!(r"\\?\{}", &r[..i]), &r[i + 1..]),
+            None => (rest.to_string(), ""),
+        }
+    } else {
+        match rest.find('\\') {
+            Some(i) => (rest[..i].to_string(), &rest[i + 1..]),
+            None => (rest.to_string(), ""),
+        }
+    };
+    let mut cur = format!(r"{COMPUTER}\{dev}");
+    let mut out = vec![cur.clone()];
+    for part in tail.split('\\').filter(|p| !p.is_empty()) {
+        cur = format!(r"{cur}\{part}");
+        out.push(cur.clone());
+    }
+    Some(out)
+}
+
+/// The Shell's display name for a path ("Pixel 8", "Internal shared storage").
+pub fn shell_display_name(path: &str) -> Option<String> {
+    item_for(path).ok().map(|i| display_name(&i, SIGDN_NORMALDISPLAY)).filter(|n| !n.is_empty())
+}
+
+/// Everything in This PC that isn't a drive letter or a user folder: phones and cameras over
+/// USB (MTP/PTP), media players, scanners, network locations and other Shell devices.
+/// `skip` holds the user folders (which This PC also lists) in lower case.
+pub fn this_pc_devices(skip: &[String]) -> Vec<Item> {
+    let Ok(items) = list_namespace(COMPUTER) else { return Vec::new() };
+    items
+        .into_iter()
+        .filter(|i| {
+            let p = i.path.to_lowercase();
+            let drive_root = p.len() <= 3 && p.as_bytes().get(1) == Some(&b':');
+            !drive_root && !skip.iter().any(|s| *s == p.trim_end_matches('\\'))
+        })
+        .map(|mut i| {
+            // Shell devices are opened like folders, even when the Shell does not say so.
+            i.kind = ItemKind::Folder;
+            i
+        })
+        .collect()
 }
 
 pub(crate) fn fill_from_props(it: &IShellItem, i: &mut Item) {
@@ -289,6 +389,13 @@ pub(crate) fn fill_from_props(it: &IShellItem, i: &mut Item) {
             let key = windows::Win32::Foundation::PROPERTYKEY { fmtid: GUID::from_u128(0x9b174b33_40ff_11d2_a27e_00c04fc30871), pid: 3 };
             if let Ok(f) = i2.GetFileTime(&key) {
                 i.modified = ((f.dwHighDateTime as u64) << 32) | f.dwLowDateTime as u64;
+            }
+        }
+        // Storage on a device (a phone's "Internal shared storage"): free space and capacity.
+        let fs_key = |pid| windows::Win32::Foundation::PROPERTYKEY { fmtid: GUID::from_u128(0x9b174b35_40ff_11d2_a27e_00c04fc30871), pid };
+        if let (Ok(free), Ok(total)) = (i2.GetUInt64(&fs_key(2)), i2.GetUInt64(&fs_key(3))) {
+            if total > 0 && free <= total {
+                i.capacity = Some((free, total));
             }
         }
         if let Ok(s) = i2.GetString(&windows::Win32::Storage::EnhancedStorage::PKEY_ItemTypeText) {
