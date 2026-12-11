@@ -1413,6 +1413,7 @@ impl App {
                     }
                 }
             }
+            Msg::Relisted { token, items } => self.on_relisted(token, items),
             Msg::Icon { key, px } => {
                 self.icons.done(&key);
                 let bmp = px.as_ref().and_then(|p| self.gfx.upload(p));

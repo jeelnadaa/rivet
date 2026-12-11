@@ -3,9 +3,20 @@
 use crate::gfx::Rect;
 use rivet_core::select::Selection;
 use rivet_core::settings::{FolderView, ViewMode};
-use rivet_core::sort::{compare, natural_cmp, Column, GroupBy};
+use rivet_core::sort::{natural_cmp, Column, GroupBy};
 use rivet_core::Item;
 use std::collections::HashSet;
+
+/// FNV-1a over the case-folded path, without allocating.
+fn path_hash(p: &str) -> u64 {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for c in p.chars() {
+        let c = if c.is_ascii() { c.to_ascii_lowercase() } else { c.to_lowercase().next().unwrap_or(c) };
+        h ^= c as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    h
+}
 
 pub struct GroupHeader {
     pub rect: Rect,
@@ -54,7 +65,8 @@ pub struct View {
     pub pending_rename: bool,
     pub virtual_page: bool,
     /// Lower-cased paths in display order as of the last rebuild (selection identity).
-    order_keys: Vec<String>,
+    /// Path hashes in display order (case-folded), to keep the selection across a re-sort.
+    order_keys: Vec<u64>,
 }
 
 pub const PAD: f32 = 10.0;
@@ -115,8 +127,8 @@ impl View {
         self.order.iter().position(|&i| self.items[i].path.eq_ignore_ascii_case(path))
     }
 
-    fn keys(&self) -> Vec<String> {
-        self.order.iter().map(|&i| self.items[i].path.to_lowercase()).collect()
+    fn keys(&self) -> Vec<u64> {
+        self.order.iter().map(|&i| path_hash(&self.items[i].path)).collect()
     }
 
     /// Re-sort / re-filter, keeping selection and focus by identity.
@@ -127,9 +139,7 @@ impl View {
         // Sort a copy of the items' indices.
         let mut idx: Vec<usize> = (0..self.items.len()).filter(|&i| filt.is_empty() || self.items[i].name.to_lowercase().contains(&filt)).collect();
         if !self.virtual_page {
-            let key = self.fv.sort;
-            let items = &self.items;
-            idx.sort_by(|&a, &b| compare(&items[a], &items[b], key, type_name));
+            rivet_core::sort::sort_indices(&self.items, &mut idx, self.fv.sort, type_name);
         }
         // Grouping keeps the sort inside each group; groups are ordered by label.
         if self.fv.group != GroupBy::None || self.virtual_page {

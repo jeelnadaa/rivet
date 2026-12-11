@@ -32,6 +32,8 @@ pub enum Msg {
     Git { path: String, root: Option<String>, status: Option<rivet_core::git::Status> },
     RuleHit { rule: usize, path: String },
     Listed { token: u64, result: Result<Vec<Item>, String> },
+    /// A watched folder, listed again after a change.
+    Relisted { token: u64, items: Vec<Item> },
     Icon { key: IconKey, px: Option<Pixels> },
     Search { token: u64, ev: rivet_win::search::Event },
     JobDone { id: u64, outcome: rivet_win::fileop::Outcome },

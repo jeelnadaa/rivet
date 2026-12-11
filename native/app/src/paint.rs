@@ -304,6 +304,16 @@ impl App {
     }
 
     pub fn paint(&mut self) {
+        let t0 = std::time::Instant::now();
+        let after_load = self.perf_paint.take();
+        self.paint_inner();
+        if let Some(t) = after_load {
+            crate::app::perf("paint", t0);
+            crate::app::perf("load-to-painted", t);
+        }
+    }
+
+    fn paint_inner(&mut self) {
         self.hits.clear();
         self.animating = false;
         self.handler_target = None;

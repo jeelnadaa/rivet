@@ -346,6 +346,7 @@ pub struct App {
     /// The last pop-up description worked out on a worker (path, text), and the one asked for.
     pub tip: Option<(String, String)>,
     pub tip_pending: Option<String>,
+    pub perf_paint: Option<std::time::Instant>,
     /// The download dialog, while open.
     pub dl: Option<crate::download::Dl>,
 }
@@ -356,6 +357,20 @@ pub fn group_label_for(virtual_page: bool, group: GroupBy, i: &Item) -> String {
         return i.type_name.clone().unwrap_or_default();
     }
     rivet_core::sort::group_label(i, group, rivet_win::now_filetime(), &|x| shell::type_name(x))
+}
+
+/// Timing notes for performance work (RIVET_PERF=<file>).
+pub fn perf(label: &str, t: std::time::Instant) {
+    if let Some(f) = std::env::var_os("RIVET_PERF") {
+        let line = format!("{label} {:.1} ms
+", t.elapsed().as_secs_f64() * 1000.0);
+        let _ = std::fs::OpenOptions::new().create(true).append(true).open(f).and_then(|mut f| std::io::Write::write_all(&mut f, line.as_bytes()));
+    }
+}
+
+thread_local! {
+    /// Watch tokens with a re-list in flight, and whether another change came in meanwhile.
+    static RELISTING: std::cell::RefCell<HashMap<u64, bool>> = std::cell::RefCell::new(HashMap::new());
 }
 
 pub fn settings_path() -> PathBuf {
@@ -483,6 +498,7 @@ impl App {
             dups: None,
             tip: None,
             tip_pending: None,
+            perf_paint: None,
             dl: None,
         };
         app.nav_expanded.insert(THIS_PC.to_string());
@@ -938,12 +954,14 @@ impl App {
         }
         let fast = Self::is_fs_path(&path) && !path.starts_with("\\\\") && self.drives.iter().any(|d| path.to_lowercase().starts_with(&d.root.to_lowercase()) && d.kind == rivet_win::fs::DriveKind::Fixed) && !path.to_lowercase().contains(".zip\\") && !path.to_lowercase().ends_with(".zip");
         let list = move || -> Result<Vec<Item>, String> {
+            let t0 = std::time::Instant::now();
             let bare_server = path.starts_with(r"\\") && !path.trim_start_matches('\\').trim_end_matches('\\').contains('\\');
             let r = if App::is_fs_path(&path) && !bare_server && !path.to_lowercase().ends_with(".zip") && !path.to_lowercase().contains(".zip\\") {
                 rivet_win::fs::list(&path, filter).map_err(|e| e.message())
             } else {
                 shell::list_namespace(&path).map_err(|e| e.message())
             };
+            perf("  enumerate", t0);
             r.map(|mut items| {
                 for i in items.iter_mut() {
                     if i.type_name.is_none() {
@@ -955,8 +973,13 @@ impl App {
         };
         if fast {
             // Local fixed disks list in a few milliseconds: do it now, no blank frame.
+            let t = std::time::Instant::now();
             let r = list();
+            perf("list", t);
+            let t = std::time::Instant::now();
             self.apply_listing(key, token, r);
+            perf("apply", t);
+            self.perf_paint = Some(std::time::Instant::now());
         } else {
             worker::spawn("rivet-list", move || {
                 let r = list();
@@ -993,9 +1016,13 @@ impl App {
             }
         }
         let (vp, g) = (v.virtual_page, v.fv.group);
+        let t = std::time::Instant::now();
         v.rebuild(&|i| shell::type_name(i), &|i| group_label_for(vp, g, i));
+        perf("  rebuild", t);
+        let t = std::time::Instant::now();
         self.apply_pending(key);
         self.inspector_changed();
+        perf("  pending+inspector", t);
         self.invalidate();
     }
 
@@ -1038,23 +1065,55 @@ impl App {
     }
 
     pub fn on_watch(&mut self, token: u64) {
-        if let Some(key) = self.find_view_by_token(token) {
-            // Re-list in place; the watcher stays (it carries the old token, so keep it by
-            // giving the new load the same token).
-            let filter = self.filter();
-            let v = self.views.get_mut(&key).unwrap();
-            if v.search.is_some() || v.loading {
-                return;
+        // Re-list on a worker so a folder of 100,000 files never stalls the window. Changes
+        // that arrive while a re-list runs are folded into one more pass when it finishes.
+        let Some(key) = self.find_view_by_token(token) else { return };
+        let filter = self.filter();
+        let v = self.views.get_mut(&key).unwrap();
+        if v.search.is_some() || v.loading {
+            return;
+        }
+        let first = RELISTING.with(|r| {
+            let mut r = r.borrow_mut();
+            match r.get_mut(&token) {
+                Some(again) => {
+                    *again = true;
+                    false
+                }
+                None => {
+                    r.insert(token, false);
+                    true
+                }
             }
-            let path = v.path.clone();
+        });
+        if !first {
+            return;
+        }
+        let path = v.path.clone();
+        worker::spawn("rivet-relist", move || {
             if let Ok(mut items) = rivet_win::fs::list(&path, filter) {
                 for i in items.iter_mut() {
                     i.type_name = Some(shell::type_name(i));
                 }
+                post(Msg::Relisted { token, items });
+            } else {
+                post(Msg::Relisted { token, items: Vec::new() });
+            }
+        });
+    }
+
+    pub fn on_relisted(&mut self, token: u64, items: Vec<Item>) {
+        let again = RELISTING.with(|r| r.borrow_mut().remove(&token)).unwrap_or(false);
+        if let Some(key) = self.find_view_by_token(token) {
+            let v = self.views.get_mut(&key).unwrap();
+            if v.search.is_none() && !v.loading && (!items.is_empty() || rivet_win::fs::exists(&v.path)) {
                 v.items = items;
                 self.rebuild_view(key);
                 self.apply_pending(key);
             }
+        }
+        if again {
+            self.on_watch(token);
         }
     }
 

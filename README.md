@@ -14,8 +14,11 @@ browser engine. It works offline, collects no telemetry and has no AI features.
 - Its own interface throughout: menus, dialogs, copy progress, Settings, Properties and tooltips
   are drawn by Rivet and animated. Windows does the file work underneath.
 - Explorer's shortcuts, plus a command palette (Ctrl+Shift+P).
-- File operations go through Windows' own engine (IFileOperation). Rivet asks about conflicts
-  itself, and rename, move, copy, create and delete can be undone (Ctrl+Z / Ctrl+Y).
+- Fast: a folder of 100,000 files opens in about a quarter of a second. Copies of plain local
+  files run in parallel on Rivet's own engine (about 14 times faster than the Shell with many
+  small files) and same-drive moves are instant; links, cloud files, network shares and the
+  Recycle Bin go through Windows' engine (IFileOperation). Rivet asks about conflicts itself,
+  and rename, move, copy, create and delete can be undone (Ctrl+Z / Ctrl+Y).
 - Third-party menu entries (7-Zip, WinRAR, ...) under "More options", Open with, and drag and
   drop with other apps.
 - Instant search with filters such as `ext:pdf size:>10MB modified:week -draft`, batch rename,

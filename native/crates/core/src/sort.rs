@@ -82,11 +82,45 @@ pub fn natural_cmp(a: &str, b: &str) -> Ordering {
     }
 }
 
+/// Append a key for `s` that orders, compared as a slice, exactly like `natural_cmp`.
+/// Building keys once and comparing slices sorts 100,000 names many times faster than
+/// calling `natural_cmp` for every comparison.
+///
+/// A digit run becomes `'0'`, the length without leading zeros, the digits, then the full
+/// length. `'0'` against any other character orders like the first digit would, because no
+/// other character falls between '0' and '9'.
+pub fn natural_key(s: &str, out: &mut Vec<u32>) {
+    let b = s.as_bytes();
+    let mut i = 0;
+    while i < b.len() {
+        let c = b[i];
+        if c.is_ascii_digit() {
+            let start = i;
+            while i < b.len() && b[i].is_ascii_digit() {
+                i += 1;
+            }
+            let run = &b[start..i];
+            let trimmed = &run[run.iter().position(|&d| d != b'0').unwrap_or(run.len())..];
+            out.push('0' as u32);
+            out.push(trimmed.len() as u32);
+            out.extend(trimmed.iter().map(|&d| d as u32));
+            out.push(run.len() as u32);
+        } else if c < 0x80 {
+            out.push(c.to_ascii_lowercase() as u32);
+            i += 1;
+        } else {
+            let ch = s[i..].chars().next().unwrap();
+            out.push(fold(ch) as u32);
+            i += ch.len_utf8();
+        }
+    }
+}
+
 fn fold(c: char) -> char {
     c.to_lowercase().next().unwrap_or(c)
 }
 
-fn kind_rank(i: &Item) -> u8 {
+pub fn kind_rank(i: &Item) -> u8 {
     match i.kind {
         ItemKind::Drive | ItemKind::Virtual => 0,
         ItemKind::Folder => 1,
@@ -211,5 +245,96 @@ mod tests {
         assert_eq!(v.iter().map(|i| i.name.as_str()).collect::<Vec<_>>(), ["z", "a", "b"]);
         sort_items(&mut v, SortKey { column: Column::Name, ascending: false }, |_| String::new());
         assert_eq!(v.iter().map(|i| i.name.as_str()).collect::<Vec<_>>(), ["b", "a", "z"]);
+    }
+}
+
+#[cfg(test)]
+mod natural_key_tests {
+    use super::*;
+    #[test]
+    fn keys_order_like_natural_cmp() {
+        let names = ["file 10.txt", "file 2.txt", "file 02.txt", "File 2.TXT", "a", "A", "a0", "a00", "a1b", "a01b", "a-1", "a_1", "a 1", "Äpfel", "apfel", "zebra", "10", "9", "009", "x9y", "x10", "x", "", "résumé", "Resume", "~tmp", "file 2", "file 2 (1)", "a.b", "a b", "ab", "a1", "a1.txt", "1a", "01a"];
+        let key = |s: &str| {
+            let mut k = Vec::new();
+            natural_key(s, &mut k);
+            k
+        };
+        for a in names {
+            for b in names {
+                assert_eq!(key(a).cmp(&key(b)), natural_cmp(a, b), "{a:?} vs {b:?}");
+            }
+        }
+    }
+}
+
+/// Sort item indices like `compare`, using precomputed keys (fast for very large folders).
+pub fn sort_indices(items: &[Item], idx: &mut [usize], key: SortKey, type_name: &dyn Fn(&Item) -> String) {
+    if key.column == Column::Path {
+        idx.sort_by(|&a, &b| compare(&items[a], &items[b], key, type_name));
+        return;
+    }
+    // Name keys, packed in one buffer.
+    let mut buf: Vec<u32> = Vec::with_capacity(idx.len() * 16);
+    let mut span = vec![(0u32, 0u32); items.len()];
+    for &i in idx.iter() {
+        let s = buf.len();
+        natural_key(&items[i].name, &mut buf);
+        span[i] = (s as u32, buf.len() as u32);
+    }
+    // One number per item for the sort column (types are ranked by their sorted names).
+    let mut col = vec![0u64; items.len()];
+    match key.column {
+        Column::Type => {
+            let names: Vec<String> = (0..items.len()).map(|i| if idx.is_empty() { String::new() } else { items[i].type_name.clone().unwrap_or_else(|| type_name(&items[i])) }).collect();
+            let mut distinct: Vec<&str> = names.iter().map(|s| s.as_str()).collect();
+            distinct.sort_by(|a, b| natural_cmp(a, b));
+            distinct.dedup();
+            let rank: std::collections::HashMap<&str, u64> = distinct.iter().enumerate().map(|(r, s)| (*s, r as u64)).collect();
+            for &i in idx.iter() {
+                col[i] = rank[names[i].as_str()];
+            }
+        }
+        Column::Modified => idx.iter().for_each(|&i| col[i] = items[i].modified),
+        Column::Created => idx.iter().for_each(|&i| col[i] = items[i].created),
+        Column::Accessed => idx.iter().for_each(|&i| col[i] = items[i].accessed),
+        Column::Size => idx.iter().for_each(|&i| col[i] = items[i].size.unwrap_or(0)),
+        Column::Attributes => idx.iter().for_each(|&i| col[i] = items[i].attributes as u64),
+        Column::Name | Column::Path => {}
+    }
+    let nk = |i: usize| &buf[span[i].0 as usize..span[i].1 as usize];
+    idx.sort_by(|&a, &b| {
+        let o = kind_rank(&items[a]).cmp(&kind_rank(&items[b])).then(col[a].cmp(&col[b])).then_with(|| nk(a).cmp(nk(b)));
+        if key.ascending {
+            o
+        } else {
+            o.reverse()
+        }
+    });
+}
+
+#[cfg(test)]
+mod sort_indices_tests {
+    use super::*;
+    use crate::ItemKind;
+    #[test]
+    fn matches_compare() {
+        let mut items = Vec::new();
+        for (n, k, sz, m) in [("b10.txt", ItemKind::File, 5, 3), ("b9.txt", ItemKind::File, 5, 2), ("A", ItemKind::Folder, 0, 9), ("a2.pdf", ItemKind::File, 1, 1), ("Z.jpg", ItemKind::File, 9, 9), ("c", ItemKind::Folder, 0, 1)] {
+            let mut i = Item::new(n.to_string(), format!("C:/x/{n}"), k);
+            i.size = (k == ItemKind::File).then_some(sz);
+            i.modified = m;
+            items.push(i);
+        }
+        let tn = |i: &Item| if i.kind == ItemKind::Folder { "File folder".to_string() } else { format!("{} File", i.extension()) };
+        for column in [Column::Name, Column::Type, Column::Size, Column::Modified] {
+            for ascending in [true, false] {
+                let key = SortKey { column, ascending };
+                let mut a: Vec<usize> = (0..items.len()).collect();
+                let mut b = a.clone();
+                a.sort_by(|&x, &y| compare(&items[x], &items[y], key, &tn));
+                sort_indices(&items, &mut b, key, &tn);
+                assert_eq!(a, b, "{column:?} {ascending}");
+            }
+        }
     }
 }

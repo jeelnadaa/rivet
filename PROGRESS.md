@@ -138,6 +138,9 @@ sizes, animation timers that run only while something moves. Release build: fat 
 | Copy folder tree as text | Done |
 | Hide temporary folders (*.tmp, ~, random names) in the navigation pane | Done (setting, on by default) |
 | Crash note: a panic writes `crash.log` next to the settings | Built |
+| Speed: a folder of 100,000 files lists, sorts and paints in about 250 ms (NTFS needs ~90 ms of that); sort keys are built once per item | Done (measured with RIVET_PERF) |
+| Speed: Rivet's own copy, move and permanent delete for plain local files (parallel CopyFileExW, rename for same-drive moves); links, cloud files, network and ZIP go to IFileOperation | Done. 10,000 files + 384 MB: copy 5.4 s vs 73.9 s with the Shell, move 11 ms vs 337 ms, delete 1.7 s vs 4.8 s |
+| Watched folders re-list on a worker; changes during a re-list fold into one more pass | Done (40 files into a 100k folder: longest stall 125 ms) |
 | Open folders and Win+E in Rivet (per user, reversible) | Done. Turned on and off in testing: a drive opened in Rivet, and turning it off kept the installer's "Open in Rivet" entry. |
 
 ## Not done
