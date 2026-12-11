@@ -80,6 +80,47 @@ fn unique(dir: &Path, name: &str) -> PathBuf {
 /// Download `url` into `dir`. `progress(done, total)` returns false to cancel (total is 0 when
 /// the server does not say). Interrupted transfers retry and resume where the server allows.
 pub fn fetch(url: &str, dir: &Path, progress: &mut dyn FnMut(u64, u64, &str) -> bool) -> Result<PathBuf, String> {
+    fetch_as(url, dir, None, progress)
+}
+
+/// What a download will be, asked before it starts: (file name, size, MIME type). Servers
+/// that refuse HEAD are asked for the first byte instead.
+pub fn probe(url: &str) -> Result<(String, Option<u64>, Option<String>), String> {
+    if !(url.starts_with("http://") || url.starts_with("https://")) {
+        return Err("Only http:// and https:// addresses can be downloaded.".into());
+    }
+    let a = agent();
+    let mut name = name_from_url(url);
+    let head = |r: &ureq::http::Response<ureq::Body>| -> (Option<String>, Option<u64>, Option<String>) {
+        let h = r.headers();
+        let disp = h.get("content-disposition").and_then(|v| v.to_str().ok()).and_then(name_from_disposition);
+        let len = h.get("content-range").and_then(|v| v.to_str().ok()).and_then(|v| v.rsplit('/').next()).and_then(|v| v.parse::<u64>().ok()).or_else(|| h.get("content-length").and_then(|v| v.to_str().ok()).and_then(|v| v.parse::<u64>().ok()));
+        let ty = h.get("content-type").and_then(|v| v.to_str().ok()).map(|v| v.split(';').next().unwrap_or(v).trim().to_string());
+        (disp, len, ty)
+    };
+    let r = a.head(url).call().map_err(|e| format!("Couldn't reach the server: {e}"))?;
+    let (mut disp, mut len, mut ty) = if r.status().as_u16() < 400 { head(&r) } else { (None, None, None) };
+    if r.status().as_u16() >= 400 || len.is_none() {
+        if let Ok(r2) = a.get(url).header("Range", "bytes=0-0").call() {
+            if r2.status().as_u16() >= 400 && r.status().as_u16() >= 400 {
+                return Err(format!("The server answered {} {}", r2.status().as_u16(), r2.status().canonical_reason().unwrap_or("")));
+            }
+            let (d2, l2, t2) = head(&r2);
+            if r2.status().as_u16() == 206 || l2.map(|l| l > 1).unwrap_or(false) {
+                len = len.or(l2);
+            }
+            disp = disp.or(d2);
+            ty = ty.or(t2);
+        }
+    }
+    if let Some(d) = disp {
+        name = d;
+    }
+    Ok((name, len, ty))
+}
+
+/// `fetch` saving under `want` (cleaned, made unique) instead of the server's name.
+pub fn fetch_as(url: &str, dir: &Path, want: Option<&str>, progress: &mut dyn FnMut(u64, u64, &str) -> bool) -> Result<PathBuf, String> {
     if !(url.starts_with("http://") || url.starts_with("https://")) {
         return Err("Only http:// and https:// addresses can be downloaded.".into());
     }
@@ -119,7 +160,9 @@ pub fn fetch(url: &str, dir: &Path, progress: &mut dyn FnMut(u64, u64, &str) -> 
             let _ = fs::remove_file(&part);
             return Err(format!("The server answered {status} {}", resp.status().canonical_reason().unwrap_or("")));
         }
-        if let Some(d) = resp.headers().get("content-disposition").and_then(|v| v.to_str().ok()).and_then(name_from_disposition) {
+        if let Some(w) = want {
+            name = clean(w);
+        } else if let Some(d) = resp.headers().get("content-disposition").and_then(|v| v.to_str().ok()).and_then(name_from_disposition) {
             name = d;
         }
         let len = resp.headers().get("content-length").and_then(|v| v.to_str().ok()).and_then(|v| v.parse::<u64>().ok());

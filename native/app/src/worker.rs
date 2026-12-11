@@ -20,11 +20,26 @@ pub enum Msg {
     CompareDone { token: u64, diffs: Vec<rivet_core::compare::Diff> },
     TermOutput(Option<Vec<u8>>),
     Alert { title: String, body: String },
+    /// A background action finished: say so, and reload these files' thumbnails.
+    Done { text: String, error: bool, refresh: Vec<String> },
+    /// A folder's pop-up description.
+    Tip { path: String, text: String },
+    Mapped { remote: String, result: Result<char, String> },
     PropsSize { token: u64, size: (u64, u64, u64), done: bool },
+    PropsDisk { token: u64, bytes: u64 },
+    Probed { token: u64, result: Result<(String, Option<u64>, Option<String>), String> },
     Connected { path: String, label: String, ok: bool },
     Git { path: String, root: Option<String>, status: Option<rivet_core::git::Status> },
     RuleHit { rule: usize, path: String },
     Listed { token: u64, result: Result<Vec<Item>, String> },
+    /// The Shell part of a context menu, built on the shell-menu thread.
+    ShellReady { token: u64, extras: Vec<rivet_win::menu::Node>, apps: Vec<rivet_win::shell::AssocApp> },
+    /// The shell-menu thread ran (or declined) the chosen command.
+    ShellChosen { token: u64, choice: rivet_win::menu::Choice },
+    /// Apps for the Open with dialog.
+    Apps { token: u64, apps: Vec<rivet_win::extra::AppChoice> },
+    /// A watched folder, listed again after a change.
+    Relisted { token: u64, items: Vec<Item> },
     Icon { key: IconKey, px: Option<Pixels> },
     Search { token: u64, ev: rivet_win::search::Event },
     JobDone { id: u64, outcome: rivet_win::fileop::Outcome },
@@ -33,7 +48,7 @@ pub enum Msg {
     Drives(Vec<rivet_win::fs::Drive>),
     Preview { path: String, text: Option<String> },
     Update(crate::updater::Event),
-    TreeChildren { path: String, children: Vec<(String, String)> },
+    TreeChildren { path: String, children: Vec<(String, String, bool)> },
     StorageProgress { token: u64, files: u64, bytes: u64, current: String },
     StorageDone { token: u64, root: Box<rivet_win::analyze::Node> },
     DupProgress { token: u64, current: String },

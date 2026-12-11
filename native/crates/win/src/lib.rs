@@ -7,6 +7,8 @@ pub mod analyze;
 pub mod clip;
 pub mod dates;
 pub mod dnd;
+pub mod extra;
+pub mod fastop;
 pub mod fileop;
 pub mod fs;
 pub mod icons;

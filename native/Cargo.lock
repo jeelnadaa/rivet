@@ -747,7 +747,7 @@ dependencies = [
 
 [[package]]
 name = "rivet"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "embed-resource",
  "rivet-archive",
@@ -762,7 +762,7 @@ dependencies = [
 
 [[package]]
 name = "rivet-archive"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "flate2",
  "tar",
@@ -771,7 +771,7 @@ dependencies = [
 
 [[package]]
 name = "rivet-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -779,7 +779,7 @@ dependencies = [
 
 [[package]]
 name = "rivet-update"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",
@@ -792,7 +792,7 @@ dependencies = [
 
 [[package]]
 name = "rivet-win"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rivet-core",
  "sha2",

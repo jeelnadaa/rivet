@@ -116,7 +116,7 @@ impl App {
 
     fn icon_key(&self, it: &Item, dip: f32, thumbs: bool) -> IconKey {
         let px = self.icon_px(dip);
-        if thumbs && px >= 48 && !it.is_container() && matches!(category(it), Category::Image | Category::Video | Category::Document) && !it.is_online_only() {
+        if thumbs && !self.settings.icons_only && px >= 48 && !it.is_container() && matches!(category(it), Category::Image | Category::Video | Category::Document) && !it.is_online_only() {
             return IconKey::Thumb(it.path.clone(), px);
         }
         if it.kind == ItemKind::Drive || it.kind == ItemKind::Virtual || rivet_win::icons::needs_own_icon(&it.name) || !App::is_fs_path(&it.path) {
@@ -146,6 +146,77 @@ impl App {
     /// Draw an item's icon: folders are Rivet's folder objects, everything else Shell icons
     /// or thumbnails (falling back to the icon while a thumbnail loads).
     fn draw_icon(&mut self, it: &Item, r: Rect, thumbs: bool, hover: bool) {
+        self.draw_icon_body(it, r, thumbs, hover);
+        self.paint_badges(it, r);
+    }
+
+    /// Name colour: Folder Options can show compressed files in blue and encrypted ones in green.
+    fn name_col(&self, it: &Item, alpha: f32) -> Rgba {
+        let p = &self.pal;
+        let c = if self.settings.color_compressed && it.attributes & 0x4000 != 0 {
+            if p.dark { Rgba(0.45, 0.85, 0.5, 1.0) } else { Rgba(0.0, 0.5, 0.12, 1.0) }
+        } else if self.settings.color_compressed && it.attributes & 0x800 != 0 {
+            if p.dark { Rgba(0.5, 0.7, 1.0, 1.0) } else { Rgba(0.0, 0.3, 0.85, 1.0) }
+        } else {
+            p.text
+        };
+        c.alpha(alpha)
+    }
+
+    /// Rivet's overlay badges: a shortcut arrow on shortcuts and links, and the sync state of
+    /// files in OneDrive.
+    fn paint_badges(&mut self, it: &Item, r: Rect) {
+        if it.kind == ItemKind::Drive || it.kind == ItemKind::Virtual {
+            return;
+        }
+        let cloud = rivet_win::extra::cloud_state(&it.path, it.attributes);
+        let ext = it.extension();
+        let link = (!it.is_container() && (ext == "lnk" || ext == "url")) || (it.attributes & 0x400 != 0 && cloud.is_none() && App::is_fs_path(&it.path));
+        let s = (r.w * 0.42).clamp(8.0, 22.0);
+        let w = (s / 9.0).max(1.1);
+        if link {
+            let b = Rect::new(r.x, r.b() - s, s, s);
+            self.gfx.round(b, s * 0.22, Rgba(1.0, 1.0, 1.0, 0.97));
+            self.gfx.round_stroke(b, s * 0.22, Rgba(0.0, 0.0, 0.0, 0.25), 0.8);
+            let blue = Rgba(0.1, 0.42, 0.86, 1.0);
+            let (x0, y0, x1, y1) = (b.x + s * 0.28, b.y + s * 0.74, b.x + s * 0.72, b.y + s * 0.3);
+            self.gfx.line(x0, y0, x1, y1, blue, w);
+            self.gfx.line(x1, y1, x1 - s * 0.3, y1, blue, w);
+            self.gfx.line(x1, y1, x1, y1 + s * 0.3, blue, w);
+        }
+        if let Some(c) = cloud {
+            let cr = s * 0.5;
+            let (cx, cy) = (r.r() - cr, r.b() - cr);
+            let green = Rgba(0.13, 0.6, 0.27, 1.0);
+            let blue = Rgba(0.1, 0.42, 0.86, 1.0);
+            let check = |g: &crate::gfx::Gfx, col: Rgba| {
+                g.line(cx - cr * 0.45, cy + cr * 0.02, cx - cr * 0.1, cy + cr * 0.38, col, w);
+                g.line(cx - cr * 0.1, cy + cr * 0.38, cx + cr * 0.48, cy - cr * 0.32, col, w);
+            };
+            match c {
+                rivet_win::extra::CloudState::Pinned => {
+                    self.gfx.circle(cx, cy, cr, green);
+                    check(&self.gfx, Rgba(1.0, 1.0, 1.0, 1.0));
+                }
+                rivet_win::extra::CloudState::Local => {
+                    self.gfx.circle(cx, cy, cr, green);
+                    self.gfx.circle(cx, cy, cr - w, Rgba(1.0, 1.0, 1.0, 1.0));
+                    check(&self.gfx, green);
+                }
+                rivet_win::extra::CloudState::OnlineOnly => {
+                    self.gfx.circle(cx, cy, cr, Rgba(1.0, 1.0, 1.0, 1.0));
+                    // A small cloud: three bumps on a flat base.
+                    let k = cr * 0.62;
+                    self.gfx.circle(cx - k * 0.45, cy + k * 0.15, k * 0.38, blue);
+                    self.gfx.circle(cx + k * 0.1, cy - k * 0.12, k * 0.5, blue);
+                    self.gfx.circle(cx + k * 0.55, cy + k * 0.2, k * 0.33, blue);
+                    self.gfx.fill(Rect::new(cx - k * 0.45, cy + k * 0.15, k * 1.0, k * 0.38), blue);
+                }
+            }
+        }
+    }
+
+    fn draw_icon_body(&mut self, it: &Item, r: Rect, thumbs: bool, hover: bool) {
         let fs_folder = it.kind == ItemKind::Folder && App::is_fs_path(&it.path) && !it.path.to_lowercase().contains(".zip");
         if fs_folder {
             let (front, back) = folder_tint(&it.name, &self.pal);
@@ -178,13 +249,65 @@ impl App {
         }
     }
 
+    /// Ease `key` towards `target` over `secs` (scaled by `motion`) and return its value now.
+    /// A key seen for the first time starts at `from` (use `target` to start settled).
+    pub(crate) fn tween_from(&mut self, key: &str, from: f32, target: f32, secs: f32) -> f32 {
+        if self.settings.reduce_motion {
+            return target;
+        }
+        let frame = self.frame;
+        let now = std::time::Instant::now();
+        let tw = self.tweens.entry(key.to_string()).or_insert(Tween { from, to: from, start: now, secs, seen: frame });
+        tw.seen = frame;
+        if (tw.to - target).abs() > f32::EPSILON {
+            tw.from = tw.value(now);
+            tw.to = target;
+            tw.start = now;
+            tw.secs = motion(secs);
+        }
+        let v = tw.value(now);
+        if (v - target).abs() > 0.0005 {
+            self.animating = true;
+        }
+        v
+    }
+
+    pub(crate) fn tween(&mut self, key: &str, target: f32, secs: f32) -> f32 {
+        self.tween_from(key, target, target, secs)
+    }
+
+    /// A resize line: invisible at rest, an accent line on hover, thicker with a grip while held.
+    /// `at` is the line's x (vertical) or y (horizontal); `from`/`len` its extent.
+    pub(crate) fn resize_cue(&mut self, key: &str, at: f32, from: f32, len: f32, vertical: bool, hit: Hit, held: bool) {
+        let hover = self.hovering(&hit);
+        let v = self.tween(&format!("resize:{key}"), if held { 2.0 } else if hover { 1.0 } else { 0.0 }, 0.12);
+        if v > 0.01 {
+            let p = self.pal;
+            let a = v.min(1.0);
+            let thick = 2.0 + (v - 1.0).max(0.0) * 1.5;
+            let line = if vertical { Rect::new(at - thick / 2.0, from, thick, len) } else { Rect::new(from, at - thick / 2.0, len, thick) };
+            self.gfx.round(line, thick / 2.0, p.action.alpha(0.85 * a));
+            if v > 1.0 {
+                // The grip: a pill in the middle while dragging.
+                let g = v - 1.0;
+                let (gw, gh) = if vertical { (6.0, 28.0) } else { (28.0, 6.0) };
+                let c = if vertical { (at, from + len / 2.0) } else { (from + len / 2.0, at) };
+                let gr = Rect::new(c.0 - gw / 2.0, c.1 - gh / 2.0, gw, gh);
+                self.gfx.round(gr, 3.0, p.action.alpha(g));
+            }
+        }
+        // A wider grab area than the line itself.
+        let r = if vertical { Rect::new(at - 4.0, from, 8.0, len) } else { Rect::new(from, at - 4.0, len, 8.0) };
+        self.hit(r, hit);
+    }
+
     /// The hover background, faded in over ~120 ms after the pointer arrives.
     pub(crate) fn hover_col(&mut self) -> Rgba {
         let h = self.pal.hover;
         if self.settings.reduce_motion {
             return h;
         }
-        let t = (self.hover_since.elapsed().as_secs_f32() / 0.12).min(1.0);
+        let t = (self.hover_since.elapsed().as_secs_f32() / motion(0.12)).min(1.0);
         if t < 1.0 {
             self.animating = true;
         }
@@ -196,7 +319,7 @@ impl App {
         if self.settings.reduce_motion {
             return 1.0;
         }
-        let t = (since.elapsed().as_secs_f32() / secs).min(1.0);
+        let t = (since.elapsed().as_secs_f32() / motion(secs)).min(1.0);
         if t < 1.0 {
             self.animating = true;
         }
@@ -233,6 +356,22 @@ impl App {
     }
 
     pub fn paint(&mut self) {
+        self.frame += 1;
+        let t0 = std::time::Instant::now();
+        let after_load = self.perf_paint.take();
+        self.paint_inner();
+        // Forget tweens nothing drew this frame (rows scrolled away, closed toasts).
+        let f = self.frame;
+        if self.tweens.len() > 64 || f % 64 == 0 {
+            self.tweens.retain(|_, t| t.seen == f);
+        }
+        if let Some(t) = after_load {
+            crate::app::perf("paint", t0);
+            crate::app::perf("load-to-painted", t);
+        }
+    }
+
+    fn paint_inner(&mut self) {
         self.hits.clear();
         self.animating = false;
         self.handler_target = None;
@@ -268,7 +407,7 @@ impl App {
         if self.settings.reduce_motion {
             self.nav_t = want;
         } else if self.nav_t != want {
-            let step = (dt / 0.18).min(1.0);
+            let step = (dt / motion(0.18)).min(1.0);
             self.nav_t = if want > self.nav_t { (self.nav_t + step).min(want) } else { (self.nav_t - step).max(want) };
             self.animating = true;
             for v in self.views.values_mut() {
@@ -284,7 +423,8 @@ impl App {
             self.paint_sidebar(Rect::new(l.r() - full, l.y, full, l.h));
             self.gfx.unclip();
             if self.nav_t >= 1.0 {
-                self.hit(Rect::new(l.r() - 3.0, l.y, 6.0, l.h), Hit::NavResize);
+                let held = matches!(self.press, Some(crate::app::Press::NavResize { .. }));
+                self.resize_cue("nav", l.r(), l.y, l.h, true, Hit::NavResize, held);
             }
             rest = r;
         }
@@ -292,7 +432,8 @@ impl App {
             let iw = self.settings.inspector_width.clamp(200.0, 520.0);
             let (l, r) = rest.split_right(iw);
             self.paint_inspector(r);
-            self.hit(Rect::new(r.x - 3.0, r.y, 6.0, r.h), Hit::InspectorResize);
+            let held = matches!(self.press, Some(crate::app::Press::InspectorResize { .. }));
+            self.resize_cue("inspector", r.x, r.y, r.h, true, Hit::InspectorResize, held);
             rest = l;
         }
         let status_h = if self.settings.show_status_bar { STATUS_H } else { 0.0 };
@@ -317,9 +458,12 @@ impl App {
             self.paint_overlay();
         }
         self.paint_properties();
+        self.paint_download();
+        self.paint_open_with();
         self.paint_dialog();
         self.paint_toast();
         self.paint_popup();
+        self.paint_drop_label();
         self.paint_tooltip();
         self.place_edits();
     }
@@ -356,16 +500,35 @@ impl App {
         let right = sr.x - 50.0;
         let n = self.ws.tabs.len().max(1);
         let tw = ((right - left - 40.0) / n as f32).clamp(64.0, 240.0);
+        // New tabs grow from nothing; the active tab's background slides to it.
+        let grow: Vec<f32> = (0..self.ws.tabs.len()).map(|i| {
+            let id = self.ws.tabs[i].id;
+            self.tween_from(&format!("tabw:{id:?}"), 0.0, 1.0, 0.18)
+        }).collect();
+        {
+            let mut ax = left;
+            for gw in grow.iter().take(self.ws.active) {
+                ax += tw * gw;
+            }
+            let ax = self.tween("tab-x", ax, 0.16);
+            let aw = self.tween("tab-w", tw * grow.get(self.ws.active).copied().unwrap_or(1.0), 0.16);
+            let tr = Rect::new(ax, r.y + 8.0, (aw - 4.0).max(0.0), r.h - 8.0);
+            self.gfx.round(Rect::new(tr.x, tr.y, tr.w, tr.h + 10.0), 10.0, p.workspace);
+            self.gfx.fill(Rect::new(tr.x + 14.0, tr.y, (tr.w - 28.0).max(0.0), 2.0), p.action);
+        }
         let mut x = left;
         for i in 0..self.ws.tabs.len() {
             let path = self.ws.tabs[i].path().to_string();
             let label = self.label_for(&path);
             let active = i == self.ws.active;
+            let tw = tw * grow[i];
+            if tw < 30.0 {
+                x += tw;
+                continue;
+            }
             let tr = Rect::new(x, r.y + 8.0, tw - 4.0, r.h - 8.0);
             let hov = self.hovering(&Hit::Tab(i)) || self.hovering(&Hit::TabClose(i));
             if active {
-                self.gfx.round(Rect::new(tr.x, tr.y, tr.w, tr.h + 10.0), 10.0, p.workspace);
-                self.gfx.fill(Rect::new(tr.x + 14.0, tr.y, tr.w - 28.0, 2.0), p.action);
             } else if hov {
                 self.gfx.round(tr.inset(0.0, 3.0), 8.0, p.hover);
             }
@@ -577,6 +740,14 @@ impl App {
         self.gfx.clip(r);
         let mut y = r.y + 8.0 - self.nav_scroll;
         let n = self.nav_nodes.len();
+        if let Some(ci) = self.nav_nodes.iter().position(|nd| !nd.section && nd.path.eq_ignore_ascii_case(&cur)) {
+            let target = ci as f32 * row_h;
+            let cy = self.tween("nav-cur", target, 0.16);
+            let rr = Rect::new(r.x + 6.0, r.y + 8.0 - self.nav_scroll + cy, r.w - 12.0, row_h - 2.0);
+            self.gfx.round(rr, 8.0, p.selection);
+            self.gfx.round(Rect::new(rr.x, rr.y + 7.0, 3.0, rr.h - 14.0), 2.0, p.action);
+        }
+        let expand = self.expand_anim.clone().filter(|(_, t)| t.elapsed().as_secs_f32() < motion(0.2));
         for i in 0..n {
             let (path, label, depth, expandable, expanded, icon, section) = {
                 let nd = &self.nav_nodes[i];
@@ -591,15 +762,23 @@ impl App {
                 y += row_h;
                 continue;
             }
-            let rr = Rect::new(r.x + 6.0, y, r.w - 12.0, row_h - 2.0);
+            // Children of a node just expanded fade and slide in.
+            let fade = match &expand {
+                Some((parent, t)) if path.len() > parent.len() && path[..parent.len()].eq_ignore_ascii_case(parent) => {
+                    self.animating = true;
+                    1.0 - (1.0 - (t.elapsed().as_secs_f32() / motion(0.2)).min(1.0)).powi(3)
+                }
+                _ => 1.0,
+            };
+            self.gfx.push_opacity(fade);
+            let row_y = y - (1.0 - fade) * 6.0;
+            let rr = Rect::new(r.x + 6.0, row_y, r.w - 12.0, row_h - 2.0);
             let is_cur = path.eq_ignore_ascii_case(&cur);
             let hit = Hit::Nav(path.clone());
             let drop = self.drop_hover.as_ref().map(|d| d.eq_ignore_ascii_case(&path)).unwrap_or(false);
-            if is_cur || drop {
+            if drop && !is_cur {
                 self.gfx.round(rr, 8.0, p.selection);
-                if is_cur {
-                    self.gfx.round(Rect::new(rr.x, rr.y + 7.0, 3.0, rr.h - 14.0), 2.0, p.action);
-                }
+            } else if is_cur {
             } else if self.hovering(&hit) || (self.focus_nav && self.nav_focus == i) {
                 let c = if self.hovering(&hit) { self.hover_col() } else { p.hover };
                 self.gfx.round(rr, 8.0, c);
@@ -618,11 +797,26 @@ impl App {
             let indent = rr.x + 4.0 + step;
             if expandable {
                 let er = Rect::new(indent, rr.y, 18.0, rr.h);
-                self.gfx.glyph(if expanded { g::CHEVRON_D } else { g::CHEVRON_R }, er, Font::IconSmall, p.muted);
+                let v = self.tween(&format!("chev:{path}"), if expanded { 1.0 } else { 0.0 }, 0.14);
+                if v < 0.999 {
+                    self.gfx.glyph(g::CHEVRON_R, Rect::new(er.x + v * 2.0, er.y + v * 2.0, er.w, er.h), Font::IconSmall, p.muted.alpha(1.0 - v));
+                }
+                if v > 0.001 {
+                    self.gfx.glyph(g::CHEVRON_D, Rect::new(er.x + (1.0 - v) * -2.0, er.y + (1.0 - v) * -2.0, er.w, er.h), Font::IconSmall, p.muted.alpha(v));
+                }
                 self.hit(er, Hit::NavToggle(path.clone()));
             }
             let ir = Rect::new(indent + 20.0, rr.y + (rr.h - 18.0) / 2.0, 18.0, 18.0);
             match icon {
+                NavIcon::File => {
+                    // The file type's own icon, from the same cache as the file list.
+                    let ext = path.rsplit_once('.').map(|(_, e)| e.to_lowercase()).filter(|e| !e.contains('\\')).unwrap_or_default();
+                    let key = if rivet_win::icons::needs_own_icon(&label) { IconKey::Own(path.clone(), self.icon_px(18.0)) } else { IconKey::Ext(ext, self.icon_px(18.0)) };
+                    match self.bitmap_for(&key) {
+                        Some(b) => self.gfx.bitmap(&b, ir, 1.0),
+                        None => self.gfx.glyph(g::DOC, ir, Font::Icon, p.text2),
+                    }
+                }
                 NavIcon::Folder => {
                     let (f, b) = folder_tint(&label, &p);
                     self.gfx.folder(ir, f, b, Rgba(0.98, 0.97, 0.93, 1.0), 0.0);
@@ -637,14 +831,17 @@ impl App {
                         NavIcon::Bin => g::BIN,
                         NavIcon::Known(c) => c,
                         NavIcon::Folder => g::FOLDER,
+                        NavIcon::File => g::DOC,
                     };
                     self.gfx.glyph(gl, ir, Font::Icon, if is_cur { p.action } else { p.text2 });
                 }
             }
             self.gfx.text(&label, Rect::new(ir.r() + 8.0, rr.y, rr.r() - ir.r() - 12.0, rr.h), if is_cur { Font::UiBold } else { Font::Ui }, p.text, Align::Left);
+            self.gfx.pop_opacity();
             y += row_h;
         }
         self.gfx.unclip();
+        self.scrollbar(crate::scrollbars::Area::Nav, Rect::new(r.x, r.y + 2.0, r.w - 2.0, r.h - 4.0), r.h, content_h, true);
         self.sidebar_rect = r;
     }
 
@@ -757,12 +954,13 @@ impl App {
             let hov = self.hovering(&Hit::VScroll(pane)) || matches!(self.press, Some(Press::Scroll { .. }));
             self.gfx.round(Rect::new(track.x + if hov { 0.0 } else { 3.0 }, ty, if hov { 8.0 } else { 4.0 }, th), 4.0, p.muted.alpha(if hov { 0.8 } else { 0.5 }));
             self.hit(track, Hit::VScroll(pane));
-        } else if cw > r.w + 1.0 {
-            let tw = (r.w / cw * r.w).max(28.0);
-            let tx = r.x + (scroll_x / (cw - r.w)) * (r.w - tw);
-            self.gfx.round(Rect::new(tx, r.b() - 6.0, tw, 4.0), 2.0, p.muted.alpha(0.5));
         }
         self.gfx.unclip();
+        if cw > r.w + 1.0 {
+            // Wide Details columns or a horizontal layout: a draggable bar along the bottom.
+            let _ = scroll_x;
+            self.scrollbar(crate::scrollbars::Area::PaneX(pane), Rect::new(r.x + 2.0, r.y, r.w - 14.0, r.h - 1.0), r.w, cw, false);
+        }
         if empty && !loading {
             let msg = match &searching {
                 Some((true, f, _)) => format!("Searching… {f} folders"),
@@ -828,8 +1026,14 @@ impl App {
             let (sel, foc, cut, drop) = self.row_state(key, pos, &it.path);
             let hov = matches!(self.hover, Some(Hit::Pane(pp)) if pp == pane) && rr.contains(self.mouse.0, self.mouse.1);
             let bg = Rect::new(rr.x, rr.y + 1.0, rr.w, rr.h - 2.0);
-            if sel || drop {
-                self.gfx.round(bg, 6.0, if drop { p.action.alpha(0.25) } else { p.selection });
+            let sv = self.tween(&format!("sel:{}", it.path), if sel { 1.0 } else { 0.0 }, 0.12);
+            if drop {
+                self.gfx.round(bg, 6.0, p.action.alpha(0.25));
+            } else if sv > 0.001 {
+                if hov && sv < 1.0 {
+                    self.gfx.round(bg, 6.0, p.hover);
+                }
+                self.gfx.round(bg, 6.0, p.selection.alpha(p.selection.3 * sv));
             } else if hov {
                 self.gfx.round(bg, 6.0, p.hover);
             }
@@ -852,7 +1056,7 @@ impl App {
                     self.draw_icon(&it, icon, false, hov);
                     if renaming.as_deref() != Some(it.path.as_str()) {
                         let name = display_name(&it, show_ext);
-                        self.gfx.text(&name, Rect::new(icon.r() + 10.0, rr.y, cell.r() - icon.r() - 18.0, rr.h), Font::Ui, p.text.alpha(alpha), Align::Left);
+                        self.gfx.text(&name, Rect::new(icon.r() + 10.0, rr.y, cell.r() - icon.r() - 18.0, rr.h), Font::Ui, self.name_col(&it, alpha), Align::Left);
                         let nw = self.gfx.measure(&name, Font::Ui);
                         let gm = self.git_mark(&it.path);
                         let lim = if gm.is_some() { cell.r() - 26.0 } else { cell.r() - 8.0 };
@@ -896,7 +1100,8 @@ impl App {
             }
             self.hit(cell, hit);
             self.gfx.fill(Rect::new(cell.r() - 1.0, cell.y + 9.0, 1.0, cell.h - 18.0), p.border);
-            self.hit(Rect::new(cell.r() - 4.0, cell.y, 8.0, cell.h), Hit::ColResize(pane, *c));
+            let held = matches!(self.press, Some(crate::app::Press::ColResize { pane: pp, col, .. }) if pp == pane && col == *c);
+            self.resize_cue(&format!("col:{pane}:{c:?}"), cell.r(), cell.y + 4.0, cell.h - 8.0, true, Hit::ColResize(pane, *c), held);
             cx += w;
         }
         self.gfx.fill(Rect::new(r.x, r.y + HEADER_H - 1.0, r.w, 1.0), p.border.alpha(0.7));
@@ -934,8 +1139,14 @@ impl App {
             let (sel, foc, cut, drop) = self.row_state(key, pos, &it.path);
             let hov = matches!(self.hover, Some(Hit::Pane(pp)) if pp == pane) && rr.contains(self.mouse.0, self.mouse.1);
             let cell = rr.inset(3.0, 3.0);
-            if sel || drop {
-                self.gfx.round(cell, 10.0, if drop { p.action.alpha(0.25) } else { p.selection });
+            let sv = self.tween(&format!("sel:{}", it.path), if sel { 1.0 } else { 0.0 }, 0.12);
+            if drop {
+                self.gfx.round(cell, 10.0, p.action.alpha(0.25));
+            } else if sv > 0.001 {
+                if hov && sv < 1.0 {
+                    self.gfx.round(cell, 10.0, p.hover);
+                }
+                self.gfx.round(cell, 10.0, p.selection.alpha(p.selection.3 * sv));
             } else if hov {
                 self.gfx.round(cell, 10.0, p.hover);
             }
@@ -958,7 +1169,7 @@ impl App {
                     if is_renaming {
                         self.rename_rect = Some(Rect::new(tr.x, tr.y + 2.0, tr.w.max(140.0), tr.h - 4.0));
                     } else {
-                        self.gfx.text(&name, tr, Font::Ui, p.text.alpha(alpha), Align::Left);
+                        self.gfx.text(&name, tr, Font::Ui, self.name_col(&it, alpha), Align::Left);
                     }
                 }
                 ViewMode::Tiles | ViewMode::Content => {
@@ -969,7 +1180,7 @@ impl App {
                     if is_renaming {
                         self.rename_rect = Some(Rect::new(tx, cell.y + 8.0, tw.max(140.0), 26.0));
                     } else {
-                        self.gfx.text(&name, Rect::new(tx, cell.y + 8.0, tw, 22.0), Font::UiBold, p.text.alpha(alpha), Align::Left);
+                        self.gfx.text(&name, Rect::new(tx, cell.y + 8.0, tw, 22.0), Font::UiBold, self.name_col(&it, alpha), Align::Left);
                     }
                     if let (ItemKind::Drive, Some((free, total))) = (it.kind, it.capacity) {
                         let bar = Rect::new(tx, cell.y + 34.0, tw.min(220.0), 7.0);
@@ -1000,7 +1211,7 @@ impl App {
                     if is_renaming {
                         self.rename_rect = Some(Rect::new(tr.x, tr.y, tr.w, 26.0));
                     } else {
-                        self.gfx.text(&name, tr, Font::UiWrap, p.text.alpha(alpha), Align::Center);
+                        self.gfx.text(&name, tr, Font::UiWrap, self.name_col(&it, alpha), Align::Center);
                     }
                 }
             }
@@ -1110,6 +1321,9 @@ impl App {
                 let box_r = Rect::new(inner.x, y, inner.w, (inner.b() - y).max(0.0));
                 self.gfx.round(box_r, 10.0, p.panel);
                 match &self.handler_error {
+                    _ if crate::explorer::blocked_cached(&it.path) => {
+                        self.gfx.text(crate::explorer::BLOCKED_PREVIEW, box_r.inset(12.0, 12.0), Font::UiWrap, p.muted, Align::Left);
+                    }
                     Some((ep, msg)) if *ep == it.path => {
                         let msg = msg.clone();
                         self.gfx.text(&msg, box_r.inset(12.0, 12.0), Font::UiWrap, p.muted, Align::Left);
@@ -1263,9 +1477,17 @@ impl App {
             return;
         }
         let (text, action, error) = (t.text.clone(), t.action.clone(), t.error);
+        let left = t.until.saturating_duration_since(std::time::Instant::now()).as_secs_f32();
         let p = self.pal;
         let tw = (self.gfx.measure(&text, Font::Ui) + 60.0 + if action.is_some() { 90.0 } else { 0.0 }).min(self.w - 40.0);
-        let r = Rect::new((self.w - tw) / 2.0, self.h - 80.0, tw, 44.0);
+        let shown = self.tween_from(&format!("toast:{text}"), 0.0, 1.0, 0.22);
+        let out = if self.settings.reduce_motion { 1.0 } else { (left / motion(0.25)).min(1.0) };
+        if out < 1.0 {
+            self.animating = true;
+        }
+        let e = shown * out;
+        let r = Rect::new((self.w - tw) / 2.0, self.h - 80.0 + (1.0 - shown) * 24.0, tw, 44.0);
+        self.gfx.push_opacity(e);
         self.gfx.round(Rect::new(r.x + 1.0, r.y + 3.0, r.w, r.h), 12.0, Rgba(0.0, 0.0, 0.0, 0.3));
         self.gfx.round(r, 12.0, if p.dark { p.raised } else { crate::theme::hex(0x252B21) });
         let fg = if p.dark { p.text } else { crate::theme::hex(0xF2F3ED) };
@@ -1278,6 +1500,7 @@ impl App {
             self.hit(ar, Hit::ToastAction);
         }
         self.hit(r, Hit::ToastClose);
+        self.gfx.pop_opacity();
     }
 
     /// Quick Look: a large preview of the focused item over the window. Images draw from a big
@@ -1347,6 +1570,9 @@ impl App {
         }
         if crate::preview::has_handler(&it.path) {
             match &self.handler_error {
+                _ if crate::explorer::blocked_cached(&it.path) => {
+                    self.gfx.text(crate::explorer::BLOCKED_PREVIEW, body.inset(40.0, 0.0), Font::UiWrap, p.muted, Align::Center);
+                }
                 Some((ep, msg)) if *ep == it.path => {
                     let msg = msg.clone();
                     self.gfx.text(&msg, body, Font::Ui, p.muted, Align::Center);
@@ -1388,14 +1614,16 @@ impl App {
             OverlayKind::EditTags => ("Edit tags", "Separate tags with commas, then press Enter"),
             OverlayKind::EditNote => ("Edit note", "A short note kept with the item; Enter saves"),
             OverlayKind::Download => ("Download from URL", "Saves into this folder (or Downloads); progress shows in Transfers"),
+            OverlayKind::MapDrive => ("Map network drive", "A folder on another computer gets a drive letter. Windows asks for a password if the share needs one."),
+            OverlayKind::DriveLabel => ("Rename drive", "Enter saves the new name"),
             OverlayKind::Connect => ("Add a network location", "\\\\server\\share, smb://server/share or a WebDAV https:// address"),
             OverlayKind::AddRule => ("Add an automation rule", "For example: *.pdf in Downloads -> move to D:\\Docs\\PDF   (also: copy to, tag, color)"),
             OverlayKind::Compare => ("Compare", ""),
             OverlayKind::QuickLook | OverlayKind::Storage | OverlayKind::Duplicates => ("", ""),
         };
-        let has_field = matches!(o.kind, OverlayKind::Palette | OverlayKind::SelectPattern | OverlayKind::BatchRename | OverlayKind::EditTags | OverlayKind::EditNote | OverlayKind::AddRule | OverlayKind::Download | OverlayKind::Connect);
+        let has_field = matches!(o.kind, OverlayKind::Palette | OverlayKind::SelectPattern | OverlayKind::BatchRename | OverlayKind::EditTags | OverlayKind::EditNote | OverlayKind::AddRule | OverlayKind::Download | OverlayKind::Connect | OverlayKind::MapDrive | OverlayKind::DriveLabel);
         // Field-only prompts are short cards, not full lists.
-        let prompt = matches!(o.kind, OverlayKind::EditTags | OverlayKind::EditNote | OverlayKind::AddRule | OverlayKind::Download | OverlayKind::Connect);
+        let prompt = matches!(o.kind, OverlayKind::EditTags | OverlayKind::EditNote | OverlayKind::AddRule | OverlayKind::Download | OverlayKind::Connect | OverlayKind::MapDrive | OverlayKind::DriveLabel);
         let w = 640.0f32.min(self.w - 40.0);
         let h = if prompt { (148.0 + o.items.len().min(6) as f32 * 34.0).min(self.h - 140.0) } else { (self.h - 140.0).min(560.0) };
         let r = Rect::new((self.w - w) / 2.0, 90.0, w, h);
@@ -1533,6 +1761,28 @@ impl App {
 
 impl App {
     /// Rivet's own tooltips: the name (and shortcut) of an icon button after a short hover.
+    /// While something is dragged over Rivet: where it will land, beside the pointer.
+    fn paint_drop_label(&mut self) {
+        let Some(f) = self.drop_hover.clone() else { return };
+        let p = self.pal;
+        let name = if f == RECYCLE_BIN { "Recycle Bin".to_string() } else { self.label_for(&f) };
+        let verb = if f == RECYCLE_BIN {
+            "Move to"
+        } else if matches!(rivet_core::item::extension_of(&f).as_str(), "exe" | "lnk") {
+            "Open with"
+        } else {
+            "Drop in"
+        };
+        let text = format!("{verb} {name}");
+        let w = (self.gfx.measure(&text, Font::Small) + 34.0).min(320.0);
+        let (mx, my) = self.mouse;
+        let r = Rect::new((mx + 18.0).min(self.w - w - 6.0).round(), (my + 26.0).min(self.h - 32.0).round(), w, 26.0);
+        self.gfx.round(Rect::new(r.x + 1.0, r.y + 3.0, r.w, r.h), 8.0, Rgba(0.0, 0.0, 0.0, 0.25));
+        self.gfx.round(r, 8.0, p.action);
+        self.gfx.glyph(0xE8DE, Rect::new(r.x + 6.0, r.y, 18.0, r.h), Font::IconSmall, p.on_action);
+        self.gfx.text(&text, Rect::new(r.x + 26.0, r.y, r.w - 32.0, r.h), Font::Small, p.on_action, Align::Left);
+    }
+
     fn paint_tooltip(&mut self) {
         use rivet_core::commands::{shortcut_text, Cmd};
         let Some(h) = self.hover.clone() else { return };
@@ -1551,7 +1801,40 @@ impl App {
             Hit::TermToggle => Some(Cmd::ToggleTerminal),
             _ => None,
         };
-        let wanted = cmd.is_some()
+        // Tabs show their full path; items show Explorer's pop-up description after a pause.
+        let mut special: Option<(String, f32)> = None;
+        match &h {
+            Hit::Tab(i) => {
+                if let Some(t) = self.ws.tabs.get(*i) {
+                    let p = t.path().to_string();
+                    if Self::is_fs_path(&p) {
+                        special = Some((p, self.hover_since.elapsed().as_secs_f32()));
+                    }
+                }
+            }
+            Hit::Pane(pn) => {
+                let (mx, my) = self.mouse;
+                let it = self.pane_local(*pn, mx, my).and_then(|(lx, ly)| self.views.get(&self.key_for_pane(*pn)).and_then(|v| v.hit(lx, ly).and_then(|i| v.item_at(i)).cloned()));
+                let el = crate::explorer::hover_item(it.as_ref().map(|i| i.path.as_str()).unwrap_or(""));
+                if let Some(it) = it.filter(|_| self.rename_target.is_none() && self.editing.is_none()) {
+                    const ITEM_DELAY: f32 = 0.9;
+                    if el < ITEM_DELAY + 0.12 {
+                        self.animating = true;
+                    }
+                    if el >= ITEM_DELAY {
+                        if let Some(t) = self.infotip_for(&it) {
+                            special = Some((t, el - ITEM_DELAY + 0.55));
+                        }
+                    }
+                }
+                if special.is_none() {
+                    return;
+                }
+            }
+            _ => {}
+        }
+        let wanted = special.is_some()
+            || cmd.is_some()
             || matches!(
                 h,
                 Hit::Min | Hit::Max | Hit::Close | Hit::History | Hit::NewMenu | Hit::SortMenu | Hit::ViewMenu | Hit::MoreMenu | Hit::StatusView(_) | Hit::SidebarToggle | Hit::TermClose | Hit::TermHide | Hit::TermCd | Hit::TabClose(_) | Hit::JobCancel(_) | Hit::JobPause(_) | Hit::OverlayClose | Hit::PropsClose | Hit::ToastClose
@@ -1559,7 +1842,7 @@ impl App {
         if !wanted {
             return;
         }
-        let since = self.hover_since.elapsed().as_secs_f32();
+        let since = special.as_ref().map(|s| s.1).unwrap_or_else(|| self.hover_since.elapsed().as_secs_f32());
         const DELAY: f32 = 0.55;
         if since < DELAY + 0.12 {
             self.animating = true;
@@ -1567,7 +1850,10 @@ impl App {
         if since < DELAY {
             return;
         }
-        let mut text = crate::uia::hit_name(self, &h, self.hwnd);
+        let mut text = match &special {
+            Some((t, _)) => t.clone(),
+            None => crate::uia::hit_name(self, &h, self.hwnd),
+        };
         if let Some(sc) = cmd.and_then(shortcut_text) {
             if !sc.is_empty() {
                 text = format!("{text}  \u{00B7}  {sc}");
@@ -1577,22 +1863,55 @@ impl App {
             return;
         }
         let p = self.pal;
-        let a = if self.settings.reduce_motion { 1.0 } else { ((since - DELAY) / 0.12).min(1.0) };
-        let w = self.gfx.measure(&text, Font::Small) + 20.0;
+        let a = if self.settings.reduce_motion { 1.0 } else { ((since - DELAY) / motion(0.12)).min(1.0) };
+        let lines: Vec<String> = text.lines().map(|l| l.to_string()).collect();
+        let w = lines.iter().map(|l| self.gfx.measure(l, Font::Small)).fold(0.0f32, f32::max).min(460.0) + 20.0;
+        let hgt = if lines.len() > 1 { lines.len() as f32 * 18.0 + 12.0 } else { 26.0 };
         let (mx, my) = self.mouse;
         let mut x = (mx - w / 2.0).clamp(6.0, (self.w - w - 6.0).max(6.0));
         let mut y = my + 22.0;
-        if y + 28.0 > self.h - 4.0 {
-            y = my - 34.0;
+        if y + hgt + 2.0 > self.h - 4.0 {
+            y = my - hgt - 8.0;
         }
         x = x.round();
         y = y.round();
-        let r = Rect::new(x, y, w, 26.0);
+        let r = Rect::new(x, y, w, hgt);
         self.gfx.push_opacity(a);
         self.gfx.round(Rect::new(r.x + 1.0, r.y + 3.0, r.w, r.h), 7.0, Rgba(0.0, 0.0, 0.0, 0.25));
         self.gfx.round(r, 7.0, p.raised);
         self.gfx.round_stroke(r, 7.0, p.border, 1.0);
-        self.gfx.text(&text, r, Font::Small, p.text, Align::Center);
+        if lines.len() > 1 {
+            for (i, l) in lines.iter().enumerate() {
+                self.gfx.text(l, Rect::new(r.x + 10.0, r.y + 6.0 + i as f32 * 18.0, r.w - 20.0, 18.0), Font::Small, if i == 0 { p.text } else { p.text2 }, Align::Left);
+            }
+        } else {
+            self.gfx.text(&text, r, Font::Small, p.text, Align::Center);
+        }
         self.gfx.pop_opacity();
+    }
+}
+
+/// Rivet's motion speed: every animation's base duration is scaled by this, so the whole
+/// interface moves at one pace (calm, not sluggish).
+pub const MOTION: f32 = 1.5;
+
+pub fn motion(secs: f32) -> f32 {
+    secs * MOTION
+}
+
+/// A value easing (cubic out) from `from` to `to`.
+pub struct Tween {
+    pub from: f32,
+    pub to: f32,
+    pub start: std::time::Instant,
+    pub secs: f32,
+    pub seen: u64,
+}
+
+impl Tween {
+    pub fn value(&self, now: std::time::Instant) -> f32 {
+        let t = (now.saturating_duration_since(self.start).as_secs_f32() / self.secs.max(0.001)).min(1.0);
+        let e = 1.0 - (1.0 - t).powi(3);
+        self.from + (self.to - self.from) * e
     }
 }

@@ -294,7 +294,8 @@ impl App {
         let head = Rect::new(r.x, r.y, r.w, HEADER_H);
         self.gfx.fill(head, p.sidebar);
         self.gfx.line(r.x, r.y, r.r(), r.y, p.border, 1.0);
-        self.hit(Rect::new(r.x, r.y - 3.0, r.w, 6.0), Hit::TermResize);
+        let held = matches!(self.press, Some(crate::app::Press::TermResize { .. }));
+        self.resize_cue("term", r.y, r.x, r.w, false, Hit::TermResize, held);
         let (title, focus, exited) = {
             let t = self.term.as_ref().unwrap();
             (term_title(&t.screen.title), t.focus, t.exited)
@@ -396,6 +397,9 @@ impl App {
             self.gfx.text(&s, br, Font::Small, p.text2, Align::Center);
         }
         self.gfx.unclip();
+        // History: the bar's position counts lines from the top of the scrollback.
+        let sb = self.term.as_ref().map(|t| t.screen.scrollback.len()).unwrap_or(0);
+        self.scrollbar(crate::scrollbars::Area::Term, Rect::new(body.x, body.y + 2.0, body.w - 2.0, body.h - 4.0), rows as f32, (sb + rows) as f32, true);
     }
 }
 

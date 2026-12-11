@@ -91,6 +91,11 @@ pub fn open(hwnd: HWND, path: &str) -> windows::core::Result<()> {
     exec(hwnd, None, path, None, dir.as_deref(), SEE_MASK_INVOKEIDLIST)
 }
 
+/// Start a program (on PATH or registered in App Paths) with arguments, as the Run box does.
+pub fn run(hwnd: HWND, file: &str, params: Option<&str>, dir: Option<&str>) -> windows::core::Result<()> {
+    exec(hwnd, None, file, params, dir, 0)
+}
+
 /// Run a verb such as "runas", "edit", "print".
 pub fn verb(hwnd: HWND, path: &str, verb: &str) -> windows::core::Result<()> {
     exec(hwnd, Some(verb), path, None, None, SEE_MASK_INVOKEIDLIST)

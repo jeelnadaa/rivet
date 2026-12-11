@@ -150,6 +150,7 @@ pub enum Cmd {
     FindDuplicates,
     CompareFolders,
     ToggleTerminal,
+    ExpandToCurrent,
     EditTags,
     EditNote,
     Rules,
@@ -180,6 +181,7 @@ entries! {
     FocusAddress, "Edit address", "Navigate", [a(b'D' as u16), c(b'L' as u16)];
     AddressDropDown, "Address history", "Navigate", [k(vk::F4)];
     FocusSearch, "Search", "Navigate", [c(b'E' as u16), c(b'F' as u16), k(vk::F3)];
+    ExpandToCurrent, "Expand navigation pane to open folder", "Navigate", [cs(b'E' as u16)];
     Home, "Home", "Navigate", [a(vk::HOME)];
     ThisPc, "This PC", "Navigate", [];
     RecycleBin, "Recycle Bin", "Navigate", [];

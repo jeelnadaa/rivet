@@ -164,6 +164,9 @@ impl IFileOperationProgressSink_Impl for Sink_Impl {
 
 /// Run a request on the calling thread (which must have COM initialised). Blocks until done.
 pub fn run(req: &Request, progress: Arc<Progress>) -> Outcome {
+    if let Some(o) = crate::fastop::run(req, &progress) {
+        return o;
+    }
     let outcome = Arc::new(Mutex::new(Outcome::default()));
     let r = (|| -> windows::core::Result<bool> {
         unsafe {

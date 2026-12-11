@@ -48,15 +48,17 @@ fn search_pattern(dir: &str) -> String {
 pub fn item_from_find(dir: &str, fd: &WIN32_FIND_DATAW) -> Item {
     let name = from_wide(&fd.cFileName);
     let is_dir = fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY.0 != 0;
-    let lower = name.to_ascii_lowercase();
+    let b = name.as_bytes();
+    let ends = |x: &[u8]| b.len() >= x.len() && b[b.len() - x.len()..].eq_ignore_ascii_case(x);
     let kind = if is_dir {
         ItemKind::Folder
-    } else if lower.ends_with(".lnk") || lower.ends_with(".url") {
+    } else if ends(b".lnk") || ends(b".url") {
         ItemKind::Link
     } else {
         ItemKind::File
     };
-    let mut i = Item::new(name.clone(), rivet_core::names::join(dir, &name), kind);
+    let path = rivet_core::names::join(dir, &name);
+    let mut i = Item::new(name, path, kind);
     i.attributes = fd.dwFileAttributes;
     i.modified = ft(fd.ftLastWriteTime);
     i.created = ft(fd.ftCreationTime);

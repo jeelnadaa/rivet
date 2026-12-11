@@ -103,52 +103,182 @@ impl App {
 
     // ---------- context menus ----------
 
+    /// The item menu, built for what was clicked: a drive, a folder, a file of a given type,
+    /// several items, an entry on Home or This PC, an item inside a ZIP or in the Recycle Bin.
     pub fn own_item_entries(&self, paths: &[String]) -> Vec<Entry> {
+        use crate::explorer::*;
         let mut e = Vec::new();
-        let one_dir = paths.len() == 1 && rivet_win::fs::is_dir(&paths[0]);
-        let one_file = paths.len() == 1 && !one_dir;
-        let any_archive = paths.iter().any(|p| rivet_archive::is_archive(std::path::Path::new(p)));
-        if self.cur_path() == RECYCLE_BIN {
+        let cur = self.cur_path();
+        if cur == RECYCLE_BIN {
             e.push(Entry::item(MENU_RESTORE, "Restore"));
+            e.push(Entry::item(cmd_id(Cmd::Cut), "Cut\tCtrl+X"));
             e.push(Entry::item(cmd_id(Cmd::DeletePermanently), "Delete permanently\tShift+Del"));
             e.push(Entry::Separator);
             e.push(Entry::item(cmd_id(Cmd::Properties), "Properties\tAlt+Enter"));
             return e;
         }
+        let items: Vec<Item> = self.view().map(|v| v.selected_items().into_iter().cloned().collect()).unwrap_or_default();
+        let items: Vec<Item> = if items.len() == paths.len() { items } else { paths.iter().filter_map(|p| rivet_win::fs::stat(p)).collect() };
+        let n = paths.len();
+        let one = n == 1;
+        let first = items.first().cloned();
+        let is_dir = |i: &Item| i.is_container() && i.kind != ItemKind::Drive;
+        let all_drives = !items.is_empty() && items.iter().all(|i| i.kind == ItemKind::Drive || (i.path.len() <= 3 && i.path.ends_with(":\\")));
+        let all_dirs = !items.is_empty() && items.iter().all(|i| is_dir(i));
+        let all_files = !items.is_empty() && items.iter().all(|i| !i.is_container());
+        let virtual_items = paths.iter().any(|p| !Self::is_fs_path(p)) || items.iter().any(|i| i.kind == ItemKind::Virtual);
+        let in_zip = cur.to_lowercase().contains(".zip");
         let writable = self.can_write_here();
-        e.push(Entry::item(cmd_id(Cmd::Open), "Open\tEnter"));
-        if one_dir {
+        let home = cur == rivet_win::shell::HOME;
+        let section = first.as_ref().and_then(|i| i.type_name.clone()).unwrap_or_default();
+
+        // Network computers, libraries and other Shell items: Windows' own entries follow.
+        if virtual_items {
+            e.push(Entry::item(cmd_id(Cmd::Open), "Open\tEnter"));
+            if one && first.as_ref().map(|i| i.is_container()).unwrap_or(false) {
+                e.push(Entry::item(cmd_id(Cmd::OpenInNewTab), "Open in new tab"));
+            }
+            return e;
+        }
+
+        // Drives (This PC, the tree): drive commands, never Cut/Delete/Rename.
+        if all_drives {
+            e.push(Entry::item(cmd_id(Cmd::Open), "Open\tEnter"));
+            if one {
+                e.push(Entry::item(cmd_id(Cmd::OpenInNewTab), "Open in new tab"));
+                e.push(Entry::item(cmd_id(Cmd::OpenInNewWindow), "Open in new window"));
+                let pinned = self.settings.is_pinned(&paths[0]);
+                e.push(Entry::item(cmd_id(Cmd::PinToQuickAccess), if pinned { "Unpin from Quick access" } else { "Pin to Quick access" }));
+                if self.drives.iter().any(|d| d.root.eq_ignore_ascii_case(&paths[0]) && d.ready) {
+                    e.push(Entry::item(cmd_id(Cmd::OpenTerminal), "Open in Terminal"));
+                }
+                e.push(Entry::Separator);
+                e.extend(self.extra_item_entries(paths));
+                e.push(Entry::item(cmd_id(Cmd::CopyPath), "Copy as path\tCtrl+Shift+C"));
+            }
+            e.push(Entry::Separator);
+            e.push(Entry::item(cmd_id(Cmd::Properties), "Properties\tAlt+Enter"));
+            return e;
+        }
+
+        // Home: Quick access pins, recent and frequent folders, recent files, favorites.
+        if home {
+            e.push(Entry::item(cmd_id(Cmd::Open), "Open\tEnter"));
+            if one && all_dirs {
+                e.push(Entry::item(cmd_id(Cmd::OpenInNewTab), "Open in new tab"));
+                e.push(Entry::item(cmd_id(Cmd::OpenInNewWindow), "Open in new window"));
+            }
+            if one && all_files {
+                e.push(Entry::item(crate::popup::OPENWITH_ID, "Open with"));
+            }
+            if one {
+                e.push(Entry::item(X_OPEN_LOC, "Open file location"));
+            }
+            e.push(Entry::Separator);
+            if all_dirs {
+                let pinned = paths.iter().all(|p| self.settings.is_pinned(p));
+                e.push(Entry::item(cmd_id(Cmd::PinToQuickAccess), if pinned { "Unpin from Quick access" } else { "Pin to Quick access" }));
+                if one && pinned {
+                    e.extend(self.nav_extra_entries(&paths[0], false).into_iter().filter(|x| !matches!(x, Entry::Separator)));
+                }
+            }
+            if all_files {
+                let fav = paths.iter().all(|p| self.is_favorite(p));
+                e.push(Entry::item(X_FAV, if fav { "Remove from Favorites" } else { "Add to Favorites" }));
+            }
+            if section.starts_with("Recent") || section == "Frequent folders" {
+                e.push(Entry::item(X_REMOVE_RECENT, "Remove from Recent"));
+            }
+            e.push(Entry::Separator);
+            e.push(Entry::item(cmd_id(Cmd::Copy), "Copy\tCtrl+C"));
+            e.push(Entry::item(cmd_id(Cmd::CopyPath), "Copy as path\tCtrl+Shift+C"));
+            if all_files {
+                e.push(Entry::item(X_SHARE, "Share"));
+            }
+            e.push(Entry::Separator);
+            e.push(Entry::item(cmd_id(Cmd::Properties), "Properties\tAlt+Enter"));
+            return e;
+        }
+
+        // Inside a ZIP: read-only.
+        if in_zip {
+            e.push(Entry::item(cmd_id(Cmd::Open), "Open\tEnter"));
+            e.push(Entry::item(cmd_id(Cmd::Copy), "Copy\tCtrl+C"));
+            e.push(Entry::item(cmd_id(Cmd::CopyPath), "Copy as path\tCtrl+Shift+C"));
+            e.push(Entry::Separator);
+            e.push(Entry::item(cmd_id(Cmd::Properties), "Properties\tAlt+Enter"));
+            return e;
+        }
+
+        let ext = first.as_ref().map(|i| i.extension()).unwrap_or_default();
+        let text_like = matches!(ext.as_str(), "txt" | "md" | "log" | "ini" | "cfg" | "conf" | "json" | "xml" | "yml" | "yaml" | "toml" | "csv" | "bat" | "cmd" | "ps1" | "py" | "js" | "ts" | "rs" | "c" | "cpp" | "h" | "cs" | "html" | "css" | "reg");
+        let font = matches!(ext.as_str(), "ttf" | "otf" | "ttc" | "fon");
+        let any_archive = paths.iter().any(|p| rivet_archive::is_archive(std::path::Path::new(p)));
+
+        // Open group.
+        if n <= 15 {
+            e.push(Entry::item(cmd_id(Cmd::Open), "Open\tEnter"));
+        }
+        if one && all_dirs {
             e.push(Entry::item(cmd_id(Cmd::OpenInNewTab), "Open in new tab"));
             e.push(Entry::item(cmd_id(Cmd::OpenInNewWindow), "Open in new window"));
         }
-        if one_file {
+        if one && all_files {
             e.push(Entry::item(crate::popup::OPENWITH_ID, "Open with"));
+            if text_like {
+                e.push(Entry::item(X_EDIT, "Edit"));
+            }
+            if font {
+                e.push(Entry::item(X_INSTALL_FONT, "Install"));
+            }
+            e.push(Entry::item(X_PREVIEW, "Preview\tSpace"));
         }
-        e.push(Entry::Separator);
-        e.push(Entry::item(cmd_id(Cmd::Cut), "Cut\tCtrl+X"));
+        if !e.is_empty() {
+            e.push(Entry::Separator);
+        }
+        // Clipboard and naming: only where Rivet can write.
+        if writable {
+            e.push(Entry::item(cmd_id(Cmd::Cut), "Cut\tCtrl+X"));
+        }
         e.push(Entry::item(cmd_id(Cmd::Copy), "Copy\tCtrl+C"));
-        if one_dir {
-            e.push(Entry::with(cmd_id(Cmd::Paste), "Paste into folder\tCtrl+V", rivet_win::clip::has_files(), false));
+        if one && all_dirs && rivet_win::clip::has_files() {
+            e.push(Entry::item(cmd_id(Cmd::Paste), "Paste into folder\tCtrl+V"));
         }
-        e.push(Entry::with(cmd_id(Cmd::Rename), "Rename\tF2", writable, false));
-        e.push(Entry::with(cmd_id(Cmd::Delete), "Delete\tDel", writable, false));
+        if writable {
+            if one {
+                e.push(Entry::item(cmd_id(Cmd::Rename), "Rename\tF2"));
+            } else {
+                e.push(Entry::item(cmd_id(Cmd::BatchRename), "Rename all…\tCtrl+Shift+F2"));
+            }
+            e.push(Entry::item(cmd_id(Cmd::Delete), "Delete\tDel"));
+        }
         e.push(Entry::Separator);
         e.push(Entry::item(cmd_id(Cmd::CopyPath), "Copy as path\tCtrl+Shift+C"));
-        e.push(Entry::with(cmd_id(Cmd::CreateShortcut), "Create shortcut", writable, false));
-        if one_dir {
+        if writable {
+            e.push(Entry::item(cmd_id(Cmd::CreateShortcut), "Create shortcut"));
+        }
+        if one && all_dirs {
             let pinned = self.settings.is_pinned(&paths[0]);
             e.push(Entry::item(cmd_id(Cmd::PinToQuickAccess), if pinned { "Unpin from Quick access" } else { "Pin to Quick access" }));
             e.push(Entry::item(cmd_id(Cmd::OpenTerminal), "Open in Terminal"));
+            e.push(Entry::item(X_COPY_TREE, "Copy folder tree as text"));
+        }
+        if let Some(code) = crate::explorer::code_editor() {
+            let _ = code;
+            if one {
+                e.push(Entry::item(X_OPEN_CODE, "Open in Visual Studio Code"));
+            }
         }
         if any_archive {
             e.push(Entry::item(cmd_id(Cmd::ExtractHere), "Extract here"));
             e.push(Entry::item(cmd_id(Cmd::ExtractTo), "Extract to folder"));
         }
-        e.push(Entry::item(cmd_id(Cmd::Compress), "Compress to ZIP file"));
-        if paths.len() > 1 {
-            e.push(Entry::item(cmd_id(Cmd::BatchRename), "Batch rename…"));
+        if !(one && any_archive) {
+            e.push(Entry::item(cmd_id(Cmd::Compress), "Compress to ZIP file"));
         }
         e.push(Entry::Separator);
+        // What this type of file can do (images, programs, disk images, shortcuts, cloud files).
+        e.extend(self.extra_item_entries(paths));
         e.extend(self.label_entries(paths));
         e.extend(self.plugin_entries(paths));
         e.push(Entry::Separator);
@@ -168,13 +298,41 @@ impl App {
         sorts.push(Entry::with(MENU_DESC, "Descending", true, !sort.ascending));
         let groups = [(GroupBy::None, "(None)"), (GroupBy::Name, "Name"), (GroupBy::Type, "Type"), (GroupBy::Modified, "Date modified"), (GroupBy::Size, "Size")].iter().map(|(g, l)| Entry::with(MENU_GROUP + *g as u32, *l, true, *g == group)).collect();
         let writable = self.can_write_here();
-        let fs = Self::is_fs_path(&self.cur_path());
+        let cur = self.cur_path();
+        let fs = Self::is_fs_path(&cur);
+        let searching = self.view().map(|v| v.search.is_some()).unwrap_or(false);
+        let in_zip = cur.to_lowercase().contains(".zip");
         let undo_label = self.journal.peek_undo().map(|o| format!("Undo {}\tCtrl+Z", o.describe())).unwrap_or_else(|| "Undo\tCtrl+Z".into());
         let mut v = vec![
             Entry::Sub { text: "View".into(), items: views },
             Entry::Sub { text: "Sort by".into(), items: sorts },
             Entry::Sub { text: "Group by".into(), items: groups },
             Entry::item(cmd_id(Cmd::Refresh), "Refresh\tF5"),
+        ];
+        // Places that are not ordinary folders get their own short menus.
+        if cur == rivet_win::shell::HOME || cur == RECYCLE_BIN || cur == rivet_win::shell::NETWORK || cur == THIS_PC || !fs || in_zip || searching {
+            if cur == RECYCLE_BIN {
+                v.push(Entry::Separator);
+                v.push(Entry::item(crate::explorer::X_EMPTY_BIN, "Empty Recycle Bin"));
+                v.push(Entry::item(crate::explorer::X_RESTORE_ALL, "Restore all items"));
+            }
+            if cur == rivet_win::shell::NETWORK {
+                v.push(Entry::Separator);
+                v.push(Entry::item(crate::explorer::X_MAP, "Map network drive…"));
+                v.push(Entry::item(cmd_id(Cmd::ConnectNetwork), "Add a network location…"));
+            }
+            if in_zip {
+                v.push(Entry::Separator);
+                v.push(Entry::item(cmd_id(Cmd::CopyPath), "Copy as path"));
+            }
+            if searching {
+                v.push(Entry::Separator);
+                v.push(Entry::item(cmd_id(Cmd::SelectAll), "Select all\tCtrl+A"));
+            }
+            v.extend(self.extra_background_entries());
+            return v;
+        }
+        v.extend([
             Entry::Separator,
             Entry::with(cmd_id(Cmd::Paste), "Paste\tCtrl+V", writable && rivet_win::clip::has_files(), false),
             Entry::with(cmd_id(Cmd::Undo), undo_label, self.journal.peek_undo().is_some(), false),
@@ -184,7 +342,8 @@ impl App {
             Entry::with(cmd_id(Cmd::OpenTerminal), "Open in Terminal", fs, false),
             Entry::with(cmd_id(Cmd::PinToQuickAccess), if self.settings.is_pinned(&self.cur_path()) { "Unpin from Quick access" } else { "Pin to Quick access" }, fs, false),
             Entry::item(cmd_id(Cmd::SelectAll), "Select all\tCtrl+A"),
-        ];
+        ]);
+        v.extend(self.extra_background_entries());
         v.extend(self.plugin_entries(&[]));
         v
     }
@@ -194,7 +353,7 @@ impl App {
             return;
         }
         let key = self.key();
-        if self.label_menu(id) || self.plugin_menu(id) {
+        if self.label_menu(id) || self.plugin_menu(id) || self.extra_menu(id, None) {
             return;
         }
         if id == MENU_RESTORE {
@@ -280,7 +439,9 @@ impl App {
         let paths = if on_item { self.selected_paths() } else { Vec::new() };
         let virtual_page = self.view().map(|v| v.virtual_page).unwrap_or(true);
         if on_item && !paths.is_empty() {
+            let t = std::time::Instant::now();
             let own = self.own_item_entries(&paths);
+            crate::app::perf("menu: own entries", t);
             self.modals.push(Modal::ShellMenu { pt, paths, folder: Some(path), own, extended: shift, then: Box::new(|app, c| app.handle_shell_choice(c)) });
         } else if !virtual_page && Self::is_fs_path(&path) {
             let own = self.own_background_entries();
@@ -360,7 +521,7 @@ impl App {
 
     pub fn open_overlay(&mut self, kind: OverlayKind) {
         self.end_edit(false);
-        let needs_field = matches!(kind, OverlayKind::Palette | OverlayKind::SelectPattern | OverlayKind::BatchRename | OverlayKind::EditTags | OverlayKind::EditNote | OverlayKind::AddRule | OverlayKind::Download | OverlayKind::Connect);
+        let needs_field = matches!(kind, OverlayKind::Palette | OverlayKind::SelectPattern | OverlayKind::BatchRename | OverlayKind::EditTags | OverlayKind::EditNote | OverlayKind::AddRule | OverlayKind::Download | OverlayKind::Connect | OverlayKind::MapDrive | OverlayKind::DriveLabel);
         let cue = match kind {
             OverlayKind::Palette | OverlayKind::SelectPattern => "Type to filter",
             OverlayKind::BatchRename => "New name pattern",
@@ -369,8 +530,11 @@ impl App {
             OverlayKind::AddRule => "Rule",
             OverlayKind::Download => "https://",
             OverlayKind::Connect => "\\\\server\\share or https://",
+            OverlayKind::MapDrive => "\\\\server\\share  (or Z: \\\\server\\share)",
+            OverlayKind::DriveLabel => "Drive name",
             _ => "",
         };
+        let kind_copy = matches!(kind, OverlayKind::Download).then_some(OverlayKind::Download);
         let mut o = Overlay { kind, sel: 0, query: String::new(), items: Vec::new() };
         self.overlay_since = std::time::Instant::now();
         self.fill_overlay(&mut o);
@@ -378,6 +542,13 @@ impl App {
         if needs_field {
             self.editing = Some(EditKind::Overlay);
             crate::edits::set_text(self.edits.field, "");
+            if matches!(kind_copy, Some(OverlayKind::Download)) {
+                // A web address on the clipboard is probably the one to download.
+                if let Some(t) = rivet_win::clip::get_text(self.hwnd).map(|t| t.trim().to_string()).filter(|t| (t.starts_with("http://") || t.starts_with("https://")) && !t.contains(char::is_whitespace)) {
+                    crate::edits::set_text(self.edits.field, &t);
+                    crate::edits::focus_select_all(self.edits.field);
+                }
+            }
             crate::edits::set_cue(self.edits.field, cue);
             self.pending_rename_layout = true;
         }
@@ -528,6 +699,86 @@ impl App {
             "Show file name extensions" => self.exec(Cmd::ToggleExtensions),
             "Show protected operating system files" => self.exec(Cmd::ToggleProtected),
             "Item check boxes" => self.settings.show_checkboxes ^= true,
+            "Show files in the navigation pane" => {
+                self.settings.tree_files ^= true;
+                self.nav_children.clear();
+                self.rebuild_nav();
+            }
+            "Hide temporary folders in the navigation pane" => {
+                self.settings.tidy_tree ^= true;
+                self.nav_children.clear();
+                self.rebuild_nav();
+            }
+            "Start Rivet when I sign in" => {
+                let on = !rivet_win::extra::runs_at_login();
+                let exe = std::env::current_exe().map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
+                if rivet_win::extra::set_run_at_login(on, &exe) {
+                    self.settings.start_at_login = on;
+                } else {
+                    self.toast("Couldn't change the startup setting.", true);
+                }
+            }
+            "Download links with Rivet" => {
+                let on = !rivet_win::extra::download_protocol_registered();
+                let exe = std::env::current_exe().map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
+                if !rivet_win::extra::register_download_protocol(on, &exe) {
+                    self.toast("Couldn't change the link setting.", true);
+                }
+            }
+            "Export settings" => {
+                let docs = self.user_folders.iter().find(|k| k.label == "Documents").map(|k| k.path.clone()).unwrap_or_default();
+                let path = rivet_core::names::join(&docs, "Rivet settings.json");
+                match std::fs::write(&path, self.settings.to_json()) {
+                    Ok(()) => {
+                        self.toast(format!("Saved {path}"), false);
+                    }
+                    Err(e) => self.toast(format!("Couldn't save: {e}"), true),
+                }
+            }
+            "Import settings" => {
+                let docs = self.user_folders.iter().find(|k| k.label == "Documents").map(|k| k.path.clone()).unwrap_or_default();
+                let path = rivet_core::names::join(&docs, "Rivet settings.json");
+                match std::fs::read_to_string(&path) {
+                    Ok(t) if serde_json_ok(&t) => {
+                        let window = self.settings.window.clone();
+                        self.settings = rivet_core::settings::Settings::from_json(&t);
+                        self.settings.window = window;
+                        self.apply_theme();
+                        self.nav_children.clear();
+                        self.rebuild_nav();
+                        self.refresh();
+                        self.toast("Settings imported", false);
+                    }
+                    Ok(_) => self.toast("That file isn't a Rivet settings file.", true),
+                    Err(_) => self.toast(format!("Export first: {path} wasn't found."), true),
+                }
+            }
+            "Always show icons, never thumbnails" => {
+                self.settings.icons_only ^= true;
+                self.bitmaps.clear();
+            }
+            "Display the full path in the title bar" => {
+                self.settings.title_full_path ^= true;
+                self.update_title();
+            }
+            "Show compressed or encrypted files in color" => self.settings.color_compressed ^= true,
+            "Show pop-up description for items" => self.settings.infotips ^= true,
+            "Display file size information in folder tips" => {
+                self.settings.folder_tip_size ^= true;
+                self.tip = None;
+            }
+            "Hide empty drives" => {
+                self.settings.hide_empty_drives ^= true;
+                self.rebuild_nav();
+                if self.cur_path() == rivet_win::shell::THIS_PC {
+                    self.refresh();
+                }
+            }
+            "Typing in the list goes to the search box" => self.settings.type_to_search ^= true,
+            "Show libraries in the navigation pane" => {
+                self.settings.show_libraries ^= true;
+                self.rebuild_nav();
+            }
             "Navigation pane" => self.settings.show_nav_pane ^= true,
             "Details pane" => self.exec(Cmd::ToggleInspector),
             "Preview pane" => self.exec(Cmd::TogglePreview),
@@ -633,12 +884,22 @@ impl App {
             OverlayKind::Download => {
                 self.end_edit(false);
                 let q = o.query.clone();
-                self.start_download(&q);
+                self.open_download_dialog(&q);
             }
             OverlayKind::Connect => {
                 self.end_edit(false);
                 let q = o.query.clone();
                 self.connect_location(&q);
+            }
+            OverlayKind::MapDrive => {
+                self.end_edit(false);
+                let q = o.query.clone();
+                self.map_drive_from(&q);
+            }
+            OverlayKind::DriveLabel => {
+                self.end_edit(false);
+                let q = o.query.clone();
+                self.set_drive_label_from(&q);
             }
             OverlayKind::Help | OverlayKind::About | OverlayKind::QuickLook | OverlayKind::Storage | OverlayKind::Duplicates | OverlayKind::Compare => {}
         }
@@ -714,12 +975,13 @@ impl App {
 
     pub fn new_menu(&mut self, pt: POINT) {
         let w = self.can_write_here();
-        let entries = vec![
+        let mut entries = vec![
             Entry::with(cmd_id(Cmd::NewFolder), "Folder\tCtrl+Shift+N", w, false),
             Entry::with(MENU_NEW_TXT, "Text document", w, false),
             Entry::with(MENU_NEW_ZIP, "Compressed (zipped) folder", w, false),
             Entry::with(cmd_id(Cmd::PasteShortcut), "Shortcut to copied items", w && rivet_win::clip::has_files(), false),
         ];
+        entries.extend(self.new_type_entries());
         self.modals.push(Modal::Menu {
             pt,
             entries,
@@ -752,6 +1014,7 @@ impl App {
             Entry::item(cmd_id(Cmd::PinToQuickAccess), "Pin to Quick access"),
             Entry::item(cmd_id(Cmd::OpenTerminal), "Open in Terminal"),
             Entry::item(cmd_id(Cmd::ShowInSystemExplorer), "Show in File Explorer"),
+            Entry::item(crate::explorer::X_MAP, "Map network drive…"),
             Entry::item(cmd_id(Cmd::SizeFolders), "Calculate folder sizes"),
             Entry::item(cmd_id(Cmd::StorageAnalyze), "Analyze storage…"),
             Entry::item(cmd_id(Cmd::FindDuplicates), "Find duplicate files…"),
@@ -961,4 +1224,8 @@ mod tests {
         assert_eq!(batch_names(&items, "Trip")[1].1, "Trip (2).jpg");
         assert_eq!(cmd_from_id(cmd_id(Cmd::NewFolder)), Some(Cmd::NewFolder));
     }
+}
+
+fn serde_json_ok(t: &str) -> bool {
+    t.trim_start().starts_with('{') && t.contains("\"theme\"")
 }

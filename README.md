@@ -14,15 +14,25 @@ browser engine. It works offline, collects no telemetry and has no AI features.
 - Its own interface throughout: menus, dialogs, copy progress, Settings, Properties and tooltips
   are drawn by Rivet and animated. Windows does the file work underneath.
 - Explorer's shortcuts, plus a command palette (Ctrl+Shift+P).
-- File operations go through Windows' own engine (IFileOperation). Rivet asks about conflicts
-  itself, and rename, move, copy, create and delete can be undone (Ctrl+Z / Ctrl+Y).
-- Third-party menu entries (7-Zip, WinRAR, ...) under "More options", Open with, and drag and
-  drop with other apps.
+- Fast: a folder of 100,000 files opens in about a quarter of a second. Copies of plain local
+  files run in parallel on Rivet's own engine (about 14 times faster than the Shell with many
+  small files) and same-drive moves are instant; links, cloud files, network shares and the
+  Recycle Bin go through Windows' engine (IFileOperation). Rivet asks about conflicts itself,
+  and rename, move, copy, create and delete can be undone (Ctrl+Z / Ctrl+Y).
+- Third-party menu entries (7-Zip, WinRAR, ...) under "More options", Open with (Rivet's own
+  app picker with Just once and Always), and drag and drop with other apps.
+- Optionally the default file manager: folders, drives and Win+E open in Rivet
+  (Settings ▸ Windows, per user and reversible).
 - Instant search with filters such as `ext:pdf size:>10MB modified:week -draft`, batch rename,
   select by pattern, folder sizes, and ZIP/TAR compress and extract.
 - A built-in terminal (Ctrl+\`), Git status in lists and the status bar, colour labels, tags
   and notes, folder compare and sync, automation rules, downloads from a URL, network
   locations, and plugins defined in JSON.
+- Right-click menus that fit what you clicked: a drive, a folder, an image, a text file, several
+  items, an entry on Home, a file inside a ZIP, the Recycle Bin or a node in the tree.
+- Its own download dialog (`rivet.exe --download=<url>` or `rivet-download:` links) with the file's
+  type and size, a choice of folder, free space and extract-when-done.
+- Settings to open folders and Win+E in Rivet, start at sign-in, and export or import settings.
 - Graphite, Daylight, OLED and high contrast themes.
 
 ## Repository
@@ -48,7 +58,7 @@ Requirements:
 cd native
 cargo run -p rivet --release            # run the app
 cargo test --workspace                  # run the tests
-./tools/build-msi.ps1 -Version 0.1.0    # build dist/Rivet-0.1.0-x64.msi
+./tools/build-msi.ps1 -Version 0.2.0    # build dist/Rivet-0.2.0-x64.msi
 ```
 
 Rivet uses Satoshi when it is installed and falls back to Segoe UI Variable.
