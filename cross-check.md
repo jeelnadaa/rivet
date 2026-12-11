@@ -128,7 +128,7 @@ Checked on 2026-12-11 against branch `native-app`, from the code and the running
 | Home | Same | Done |
 | Gallery (photo timeline) | Missing | Missing |
 | OneDrive node | OneDrive roots below Home with cloud-state badges | Done |
-| Quick access: pinned and frequent folders | Pinned section, frequent folders on Home | Done |
+| Quick access: pinned and frequent folders | Pinned section (files too), your own groups, frequent folders on Home | Done |
 | Pin by dragging a folder onto the pane, reorder pins | Pins: Move up / Move down in the pane menu | Done |
 | Desktop, Downloads, Documents, Pictures, Music, Videos | Same (known folders) | Done |
 | This PC with drives | Same | Done |
@@ -137,7 +137,7 @@ Checked on 2026-12-11 against branch `native-app`, from the code and the running
 | Libraries (optional) | Libraries node (option in Settings) | Done |
 | Recycle Bin (with "Show all folders") | Recycle Bin entry | Done |
 | Expand chevrons, lazy loading | Same, plus files under expanded folders (setting, on by default) | Done |
-| Expand to the open folder | Same (setting) | Done |
+| Expand to the open folder | Setting, off by default: the nearest shown parent is highlighted instead | Done |
 | Ctrl+Shift+E expands the tree to the open folder | Ctrl+Shift+E | Done |
 | Keyboard: arrows, Left collapses or goes to parent, Right expands, Enter opens | Same | Done |
 | Numpad * expands everything under a node, numpad +/- | Numpad * / + / - | Done |

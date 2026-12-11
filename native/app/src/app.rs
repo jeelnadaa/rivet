@@ -208,6 +208,10 @@ pub enum OverlayKind {
     Compare,
     MapDrive,
     DriveLabel,
+    /// Add any file or folder to the navigation pane (or one of its groups).
+    AddPin,
+    /// Name a new navigation pane group, or rename one.
+    GroupName,
 }
 
 pub struct Overlay {
@@ -371,6 +375,10 @@ pub struct App {
     pub ow: Option<crate::openwith::Ow>,
     /// The context menu waiting for its Shell part: (shell-menu token, popup opened at).
     pub shell_menu: Option<(u64, std::time::Instant)>,
+    /// The group the Add / group-name box acts on (empty: top of the pane / a new group).
+    pub pin_group_target: String,
+    /// A pinned item to move into the group being named.
+    pub pin_move_pending: Option<String>,
     /// Where each scroll bar was drawn at the last paint (see scrollbars.rs).
     pub scroll_geo: HashMap<crate::scrollbars::Area, crate::scrollbars::Geo>,
     /// What to do with the Shell command the shell-menu thread is running.
@@ -411,7 +419,34 @@ pub fn vk(path: &str) -> String {
     path.trim_end_matches('\\').to_lowercase()
 }
 
+/// The navigation pane's "Add a folder" row (not a location).
+pub const ADD_PIN: &str = "rivet:add-pin";
+
 impl App {
+    /// The tree row to highlight for the open folder: the row itself, or when it is not shown
+    /// (its parents are collapsed), the deepest shown row that contains it.
+    pub fn nav_current_index(&self) -> Option<usize> {
+        let cur = self.cur_path();
+        if let Some(i) = self.nav_nodes.iter().position(|n| !n.section && n.path.eq_ignore_ascii_case(&cur)) {
+            return Some(i);
+        }
+        if !Self::is_fs_path(&cur) {
+            return None;
+        }
+        let low = cur.to_lowercase();
+        self.nav_nodes
+            .iter()
+            .enumerate()
+            .filter(|(_, n)| !n.section && Self::is_fs_path(&n.path) && !n.path.is_empty())
+            .filter(|(_, n)| {
+                let np = n.path.to_lowercase();
+                let np = np.trim_end_matches('\\');
+                low.len() > np.len() && low.starts_with(np) && low.as_bytes()[np.len()] == b'\\'
+            })
+            .max_by_key(|(_, n)| n.path.trim_end_matches('\\').len())
+            .map(|(i, _)| i)
+    }
+
     pub fn new(hwnd: HWND, dpi: f32, edits: Edits, start: Option<String>) -> App {
         let sp = settings_path();
         let mut settings = std::fs::read_to_string(&sp).map(|t| Settings::from_json(&t)).unwrap_or_default();
@@ -419,7 +454,7 @@ impl App {
         if settings.pins.is_empty() && !sp.exists() {
             // First run: Explorer pins Desktop, Downloads, Documents, Pictures, Music, Videos.
             for k in &user_folders {
-                settings.pins.push(rivet_core::settings::Pin { path: k.path.clone(), label: k.label.to_string() });
+                settings.pins.push(rivet_core::settings::Pin { path: k.path.clone(), label: k.label.to_string(), group: String::new() });
             }
         }
         let start_path = start.clone().unwrap_or_else(|| match settings.start {
@@ -531,6 +566,8 @@ impl App {
             dl: None,
             ow: None,
             shell_menu: None,
+            pin_group_target: String::new(),
+            pin_move_pending: None,
             scroll_geo: HashMap::new(),
             shell_then: None,
         };
@@ -1903,7 +1940,13 @@ impl App {
             let leaf = names::leaf(root).to_string();
             self.push_tree(&mut out, root, leaf, 0, NavIcon::Known(0xE753));
         }
-        for p in self.settings.pins.clone() {
+        let groups = self.settings.pin_groups.clone();
+        for p in self.settings.pins.clone().into_iter().filter(|p| p.group.is_empty() || !groups.contains(&p.group)) {
+            if !rivet_win::fs::is_dir(&p.path) && rivet_win::fs::exists(&p.path) {
+                let label = if p.label.is_empty() { names::leaf(&p.path).to_string() } else { p.label.clone() };
+                out.push(NavNode { path: p.path.clone(), label, depth: 0, expandable: false, expanded: false, icon: NavIcon::File, section: false });
+                continue;
+            }
             let label = if p.label.is_empty() { names::leaf(&p.path).to_string() } else { p.label.clone() };
             let icon = match label.as_str() {
                 "Desktop" => NavIcon::Known(0xE7F4),
@@ -1915,6 +1958,23 @@ impl App {
                 _ => NavIcon::Pin,
             };
             self.push_tree(&mut out, &p.path, label, 0, icon);
+        }
+        out.push(NavNode { path: ADD_PIN.into(), label: "Add a file or folder".into(), depth: 0, expandable: false, expanded: false, icon: NavIcon::Known(0xE710), section: false });
+        // Your groups, each a collapsible header over its files and folders.
+        for g in self.settings.pin_groups.clone() {
+            let key = format!("{}{g}", crate::navgroups::GROUP_PREFIX);
+            let open = self.nav_expanded.contains(&vk(&key));
+            out.push(NavNode { path: key, label: g.clone(), depth: 0, expandable: true, expanded: open, icon: NavIcon::Known(0xF168), section: false });
+            if open {
+                for p in self.settings.pins.clone().into_iter().filter(|p| p.group == g) {
+                    let label = if p.label.is_empty() { names::leaf(&p.path).to_string() } else { p.label.clone() };
+                    if rivet_win::fs::is_dir(&p.path) {
+                        self.push_tree(&mut out, &p.path, label, 1, NavIcon::Folder);
+                    } else {
+                        out.push(NavNode { path: p.path.clone(), label, depth: 1, expandable: false, expanded: false, icon: NavIcon::File, section: false });
+                    }
+                }
+            }
         }
         out.push(NavNode { path: String::new(), label: String::new(), depth: 0, expandable: false, expanded: false, icon: NavIcon::Folder, section: true });
         let pc_open = self.nav_expanded.contains(THIS_PC);
@@ -2307,7 +2367,7 @@ impl App {
             PinToQuickAccess => {
                 let targets: Vec<String> = { let s = self.selected_paths(); if s.is_empty() { vec![self.cur_path()] } else { s } };
                 for p in targets {
-                    if Self::is_fs_path(&p) && rivet_win::fs::is_dir(&p) {
+                    if Self::is_fs_path(&p) && rivet_win::fs::exists(&p) {
                         let label = names::leaf(&p).to_string();
                         self.settings.toggle_pin(&p, &label);
                     }

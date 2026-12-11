@@ -24,6 +24,7 @@ mod download;
 mod openwith;
 mod shellmenu;
 mod scrollbars;
+mod navgroups;
 mod view;
 mod worker;
 
