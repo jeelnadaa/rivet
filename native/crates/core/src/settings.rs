@@ -243,6 +243,8 @@ pub struct Settings {
     pub ops_details: bool,
     /// Start Rivet (minimized) when the user signs in.
     pub start_at_login: bool,
+    /// Move File Explorer windows that other apps open with `explorer.exe /select` to Rivet.
+    pub explorer_redirect: bool,
     /// "Always" from Rivet's Open with dialog: extension -> (app name, app id).
     pub open_with: std::collections::BTreeMap<String, (String, String)>,
 }
@@ -312,6 +314,7 @@ impl Default for Settings {
             ops_window: true,
             ops_details: true,
             start_at_login: false,
+            explorer_redirect: false,
             open_with: Default::default(),
         }
     }

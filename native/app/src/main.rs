@@ -27,6 +27,7 @@ mod scrollbars;
 mod navgroups;
 mod opswin;
 mod shellwin;
+mod explorer_watch;
 mod view;
 mod worker;
 
@@ -620,6 +621,7 @@ fn handle(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
             unsafe {
                 rivet_win::dnd::revoke(hwnd);
                 shellwin::revoke();
+                explorer_watch::stop();
                 let _ = DestroyWindow(hwnd);
             }
             Some(LRESULT(0))
@@ -779,6 +781,9 @@ fn main() {
         let cur = with_app(|a| a.cur_path()).unwrap_or_default();
         shellwin::register(hwnd, &cur);
         shellwin::navigated(&cur);
+        if with_app(|a| a.settings.explorer_redirect).unwrap_or(false) {
+            explorer_watch::set(true);
+        }
         SetTimer(Some(hwnd), TIMER_TICK, 100, None);
         let startup = args.iter().any(|a| a == "--startup");
         let _ = ShowWindow(hwnd, if startup { SW_SHOWMINNOACTIVE } else if maximize { SW_SHOWMAXIMIZED } else { SW_SHOWNORMAL });

@@ -48,7 +48,7 @@ Checked on 2026-12-11 against branch `native-app`, from the code and the running
 | Full screen (F11) | Same | Done |
 | Win+E opens the file manager | Optional switch "Open folders and Win+E in Rivet" | Done |
 | Another app's "Show in folder" (browser downloads, Electron apps) opens the folder with the file selected | With the switch on, Rivet is one of Windows' folder windows: an open Rivet window showing the folder selects the file, otherwise a new Rivet window opens there and selects it | Done (SHOpenFolderAndSelectItems: selected in 0.8 s with Rivet closed) |
-| Apps that run `explorer.exe /select,<file>` themselves | File Explorer opens | Not handled: explorer.exe ignores the default file manager |
+| Apps that run `explorer.exe /select,<file>` themselves | Optional (Settings ▸ Windows, off by default): while Rivet runs, a new File Explorer window that opens with an item selected is closed once loaded and the item is shown in Rivet. Windows opened on purpose (Home, a folder, Ctrl+N) and Rivet's own "Show in File Explorer" stay in File Explorer | Done (redirected in about 1.5 s; a folder opened with `explorer.exe <folder>` stayed) |
 
 ## 2. Command bar (toolbar)
 

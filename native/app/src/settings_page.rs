@@ -164,6 +164,7 @@ impl App {
             }
             WINDOWS => vec![
                 row("Open folders and Win+E in Rivet", "Use Rivet instead of File Explorer for folders, drives and Win+E (this user only; turn off to undo).", Ctl::Toggle(self.default_fm)),
+                row("Also catch apps that open File Explorer directly", "Some apps start File Explorer to show a file instead of asking Windows. While Rivet is open, those windows close and the file is shown in Rivet. Windows you open in File Explorer yourself stay there.", Ctl::Toggle(self.settings.explorer_redirect)),
                 row("Start Rivet when I sign in", "Rivet opens minimized in the taskbar, so the first window is instant.", Ctl::Toggle(rivet_win::extra::runs_at_login())),
                 row("Download links with Rivet", "Browsers and scripts can hand a link to rivet.exe --download=<address>; this registers the rivet-download: link type for this user.", Ctl::Toggle(rivet_win::extra::download_protocol_registered())),
                 row("Export settings", "Save Rivet's settings to Documents\\Rivet settings.json.", Ctl::Button("Export".into())),

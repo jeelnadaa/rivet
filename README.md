@@ -31,7 +31,8 @@ browser engine. It works offline, collects no telemetry and has no AI features.
 - An app you choose with "Always" puts its icon on every file of that type.
 - Optionally the default file manager: folders, drives and Win+E open in Rivet
   (Settings ▸ Windows, per user and reversible). "Show in folder" in a browser or another app
-  opens Rivet with the file selected. A folder opened from inside a File Explorer window stays
+  opens Rivet with the file selected; an optional setting also catches apps that start
+  File Explorer directly. A folder opened from inside a File Explorer window stays
   in that Explorer window.
 - Phones, cameras and other devices appear in This PC: browse them and copy files to and from them.
 - Big or slow folders show their first items while the rest is still loading.
@@ -70,7 +71,7 @@ Requirements:
 cd native
 cargo run -p rivet --release            # run the app
 cargo test --workspace                  # run the tests
-./tools/build-msi.ps1 -Version 0.4.2    # build dist/Rivet-0.4.2-x64.msi
+./tools/build-msi.ps1 -Version 0.4.3    # build dist/Rivet-0.4.3-x64.msi
 ```
 
 Rivet uses Satoshi when it is installed and falls back to Segoe UI Variable.

@@ -722,6 +722,10 @@ impl App {
                 self.nav_children.clear();
                 self.rebuild_nav();
             }
+            "Also catch apps that open File Explorer directly" => {
+                self.settings.explorer_redirect ^= true;
+                crate::explorer_watch::set(self.settings.explorer_redirect);
+            }
             "Start Rivet when I sign in" => {
                 let on = !rivet_win::extra::runs_at_login();
                 let exe = std::env::current_exe().map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
