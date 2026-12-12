@@ -125,8 +125,19 @@ pub fn open_terminal(dir: &str, terminal: &str) -> windows::core::Result<()> {
     exec(HWND::default(), None, terminal, Some(&params), Some(dir), 0).or_else(|_| exec(HWND::default(), None, "powershell.exe", Some("-NoExit"), Some(dir), 0))
 }
 
+static REVEALED: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+
+/// Rivet itself asked File Explorer to show an item in the last few seconds (that window is
+/// meant to be File Explorer and is never moved to Rivet).
+pub fn revealed_recently() -> bool {
+    REVEALED.lock().ok().and_then(|t| *t).is_some_and(|t| t.elapsed() < std::time::Duration::from_secs(5))
+}
+
 /// Show an item selected in File Explorer (the "escape hatch" for anything Rivet does not cover).
 pub fn reveal_in_explorer(path: &str) -> windows::core::Result<()> {
+    if let Ok(mut t) = REVEALED.lock() {
+        *t = Some(std::time::Instant::now());
+    }
     exec(HWND::default(), None, "explorer.exe", Some(&format!("/select,\"{path}\"")), None, 0)
 }
 
